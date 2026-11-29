@@ -22,7 +22,7 @@ export interface ValueItem {
 
 export const VALUES_TITLE_LINES = [
   "함께한 경험이 새로운 가능성이 되도록,",
-  "UMC는 다릅니다.",
+  "UMC는 다릅니다",
 ] as const
 
 export const VALUES_DESCRIPTION =
