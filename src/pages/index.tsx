@@ -52,7 +52,7 @@ function LandingPage() {
         <FaqSection />
         <CtaSection />
       </main>
-      <Footer />
+      <Footer variant="hero" />
     </div>
   )
 }
