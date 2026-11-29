@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { act, fireEvent, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
@@ -6,110 +6,64 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 import { Footer } from "./Footer"
 
 describe("Footer", () => {
-  it("contentinfo 랜드마크이고 헤더 톤을 알린다", async () => {
-    await renderWithRouter(<Footer tone="light" />)
-
-    expect(screen.getByRole("contentinfo")).toHaveAttribute(
-      "data-header-tone",
-      "light",
-    )
-  })
-
-  it("기본 톤은 dark다", async () => {
+  it("기본은 다크 모드의 default 배치이고 헤더 톤을 알린다", async () => {
     await renderWithRouter(<Footer />)
 
-    expect(screen.getByRole("contentinfo")).toHaveAttribute(
-      "data-header-tone",
-      "dark",
-    )
+    const footer = screen.getByRole("contentinfo")
+    expect(footer).toHaveAttribute("data-header-tone", "dark")
+    expect(footer).toHaveAttribute("data-mode", "dark")
+    expect(footer).toHaveAttribute("data-variant", "default")
   })
 
-  it("사이트 링크는 세 묶음의 제목과 항목으로 보여준다", async () => {
-    await renderWithRouter(<Footer />)
+  it("라이트 톤은 라이트 모드로, variant는 그대로 넘긴다", async () => {
+    await renderWithRouter(<Footer tone="light" variant="hero" />)
 
-    const nav = screen.getByRole("navigation", { name: "사이트 링크" })
-    expect(
-      within(nav)
-        .getAllByRole("heading", { level: 2 })
-        .map((heading) => heading.textContent),
-    ).toEqual(["About", "Service", "Community"])
-    expect(within(nav).getByText("데모데이 매칭 서비스")).toBeInTheDocument()
+    const footer = screen.getByRole("contentinfo")
+    expect(footer).toHaveAttribute("data-header-tone", "light")
+    expect(footer).toHaveAttribute("data-mode", "light")
+    expect(footer).toHaveAttribute("data-variant", "hero")
   })
 
-  it("채널 목록의 아이콘은 보조기술에서 숨긴다", async () => {
-    await renderWithRouter(<Footer />)
-
-    const channels = screen.getByRole("list", { name: "UMC 채널" })
-    expect(within(channels).getAllByRole("listitem")).toHaveLength(4)
-    for (const icon of channels.querySelectorAll("svg")) {
-      expect(icon).toHaveAttribute("aria-hidden")
-    }
-  })
-
-  it("Instagram·Kakao 채널은 새 창으로 여는 공식 채널 링크다", async () => {
-    await renderWithRouter(<Footer />)
-
-    const instagram = screen.getByRole("link", { name: "Instagram (새 창)" })
-    const kakao = screen.getByRole("link", { name: "Kakao (새 창)" })
-    expect(instagram).toHaveAttribute(
-      "href",
-      "https://www.instagram.com/uni_makeus_challenge",
-    )
-    expect(kakao).toHaveAttribute("href", "https://pf.kakao.com/_xjqxcln")
-    for (const link of [instagram, kakao]) {
-      expect(link).toHaveAttribute("target", "_blank")
-      expect(link).toHaveAttribute("rel", "noopener noreferrer")
-    }
-  })
-
-  it("UMC 채널의 Web·iOS·Android는 새 창으로 여는 웹과 스토어 링크다", async () => {
-    await renderWithRouter(<Footer />)
-
-    const expected = {
-      Web: "https://university.neordinary.com",
-      iOS: "https://apps.apple.com/kr/app/umc/id6759412446",
-      Android:
-        "https://play.google.com/store/apps/details?id=com.umc.product&pcampaignid=web_share",
-    }
-    for (const [label, href] of Object.entries(expected)) {
-      const link = screen.getByRole("link", { name: `${label} (새 창)` })
-      expect(link).toHaveAttribute("href", href)
-      expect(link).toHaveAttribute("target", "_blank")
-      expect(link).toHaveAttribute("rel", "noopener noreferrer")
-    }
-  })
-
-  it("Service의 데모데이 매칭 서비스는 새 창으로 여는 UPMS 링크다", async () => {
-    await renderWithRouter(<Footer />)
-
-    const upms = screen.getByRole("link", {
-      name: "데모데이 매칭 서비스 (새 창)",
+  it("공식 홈페이지 주소의 링크는 라우터로 사이트 안에서 이동한다", async () => {
+    const { router } = await renderWithRouter(<Footer />, {
+      path: "/projects",
     })
-    expect(upms).toHaveAttribute(
-      "href",
-      "https://activity.university.neordinary.com/",
-    )
-    expect(upms).toHaveAttribute("target", "_blank")
-    expect(upms).toHaveAttribute("rel", "noopener noreferrer")
+
+    const link = screen.getByRole("link", { name: "UMC PRODUCT" })
+    expect(link).toHaveAttribute("href", "/about/umc-product")
+    expect(link).not.toHaveAttribute("target")
+
+    await act(async () => {
+      fireEvent.click(link)
+    })
+    expect(router.state.location.pathname).toBe("/about/umc-product")
   })
 
-  it("주소가 없는 항목은 링크가 아닌 텍스트로 둔다", async () => {
+  it("공식 홈페이지 링크는 랜딩 히어로 위치로 이동한다", async () => {
     await renderWithRouter(<Footer />)
 
-    expect(screen.queryByRole("link", { name: /리크루팅 서비스/ })).toBeNull()
-    expect(screen.getByText("리크루팅 서비스")).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "UMC 공식 홈페이지" }),
+    ).toHaveAttribute("href", "/#hero")
   })
 
-  it("About의 UMC PRODUCT·중앙사무국은 소개 페이지 링크다", async () => {
+  it("외부 링크는 새 창으로 열고 화면 낭독기에 알린다", async () => {
     await renderWithRouter(<Footer />)
 
-    expect(screen.getByRole("link", { name: "UMC PRODUCT" })).toHaveAttribute(
+    const link = screen.getByRole("link", { name: "iOS (새 창)" })
+    expect(link).toHaveAttribute(
       "href",
-      "/about/umc-product",
+      "https://apps.apple.com/kr/app/umc/id6759412446",
     )
-    expect(screen.getByRole("link", { name: "중앙사무국" })).toHaveAttribute(
-      "href",
-      "/about/central-office",
-    )
+    expect(link).toHaveAttribute("target", "_blank")
+    expect(link).toHaveAttribute("rel", "noopener noreferrer")
+  })
+
+  it("메일 링크는 새 창 없이 연다", async () => {
+    await renderWithRouter(<Footer />)
+
+    const link = screen.getByRole("link", { name: "university@neordinary.com" })
+    expect(link).toHaveAttribute("href", "mailto:university@neordinary.com")
+    expect(link).not.toHaveAttribute("target")
   })
 })

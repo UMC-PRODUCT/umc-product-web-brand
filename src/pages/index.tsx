@@ -8,7 +8,6 @@ import { AboutSection } from "./-components/about/AboutSection"
 import { CtaSection } from "./-components/cta/CtaSection"
 import { FaqSection } from "./-components/faq/FaqSection"
 import { HeroSection } from "./-components/hero/HeroSection"
-import { LandingNoticePopup } from "./-components/notice-popup/LandingNoticePopup"
 import { PreviewSection } from "./-components/preview/PreviewSection"
 import { ProjectsSection } from "./-components/projects/ProjectsSection"
 import { RecruitmentSection } from "./-components/recruitment/RecruitmentSection"
@@ -53,8 +52,7 @@ function LandingPage() {
         <FaqSection />
         <CtaSection />
       </main>
-      <Footer />
-      <LandingNoticePopup />
+      <Footer variant="hero" />
     </div>
   )
 }
