@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router"
 import {
   Footer as DesignSystemFooter,
   type FooterMode,
@@ -15,9 +16,24 @@ const FOOTER_MODE_BY_TONE: Record<HeaderTone, FooterMode> = {
   light: "light",
 }
 
-function toSiteRelativeHref(href: string) {
+const SITE_PATHS = ["/", "/about/umc-product", "/about/central-office"] as const
+
+type SitePath = (typeof SITE_PATHS)[number]
+
+interface SiteLocation {
+  path: SitePath
+  hash?: string
+}
+
+function isSitePath(pathname: string): pathname is SitePath {
+  return SITE_PATHS.some((sitePath) => sitePath === pathname)
+}
+
+function toSiteLocation(href: string): SiteLocation | null {
   if (!href.startsWith(SITE_ORIGIN)) return null
-  return href.slice(SITE_ORIGIN.length) || "/"
+  const { pathname, hash } = new URL(href)
+  if (!isSitePath(pathname)) return null
+  return { path: pathname, hash: hash.slice(1) || undefined }
 }
 
 function isExternalHref(href: string) {
@@ -25,13 +41,13 @@ function isExternalHref(href: string) {
 }
 
 function FooterLink({ href, children, ...rest }: LinkComponentProps) {
-  const siteRelativeHref = toSiteRelativeHref(href)
+  const siteLocation = toSiteLocation(href)
 
-  if (siteRelativeHref) {
+  if (siteLocation) {
     return (
-      <a href={siteRelativeHref} {...rest}>
+      <Link hash={siteLocation.hash} to={siteLocation.path} {...rest}>
         {children}
-      </a>
+      </Link>
     )
   }
 
