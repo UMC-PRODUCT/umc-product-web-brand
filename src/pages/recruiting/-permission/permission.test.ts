@@ -28,19 +28,19 @@ const schoolStaff = viewerOf({ role: "SCHOOL_STAFF", schoolId: OWN_SCHOOL })
 const nobody = viewerOf()
 
 describe("getSettingsAccess", () => {
-  it.each<[string, Viewer, PageAccess, PageAccess]>([
-    ["SUPER_ADMIN", superAdmin, "edit", "edit"],
-    ["HQ_LEAD", hqLead, "edit", "edit"],
-    ["HQ_ADMIN", hqAdmin, "read", "edit"],
-    ["CHAPTER_ADMIN", chapterAdmin, "none", "read"],
-    ["SCHOOL_ADMIN", schoolAdmin, "none", "read"],
-    ["SCHOOL_STAFF", schoolStaff, "none", "read"],
+  it.each<[string, Viewer, PageAccess, PageAccess, PageAccess]>([
+    ["SUPER_ADMIN", superAdmin, "edit", "edit", "edit"],
+    ["HQ_LEAD", hqLead, "edit", "edit", "edit"],
+    ["HQ_ADMIN", hqAdmin, "read", "read", "edit"],
+    ["CHAPTER_ADMIN", chapterAdmin, "read", "none", "read"],
+    ["SCHOOL_ADMIN", schoolAdmin, "read", "none", "read"],
+    ["SCHOOL_STAFF", schoolStaff, "read", "none", "read"],
   ])(
-    "%s는 기수·학교·지부 관리가 %s, 커리큘럼이 %s다",
-    (_, viewer, management, curriculum) => {
-      expect(getSettingsAccess(viewer, "generations")).toBe(management)
-      expect(getSettingsAccess(viewer, "schools")).toBe(management)
-      expect(getSettingsAccess(viewer, "chapters")).toBe(management)
+    "%s는 기수 관리가 %s, 학교·지부 관리가 %s, 커리큘럼이 %s다",
+    (_, viewer, generations, schoolsAndChapters, curriculum) => {
+      expect(getSettingsAccess(viewer, "generations")).toBe(generations)
+      expect(getSettingsAccess(viewer, "schools")).toBe(schoolsAndChapters)
+      expect(getSettingsAccess(viewer, "chapters")).toBe(schoolsAndChapters)
       expect(getSettingsAccess(viewer, "curriculum")).toBe(curriculum)
     },
   )
@@ -51,7 +51,7 @@ describe("getSettingsAccess", () => {
       { role: "HQ_ADMIN" },
     )
 
-    expect(getSettingsAccess(viewer, "generations")).toBe("read")
+    expect(getSettingsAccess(viewer, "schools")).toBe("read")
     expect(getSettingsAccess(viewer, "curriculum")).toBe("edit")
   })
 
@@ -141,11 +141,12 @@ describe("canAutoAssignHeadcount", () => {
 })
 
 describe("canViewPage", () => {
-  it("교내 운영진은 커리큘럼과 모집 인원 계산만 볼 수 있다", () => {
+  it("교내 운영진은 기수 관리, 커리큘럼, 모집 인원 계산만 볼 수 있다", () => {
+    expect(canViewPage(schoolStaff, "generations")).toBe(true)
     expect(canViewPage(schoolStaff, "curriculum")).toBe(true)
     expect(canViewPage(schoolStaff, "headcount")).toBe(true)
-    expect(canViewPage(schoolStaff, "generations")).toBe(false)
     expect(canViewPage(schoolStaff, "schools")).toBe(false)
+    expect(canViewPage(schoolStaff, "chapters")).toBe(false)
   })
 
   it("HQ_ADMIN은 설정 페이지를 모두 볼 수 있다", () => {
