@@ -20,6 +20,8 @@ const router = createRouter({
   routeTree,
   context: { queryClient },
   defaultPreload: "intent",
+  // 중첩 레이아웃 안의 없는 경로에서도 루트의 NotFoundPage를 보여 준다
+  notFoundMode: "root",
   scrollRestorationBehavior: "instant",
   trailingSlash: "never",
 })
