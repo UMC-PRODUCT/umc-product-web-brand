@@ -53,11 +53,14 @@ function LoginPage() {
           return
         }
         // direct: SSO 세션이 있으면 바로 이어서 로그인하고, 없으면 폼을 보여 준다
-        if (await client.hasSsoSession()) {
+        const hasSession = await client.hasSsoSession()
+        // 조회하는 동안 다른 화면으로 떠났으면 로그인으로 다시 보내지 않는다
+        if (cancelled) return
+        if (hasSession) {
           await client.startLogin(returnTo)
           return
         }
-        if (!cancelled) setPhase({ kind: "form" })
+        setPhase({ kind: "form" })
       } catch (error) {
         if (cancelled) return
         setPhase(
