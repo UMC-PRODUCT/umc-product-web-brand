@@ -60,7 +60,8 @@ src/
 │   ├── response.ts            # ApiResponse<T>
 │   └── errors.ts              # 오류에서 HTTP 상태, 서버 코드, 메시지 꺼내기
 ├── components/auth/
-│   └── AuthStatusPage.tsx     # 로그인 중 문구와 로그인 오류 화면
+│   ├── AuthStatusPage.tsx     # 로그인 중 문구와 로그인 오류 화면
+│   └── DevLoginForm.tsx       # 로컬 direct 모드 전용 로그인 폼
 ├── pages/
 │   ├── login.tsx              # /login: startLogin 호출
 │   ├── auth/callback.tsx      # /auth/callback: handleCallback 호출
@@ -133,7 +134,7 @@ sequenceDiagram
 
 - 검색 파라미터 `redirect`를 `returnTo`로 씁니다. `/`로 시작하고 `//`로 시작하지 않는 앱 안 경로만 받습니다. 없으면 `/recruiting`으로 보냅니다.
 - `loginMode`가 `auth-app`이면 들어오자마자 `startLogin(returnTo)`를 부릅니다.
-- `direct`(로컬 전용)이면 SSO 세션이 있을 때 바로 `startLogin`을, 없을 때 패키지의 `DevLoginForm`을 보여 주고 `devLogin(email, password, returnTo)`를 부릅니다. `DevLoginForm`은 `import.meta.env.DEV`일 때만 불러와 운영 번들에 넣지 않습니다.
+- `direct`(로컬 전용)이면 SSO 세션이 있을 때 바로 `startLogin`을, 없을 때 개발 로그인 폼(`src/components/auth/DevLoginForm.tsx`)을 보여 주고 `devLogin(email, password, returnTo)`를 부릅니다. 패키지에도 `DevLoginForm`이 있지만 스타일과 라벨이 없어 빈 화면처럼 보여서, 디자인 시스템의 `TextFieldBox`와 `Button`으로 다시 만들었습니다. 이 폼은 `import.meta.env.DEV`일 때만 불러와 운영 번들에 넣지 않습니다.
 
 ### `/auth/callback`
 
