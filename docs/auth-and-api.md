@@ -54,7 +54,7 @@
 src/
 ├── auth/
 │   ├── sso-client.ts          # origin 표, clientId 표, getSsoClient() 싱글톤
-│   └── return-to.ts           # 로그인 뒤 돌아갈 경로 검사, 기본값 /recruiting
+│   └── return-to.ts           # 로그인 뒤 돌아갈 경로 검사, 기본값 /recruiting/manage
 ├── api/
 │   ├── client.ts              # axios 인스턴스. baseURL /api/v2, Bearer, 401 복구
 │   ├── axios.d.ts             # 요청 옵션 skipAuth, _retry 타입
@@ -153,13 +153,14 @@ sequenceDiagram
 
 - 하위 화면은 `Route.useRouteContext()`의 `viewer`를 권한 함수(`getSettingsAccess`, `canViewPage` 등)에 넘겨 화면·버튼별 권한을 판단합니다. 가드는 "운영진인지"만 봅니다.
 - 내 정보 요청이 서버 오류나 네트워크 오류로 실패하면 "운영진 권한을 확인하지 못했어요" 화면과 다시 시도 버튼을 보여 줍니다. 등록되지 않은 주소(`pnpm preview`, Amplify 기본 도메인 등)에서는 "이 주소에서는 로그인할 수 없어요"가 나옵니다.
-- 지원자 화면(`/recruiting`, `_applicant`)과 랜딩은 가드를 거치지 않고, SSO 클라이언트를 부르지 않습니다.
+- **지원자는 로그인하지 않습니다.** 지원자 화면(`/recruiting`, `_applicant`)과 랜딩은 가드를 거치지 않고, SSO 클라이언트를 부르지 않습니다. 로그인은 운영진만 합니다.
+- 운영진의 첫 화면은 모집 관리(`/recruiting/manage` → 모집 인원 계산)입니다. 모든 운영진 역할이 모집 인원 계산을 볼 수 있습니다(범위는 역할마다 다름).
 - **`beforeLoad`는 라우트 코드 분할에 포함되지 않습니다.** 여기서 SSO 패키지나 axios를 쓰는 모듈을 바로 import하면 랜딩 첫 번들이 약 19KB(gzip) 커집니다. 그래서 `-guard/load-admin-access.ts`를 `import()`로 불러옵니다.
 - 같은 이유로 권한 함수와 가드는 응답 타입을 `src/api/member.types.ts`에서 가져옵니다. 이 프로젝트는 `verbatimModuleSyntax`를 켜 두어 `import { type X } from "..."`도 빈 import로 남기 때문에, API 함수 파일(`member.api.ts`)에서 타입만 가져와도 axios가 딸려 옵니다.
 
 ### `/login`
 
-- 검색 파라미터 `redirect`를 `returnTo`로 씁니다. `/`로 시작하고 `//`·`/\`로 시작하지 않으며 탭·줄바꿈이 없는 앱 안 경로만 받습니다. 없으면 `/recruiting`으로 보냅니다.
+- 검색 파라미터 `redirect`를 `returnTo`로 씁니다. `/`로 시작하고 `//`·`/\`로 시작하지 않으며 탭·줄바꿈이 없는 앱 안 경로만 받습니다. 없으면 운영진 첫 화면인 `/recruiting/manage`로 보냅니다.
 - `loginMode`가 `auth-app`이면 들어오자마자 `startLogin(returnTo)`를 부릅니다. dev와 운영은 항상 이 방식입니다.
 - `direct`(로컬 기본값)이면 SSO 세션이 있을 때 바로 `startLogin`을, 없을 때 개발 로그인 폼(`src/components/auth/DevLoginForm.tsx`)을 보여 주고 `devLogin(email, password, returnTo)`를 부릅니다. 패키지에도 `DevLoginForm`이 있지만 스타일과 라벨이 없어 빈 화면처럼 보여서, 디자인 시스템의 `TextFieldBox`와 `Button`으로 다시 만들었습니다. 이 폼은 `import.meta.env.DEV`일 때만 불러와 운영 번들에 넣지 않습니다.
 
