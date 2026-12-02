@@ -5,8 +5,8 @@
 | 항목 | 내용 |
 | --- | --- |
 | 독자 | 리크루팅 화면에서 API를 연결하는 FE 개발자, PR 리뷰어 |
-| 관련 이슈 | #214 |
-| 기준일 | 2026-12-02. #214 구현 전에 정한 설계이며, 구현하면서 바뀐 내용은 같은 PR에서 고칩니다 |
+| 관련 이슈 | #214 (SSO 로그인), #216 (API 클라이언트) |
+| 기준일 | 2026-12-02. 로그인(4·5장)은 #214에서 구현했고, API 클라이언트(6~8장)는 #216에서 구현할 설계입니다. 구현하면서 바뀐 내용은 같은 PR에서 고칩니다 |
 
 ## 목차
 
@@ -55,7 +55,7 @@ src/
 ├── auth/
 │   ├── sso-client.ts          # origin 표, clientId 표, getSsoClient() 싱글톤
 │   └── return-to.ts           # 로그인 뒤 돌아갈 경로 검사, 기본값 /recruiting
-├── api/                       # (예정) 아래 세 파일은 API 클라이언트 작업에서 추가
+├── api/                       # (예정) 아래 세 파일은 #216에서 추가
 │   ├── client.ts              # axios 인스턴스. baseURL, Bearer, 401 복구
 │   ├── response.ts            # ApiResponse<T>
 │   └── errors.ts              # 오류에서 HTTP 상태, 서버 코드, 메시지 꺼내기
@@ -133,8 +133,8 @@ sequenceDiagram
 ### `/login`
 
 - 검색 파라미터 `redirect`를 `returnTo`로 씁니다. `/`로 시작하고 `//`로 시작하지 않는 앱 안 경로만 받습니다. 없으면 `/recruiting`으로 보냅니다.
-- `loginMode`가 `auth-app`이면 들어오자마자 `startLogin(returnTo)`를 부릅니다.
-- `direct`(로컬 전용)이면 SSO 세션이 있을 때 바로 `startLogin`을, 없을 때 개발 로그인 폼(`src/components/auth/DevLoginForm.tsx`)을 보여 주고 `devLogin(email, password, returnTo)`를 부릅니다. 패키지에도 `DevLoginForm`이 있지만 스타일과 라벨이 없어 빈 화면처럼 보여서, 디자인 시스템의 `TextFieldBox`와 `Button`으로 다시 만들었습니다. 이 폼은 `import.meta.env.DEV`일 때만 불러와 운영 번들에 넣지 않습니다.
+- `loginMode`가 `auth-app`이면 들어오자마자 `startLogin(returnTo)`를 부릅니다. dev와 운영은 항상 이 방식입니다.
+- `direct`(로컬 기본값)이면 SSO 세션이 있을 때 바로 `startLogin`을, 없을 때 개발 로그인 폼(`src/components/auth/DevLoginForm.tsx`)을 보여 주고 `devLogin(email, password, returnTo)`를 부릅니다. 패키지에도 `DevLoginForm`이 있지만 스타일과 라벨이 없어 빈 화면처럼 보여서, 디자인 시스템의 `TextFieldBox`와 `Button`으로 다시 만들었습니다. 이 폼은 `import.meta.env.DEV`일 때만 불러와 운영 번들에 넣지 않습니다.
 
 ### `/auth/callback`
 
@@ -158,9 +158,62 @@ if (result.status === "success") {
 
 ### 토큰 저장
 
-패키지가 refresh token과 PKCE 값을 브라우저 저장소에 `umc.sso.*` 키로 저장합니다. 이 레포에서 토큰을 직접 저장하거나 읽지 않습니다.
+토큰은 패키지가 저장합니다. 이 레포에서 토큰을 직접 저장하거나 읽지 않고, `getSsoClient()`의 함수로만 다룹니다.
+
+| 값 | 저장 위치 | 새로고침하면 |
+| --- | --- | --- |
+| 액세스 토큰 | **메모리** (`getSsoClient()` 안의 변수). `getAccessToken()`으로 읽음 | 사라짐 |
+| 리프레시 토큰 | `localStorage`의 `umc.sso.refreshToken` | 남음 |
+| PKCE 값, state, 돌아갈 경로 | `sessionStorage`의 `umc.sso.*` | 로그인이 끝나면 지워짐 |
+
+- 액세스 토큰을 저장소에 두지 않는 것은 페이지에 들어온 스크립트가 쉽게 꺼내 가지 못하게 하기 위해서입니다.
+- 새로고침한 뒤 첫 API 요청은 토큰 없이 나가 401을 받고, 클라이언트가 리프레시 토큰으로 새 액세스 토큰을 받아 다시 보냅니다([API 클라이언트](#6-api-클라이언트)).
+- 그래서 **로그인 여부는 두 토큰이 모두 없는지로 판단합니다.** `getAccessToken()`만 보면 새로고침할 때마다 로그아웃된 것으로 보입니다.
+
+```ts
+const client = getSsoClient()
+const signedIn = client.getAccessToken() !== null || client.getRefreshToken() !== null
+```
+
+### 로그인 확인하기 (로컬)
+
+1. 개발자 도구 → Application → Local Storage → `http://localhost:5173`에 `umc.sso.refreshToken`이 있으면 로그인된 상태입니다.
+2. 액세스 토큰은 저장소에 없습니다. 개발자 도구 Network 탭에서 **Preserve log**를 켜고 로그인한 뒤, `token`(`/api/v1/auth/sso/oauth/token`) 응답의 `result.accessToken`에서 볼 수 있습니다. Swagger의 Authorize에는 이 **액세스 토큰**을 넣습니다. 리프레시 토큰으로는 API를 호출할 수 없습니다.
+3. Swagger에서 리프레시 토큰으로 갱신 API를 직접 부르지 않습니다. 서버가 리프레시 토큰을 새로 바꿔 주면 브라우저에 저장된 토큰이 무효가 되어 다시 로그인해야 할 수 있습니다.
+4. 토큰 값은 채팅, 이슈, PR, 스크린샷에 남기지 않습니다.
+
+### 내 정보와 역할
+
+역할과 소속은 `GET /api/v2/member/me`(내 종합 정보 조회)에서 받습니다. `GET /api/v1/member/me`에는 `isSuperAdmin`이 없어 SUPER_ADMIN을 구분할 수 없습니다.
+
+| 필드 | 뜻 |
+| --- | --- |
+| `isSuperAdmin` | 시스템 역할 SUPER_ADMIN 보유 여부. 기수와 상관없음 |
+| `isUmcProduct` | 서비스 문의 관리 권한(UMC_PRODUCT 또는 SUPER_ADMIN). 리크루팅 권한과 관계없음 |
+| `schoolId` | 회원의 소속 학교 |
+| `currentGisuMemberInfo` | 활성 기수 정보(`gisuId`, `generation`), 운영진 여부(`isAdmin`), 역할 목록(`roleTypes`). 휴지기면 `null` |
+| `challengerRoles[]` | 활성 기수의 운영진 직책. 항목마다 `roleType`, `organizationType`, `organizationId`, `gisuId` |
+
+- SUPER_ADMIN은 기수별 직책이 아니라서 `challengerRoles`가 빈 배열이어도 `isSuperAdmin`이 `true`일 수 있습니다.
+- `challengerRoles`는 활성 기수의 직책만 줍니다. 지난 기수의 역할은 `challengerHistory`에 있습니다.
+- ID는 문자열로 옵니다(`"gisuId": "6"`). 서버의 `Long`이 문자열로 직렬화되므로 프론트 타입도 `string`으로 둡니다.
+
+서버 역할과 리크루팅 권한 함수(`src/pages/recruiting/-permission/`, #212)의 역할 대응입니다.
+
+| 리크루팅 역할 | 서버 값 |
+| --- | --- |
+| `SUPER_ADMIN` | `isSuperAdmin: true` |
+| `HQ_LEAD` (총괄·부총괄) | `CENTRAL_PRESIDENT`, `CENTRAL_VICE_PRESIDENT` |
+| `HQ_ADMIN` (중앙운영·교육국) | `CENTRAL_OPERATING_TEAM_MEMBER`, `CENTRAL_EDUCATION_TEAM_MEMBER` |
+| `CHAPTER_ADMIN` (지부장) | `CHAPTER_PRESIDENT` |
+| `SCHOOL_ADMIN` (회장·부회장) | `SCHOOL_PRESIDENT`, `SCHOOL_VICE_PRESIDENT` |
+| `SCHOOL_STAFF` (기타 교내 운영진) | `SCHOOL_ETC_ADMIN`. 교내 파트장(`SCHOOL_PART_LEADER`)을 여기에 넣을지는 확인이 필요합니다 |
+
+지부·학교 ID는 `challengerRoles[]`의 `organizationType`과 `organizationId`에서 꺼냅니다. 응답을 권한 함수의 입력(`Viewer`)으로 바꾸는 코드는 API 클라이언트 작업 뒤에 추가합니다.
 
 ## 6. API 클라이언트
+
+> 이 장부터 8장까지는 #216에서 구현할 설계입니다. 아직 `src/api/`는 없습니다.
 
 `src/api/client.ts`의 `api` 하나로 서버를 호출합니다. SSO 관련 요청(authorize, token, renew, logout)은 패키지가 직접 보내므로 이 클라이언트로 다시 구현하지 않습니다.
 
@@ -260,7 +313,7 @@ const { data, isPending, error } = useQuery(generationsQuery())
 - 위 코드는 구조를 보여 주는 예시입니다. 기수 화면에 실제로 어떤 API를 쓸지는 화면 작업에서 Swagger를 보고 정합니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, `retry` 1회).
-- 403처럼 다시 시도해도 결과가 같은 오류는 재시도하지 않게 하는 것이 좋습니다. #214에서 QueryClient의 `retry` 조건을 정합니다.
+- 403처럼 다시 시도해도 결과가 같은 오류는 재시도하지 않게 하는 것이 좋습니다. #216에서 QueryClient의 `retry` 조건을 정합니다.
 
 ### API 버전
 
@@ -287,8 +340,9 @@ const { data, isPending, error } = useQuery(generationsQuery())
 
 ### 타입
 
-- 서버 응답 타입은 OpenAPI 스키마에서 만든 `src/types/api.d.ts`를 씁니다. 스크립트와 스키마 위치는 #214에서 정합니다([확인이 필요한 것](#11-확인이-필요한-것)).
-- 스키마는 **현재 dev 서버에서** 받습니다. umc-product-web-v2에 커밋된 `api.d.ts`는 지금 서버와 다릅니다. 예를 들어 그 파일에 있는 `/api/v1/gisu/all`과 v1 커리큘럼 경로는 현재 서버에 없습니다.- 화면에서 쓰는 모양이 서버 응답과 다르면, API 함수 안에서 바꿔서 돌려줍니다. 화면 컴포넌트가 서버 필드 이름에 묶이지 않게 하기 위해서입니다.
+- 서버 응답 타입은 OpenAPI 스키마에서 만든 `src/types/api.d.ts`를 씁니다. 스크립트와 스키마 위치는 #216에서 정합니다([확인이 필요한 것](#11-확인이-필요한-것)).
+- 스키마는 **현재 dev 서버에서** 받습니다. umc-product-web-v2에 커밋된 `api.d.ts`는 지금 서버와 다릅니다. 예를 들어 그 파일에 있는 `/api/v1/gisu/all`과 v1 커리큘럼 경로는 현재 서버에 없습니다.
+- 화면에서 쓰는 모양이 서버 응답과 다르면, API 함수 안에서 바꿔서 돌려줍니다. 화면 컴포넌트가 서버 필드 이름에 묶이지 않게 하기 위해서입니다.
 
 ## 9. 로컬 개발 환경
 
@@ -302,10 +356,10 @@ const { data, isPending, error } = useQuery(generationsQuery())
 
 | 이름 | 기본값 | 쓰는 경우 |
 | --- | --- | --- |
-| `VITE_SSO_LOGIN_MODE` | `auth-app` | 인증 앱 없이 로그인하려면 `direct` |
-| `VITE_AUTH_APP_URL` | `http://localhost:5174` | 인증 앱을 다른 포트에서 띄웠을 때 |
+| `VITE_SSO_LOGIN_MODE` | `direct` | 로컬 인증 앱으로 로그인하려면 `auth-app` |
+| `VITE_AUTH_APP_URL` | `http://localhost:5174` | `auth-app`이고 인증 앱을 다른 포트에서 띄웠을 때 |
 | `VITE_DEV_API_PROXY_TARGET` | `https://api-dev.university.neordinary.com` | 서버를 로컬(`http://localhost:8080` 등)에서 띄웠을 때 |
-| `VITE_API_MOCK` | 없음 | `true`면 API 함수가 mock을 돌려줌 (API 클라이언트 작업에서 추가 예정) |
+| `VITE_API_MOCK` | 없음 | `true`면 API 함수가 mock을 돌려줌 (#216에서 추가 예정) |
 
 - `VITE_` 값은 빌드 결과에 그대로 들어가 누구나 볼 수 있습니다. 비밀번호, 토큰 같은 비밀값을 넣지 않습니다.
 - 값을 바꾼 뒤에는 `pnpm dev`를 다시 시작해야 프록시와 환경 변수에 반영됩니다.
@@ -318,8 +372,13 @@ const { data, isPending, error } = useQuery(generationsQuery())
 
 | 방법 | 설정 | 특징 |
 | --- | --- | --- |
-| 인증 앱 사용 | 기본값. 인증 앱(`umc-product-web-auth`)을 5174 포트에서 실행 | 배포와 같은 흐름을 확인할 수 있음 |
-| 개발 로그인 폼 | `VITE_SSO_LOGIN_MODE=direct` | 인증 앱 없이 `/login`에서 이메일과 비밀번호로 로그인 |
+| 개발 로그인 폼 | 기본값. `pnpm dev`만 실행 | 인증 앱 없이 `/login`에서 이메일과 비밀번호로 로그인 |
+| 인증 앱 사용 | `VITE_SSO_LOGIN_MODE=auth-app`, 인증 앱(`umc-product-web-auth`)을 5174 포트에서 실행 | 배포와 같은 로그인 화면을 확인할 수 있음 |
+
+- 두 방법 모두 같은 서버 API로 로그인하고 **같은 토큰**을 받습니다. 차이는 이메일과 비밀번호를 입력하는 화면이 어디에 있느냐뿐입니다.
+- 패키지 기본값은 `auth-app`이지만, 이 레포는 인증 앱을 함께 띄우지 않으므로 `direct`를 기본값으로 바꿨습니다(`src/auth/sso-client.ts`). `auth-app`인데 인증 앱을 띄우지 않으면 `/login`이 연결할 수 없는 주소로 이동합니다.
+- **인증 앱이 필요한 경우:** 소셜 로그인(카카오, 구글, 애플)만 있는 계정이거나, 실제 로그인 화면까지 확인하고 싶을 때입니다. `direct`는 이메일과 비밀번호로만 로그인합니다. `/api/v2/member/me`의 `hasLocalCredential`이 `true`면 비밀번호가 있는 계정입니다.
+- **dev에 배포된 인증 앱(`dev.auth.university.neordinary.com`)은 로컬에서 쓸 수 없습니다.** 그 인증 앱이 돌려보낼 수 있는 주소에 `localhost:5173`이 없습니다(인증 웹 `src/lib/auth-env.ts`). `localhost:5173`으로 돌려보내는 것은 로컬에서 띄운 인증 앱뿐입니다.
 
 - 로그인 테스트는 dev 서버의 테스트 계정으로 합니다. 계정 정보는 코드, 이슈, PR에 적지 않습니다.
 - 로컬은 `http://localhost:5173`만 등록되어 있습니다. 다른 포트로 띄우면 로그인할 수 없습니다.
@@ -331,15 +390,27 @@ const { data, isPending, error } = useQuery(generationsQuery())
 - **도메인:** `website` 클라이언트의 redirect URI는 `university.neordinary.com`과 `dev.university.neordinary.com`입니다. 두 도메인은 지금 v2(UPMS)가 쓰고 있어서, **도메인을 옮기기 전까지 Amplify 배포본에서는 로그인할 수 없습니다.** 로그인이 필요한 화면은 로컬에서 확인합니다. 도메인 전환은 [README의 도메인 전환 전에 정할 것](../README.md#도메인-전환-전에-정할-것)을 따릅니다.
 - **CORS:** 배포 도메인에서 API 주소로 직접 요청하므로, 서버의 `CORS_ALLOWED_ORIGIN_PATTERNS`에 brand 도메인이 있어야 합니다.
 
+### 환경별로 필요한 설정
+
+| 설정 | 로컬 (`localhost:5173`) | dev·운영 (도메인 전환 뒤) |
+| --- | --- | --- |
+| 우리 origin 표 (`src/auth/sso-client.ts`) | 등록됨 | 등록됨 |
+| 서버 SSO 클라이언트와 redirect URI | `local` 등록됨 | `website` 등록됨 |
+| 인증 앱이 돌려보낼 수 있는 주소 | 로컬 인증 앱만 허용 (`direct`면 필요 없음) | `university.neordinary.com`, `dev.university.neordinary.com` 허용됨 |
+| API CORS | 필요 없음 (Vite 프록시로 같은 origin) | **BE 확인 필요.** 지금 같은 주소의 v2가 같은 API를 호출하므로 허용되어 있을 가능성이 높음 |
+| 프록시 쿠키 처리 | `vite.config.ts`가 `Set-Cookie`의 `Domain`을 지움 (`direct`에 필요) | 해당 없음 |
+
+- 표의 다른 주소(Amplify 기본 도메인, PR 미리보기 등)에서 로그인하려면 위 항목을 모두 새로 등록해야 합니다. 서버 redirect URI·allowed origin·CORS, 인증 앱 허용 주소, 패키지 stage 표, 우리 origin 표입니다.
+- `main`에 머지해도 brand가 `university.neordinary.com`을 쓰기 전까지는 운영 배포본에서 로그인할 수 없습니다.
+
 ## 11. 확인이 필요한 것
 
 | 항목 | 확인할 곳 | 영향 |
 | --- | --- | --- |
-| 인증 앱의 `return_to` 허용 origin에 brand origin이 있는지 | 인증 웹 (`umc-product-web-auth`) | 없으면 글로벌 로그아웃 뒤 돌아오지 못함 |
-| 로컬 로그인을 `auth-app`과 `direct` 중 무엇으로 할지 | 팀 | `.env.example` 기본값과 README 안내 |
 | dev 서버의 OpenAPI 스키마(`/docs-json`)가 열려 있는지 | BE | 타입 생성 방식. 닫혀 있으면 스키마 파일을 받아 생성 |
 | 배포 도메인의 CORS 허용 | BE | 배포본에서 API 호출 가능 여부 |
-| 역할과 소속을 `/api/v1/member/me`, `/api/v2/member/me` 중 어디서 받을지 | BE | 권한 함수(#212)의 입력을 만드는 코드 |
+| 교내 파트장(`SCHOOL_PART_LEADER`)을 리크루팅에서 어느 권한으로 볼지 | 기획 | 권한 함수(#212)의 역할 대응 |
+| 역할별 테스트 계정 (11기 기준 SUPER_ADMIN, 총괄, 중앙운영국, 지부장, 회장, 교내 운영진) | BE, QA | 권한별 화면 확인 |
 | 서버의 리소스 권한 API(`/api/v1/authorization/resource-permission`)를 리크루팅 화면에서 쓸지 | BE, #212 | 화면별 권한을 프론트 표로 판단할지, 서버에 물을지 |
 
 ## 12. 참고 자료
