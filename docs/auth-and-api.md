@@ -183,6 +183,9 @@ if (result.status === "success") {
 | 이 앱의 토큰만 지우기 | `logout()` |
 | 인증 앱의 SSO 세션까지 끊기 (다른 계정으로 로그인) | `logout({ global: true, returnTo })` |
 
+- **임시 `/logout` 라우트**(`src/pages/logout.tsx`): 로그아웃 버튼이 있는 화면이 아직 없어서, `/logout`에 들어가면 `logout({ global: true })`로 토큰과 SSO 세션을 모두 끊고 `/login`으로 보냅니다. 로그아웃 버튼이 생기면 버튼에서 같은 함수를 부르고 이 라우트는 지웁니다.
+- SSO 세션(쿠키)이 남아 있으면 `/login`이 폼 없이 바로 다시 로그인합니다. 로그인 폼을 다시 보거나 다른 계정으로 바꿀 때는 `/logout`을 먼저 엽니다.
+
 ### 토큰 저장
 
 토큰은 패키지가 저장합니다. 이 레포에서 토큰을 직접 저장하거나 읽지 않고, `getSsoClient()`의 함수로만 다룹니다.
