@@ -15,6 +15,7 @@ import { Route as IndexRouteImport } from './pages/index'
 import { Route as RecruitingIndexRouteImport } from './pages/recruiting/index'
 import { Route as ProjectsIndexRouteImport } from './pages/projects/index'
 import { Route as ProjectsProjectIdRouteImport } from './pages/projects/$projectId'
+import { Route as AuthCallbackRouteImport } from './pages/auth/callback'
 import { Route as AboutUmcProductRouteImport } from './pages/about/umc-product'
 import { Route as AboutCentralOfficeRouteImport } from './pages/about/central-office'
 import { Route as RecruitingApplicantRouteRouteImport } from './pages/recruiting/_applicant/route'
@@ -59,6 +60,11 @@ const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
 const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
   id: '/projects/$projectId',
   path: '/projects/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutUmcProductRoute = AboutUmcProductRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects/': typeof ProjectsIndexRoute
   '/recruiting/': typeof RecruitingIndexRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/recruiting': typeof RecruitingIndexRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects': typeof ProjectsIndexRoute
   '/recruiting/manage': typeof RecruitingAdminManageIndexRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/recruiting/_applicant': typeof RecruitingApplicantRouteRouteWithChildren
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects/': typeof ProjectsIndexRoute
   '/recruiting/': typeof RecruitingIndexRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/about/central-office'
     | '/about/umc-product'
+    | '/auth/callback'
     | '/projects/$projectId'
     | '/projects/'
     | '/recruiting/'
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/recruiting'
     | '/about/central-office'
     | '/about/umc-product'
+    | '/auth/callback'
     | '/projects/$projectId'
     | '/projects'
     | '/recruiting/manage'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/recruiting/_applicant'
     | '/about/central-office'
     | '/about/umc-product'
+    | '/auth/callback'
     | '/projects/$projectId'
     | '/projects/'
     | '/recruiting/'
@@ -289,6 +301,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   AboutCentralOfficeRoute: typeof AboutCentralOfficeRoute
   AboutUmcProductRoute: typeof AboutUmcProductRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
 }
@@ -335,6 +348,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof ProjectsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about/umc-product': {
@@ -543,6 +563,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   AboutCentralOfficeRoute: AboutCentralOfficeRoute,
   AboutUmcProductRoute: AboutUmcProductRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
 }
