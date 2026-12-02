@@ -9,11 +9,13 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './pages/__root'
+import { Route as LoginRouteImport } from './pages/login'
 import { Route as RecruitingRouteRouteImport } from './pages/recruiting/route'
 import { Route as IndexRouteImport } from './pages/index'
 import { Route as RecruitingIndexRouteImport } from './pages/recruiting/index'
 import { Route as ProjectsIndexRouteImport } from './pages/projects/index'
 import { Route as ProjectsProjectIdRouteImport } from './pages/projects/$projectId'
+import { Route as AuthCallbackRouteImport } from './pages/auth/callback'
 import { Route as AboutUmcProductRouteImport } from './pages/about/umc-product'
 import { Route as AboutCentralOfficeRouteImport } from './pages/about/central-office'
 import { Route as RecruitingApplicantRouteRouteImport } from './pages/recruiting/_applicant/route'
@@ -30,6 +32,11 @@ import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRout
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/curriculum/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/chapters/index'
 
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecruitingRouteRoute = RecruitingRouteRouteImport.update({
   id: '/recruiting',
   path: '/recruiting',
@@ -53,6 +60,11 @@ const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
 const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
   id: '/projects/$projectId',
   path: '/projects/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutUmcProductRoute = AboutUmcProductRouteImport.update({
@@ -152,8 +164,10 @@ const RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/recruiting': typeof RecruitingApplicantRouteRouteWithChildren
+  '/login': typeof LoginRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects/': typeof ProjectsIndexRoute
   '/recruiting/': typeof RecruitingIndexRoute
@@ -171,9 +185,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/recruiting': typeof RecruitingIndexRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects': typeof ProjectsIndexRoute
   '/recruiting/manage': typeof RecruitingAdminManageIndexRoute
@@ -190,10 +206,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/recruiting': typeof RecruitingRouteRouteWithChildren
+  '/login': typeof LoginRoute
   '/recruiting/_admin': typeof RecruitingAdminRouteRouteWithChildren
   '/recruiting/_applicant': typeof RecruitingApplicantRouteRouteWithChildren
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects/': typeof ProjectsIndexRoute
   '/recruiting/': typeof RecruitingIndexRoute
@@ -214,8 +232,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/recruiting'
+    | '/login'
     | '/about/central-office'
     | '/about/umc-product'
+    | '/auth/callback'
     | '/projects/$projectId'
     | '/projects/'
     | '/recruiting/'
@@ -233,9 +253,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/recruiting'
     | '/about/central-office'
     | '/about/umc-product'
+    | '/auth/callback'
     | '/projects/$projectId'
     | '/projects'
     | '/recruiting/manage'
@@ -251,10 +273,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/recruiting'
+    | '/login'
     | '/recruiting/_admin'
     | '/recruiting/_applicant'
     | '/about/central-office'
     | '/about/umc-product'
+    | '/auth/callback'
     | '/projects/$projectId'
     | '/projects/'
     | '/recruiting/'
@@ -274,14 +298,23 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RecruitingRouteRoute: typeof RecruitingRouteRouteWithChildren
+  LoginRoute: typeof LoginRoute
   AboutCentralOfficeRoute: typeof AboutCentralOfficeRoute
   AboutUmcProductRoute: typeof AboutUmcProductRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recruiting': {
       id: '/recruiting'
       path: '/recruiting'
@@ -315,6 +348,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof ProjectsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about/umc-product': {
@@ -520,8 +560,10 @@ const RecruitingRouteRouteWithChildren = RecruitingRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RecruitingRouteRoute: RecruitingRouteRouteWithChildren,
+  LoginRoute: LoginRoute,
   AboutCentralOfficeRoute: AboutCentralOfficeRoute,
   AboutUmcProductRoute: AboutUmcProductRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
 }
