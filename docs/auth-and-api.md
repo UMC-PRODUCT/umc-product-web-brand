@@ -56,11 +56,13 @@ src/
 │   ├── sso-client.ts          # origin 표, clientId 표, getSsoClient() 싱글톤
 │   └── return-to.ts           # 로그인 뒤 돌아갈 경로 검사, 기본값 /recruiting
 ├── api/
-│   ├── client.ts              # axios 인스턴스. baseURL, Bearer, 401 복구
+│   ├── client.ts              # axios 인스턴스. baseURL /api/v2, Bearer, 401 복구
 │   ├── axios.d.ts             # 요청 옵션 skipAuth, _retry 타입
 │   ├── response.ts            # ApiResponse<T>
 │   ├── errors.ts              # 오류에서 HTTP 상태, 서버 코드, 메시지 꺼내기. 쿼리 재시도 조건
-│   └── member.ts              # 내 정보(/api/v2/member/me) 조회와 queryOptions
+│   ├── endpoints.ts           # 서버 API 경로 표 (/api/v2 뒤의 경로)
+│   ├── <도메인>.api.ts         # 도메인별 API 객체. 예: member.api.ts의 memberApi.getMe()
+│   └── member.queries.ts      # 여러 화면이 함께 쓰는 내 정보 쿼리 (myInfoQuery)
 ├── components/auth/
 │   ├── AuthStatusPage.tsx     # 로그인 중 문구와 로그인 오류 화면
 │   └── DevLoginForm.tsx       # 로컬 direct 모드 전용 로그인 폼
@@ -68,11 +70,11 @@ src/
 │   ├── login.tsx              # /login: startLogin 호출
 │   ├── auth/callback.tsx      # /auth/callback: handleCallback 호출
 │   └── recruiting/
-│       └── **/-api/           # 화면별 API 함수, 쿼리, mock
+│       └── **/-api/           # 화면별 쿼리 키, queryOptions
 └── vite-env.d.ts              # 로컬 전용 VITE_ 변수 타입
 ```
 
-- `src/auth`와 `src/api`는 여러 화면이 함께 쓰는 기반입니다. 화면 전용 API는 화면 폴더의 `-api/`에 둡니다. `-`로 시작하는 폴더라 라우트로 잡히지 않습니다.
+- `src/auth`와 `src/api`는 여러 화면이 함께 쓰는 기반입니다. **서버를 부르는 API 함수와 경로는 모두 `src/api`에 둡니다.** 화면 폴더의 `-api/`에는 그 화면의 쿼리 키와 queryOptions만 둡니다. `-`로 시작하는 폴더라 라우트로 잡히지 않습니다.
 - `/auth/callback` 경로는 서버에 등록된 redirect URI와 같아야 하므로 바꾸지 않습니다.
 
 ## 4. SSO 클라이언트 설정
@@ -216,7 +218,7 @@ const hasStoredToken =
 | `SCHOOL_ADMIN` (회장·부회장) | `SCHOOL_PRESIDENT`, `SCHOOL_VICE_PRESIDENT` |
 | `SCHOOL_STAFF` (기타 교내 운영진) | `SCHOOL_ETC_ADMIN`. 교내 파트장(`SCHOOL_PART_LEADER`)을 여기에 넣을지는 확인이 필요합니다 |
 
-지부·학교 ID는 `challengerRoles[]`의 `organizationType`과 `organizationId`에서 꺼냅니다. 응답 타입과 조회 함수는 `src/api/member.ts`의 `MyInfo`, `myInfoQuery()`입니다. 리크루팅이 쓰는 필드만 타입에 넣었습니다. 응답을 권한 함수의 입력(`Viewer`)으로 바꾸는 코드는 운영진 화면 진입 가드와 함께 추가합니다.
+지부·학교 ID는 `challengerRoles[]`의 `organizationType`과 `organizationId`에서 꺼냅니다. 응답 타입과 조회 함수는 `src/api/member.api.ts`의 `MyInfo`, `memberApi.getMe()`이고, 쿼리는 `src/api/member.queries.ts`의 `myInfoQuery()`입니다. 리크루팅이 쓰는 필드만 타입에 넣었습니다. 응답을 권한 함수의 입력(`Viewer`)으로 바꾸는 코드는 운영진 화면 진입 가드와 함께 추가합니다.
 
 ## 6. API 클라이언트
 
@@ -224,7 +226,7 @@ const hasStoredToken =
 
 | 단계 | 동작 |
 | --- | --- |
-| 요청 | 첫 요청 때 `getSsoClient().config.apiBaseUrl`로 `baseURL`을 정합니다. `baseURL`은 `/api`까지만 갖고, 주소 끝에 `/api`가 없으면 붙입니다. **버전(`/v1`, `/v2`)은 `baseURL`에 넣지 않고** API 함수의 경로에 적습니다([API 버전](#api-버전)) |
+| 요청 | 첫 요청 때 `getSsoClient().config.apiBaseUrl`로 `baseURL`을 정합니다. **`baseURL`은 `<서버 주소>/api/v2`로 고정**하고, 경로 표에는 그 뒤의 경로만 적습니다([API 버전](#api-버전)). 로컬은 `/api/v2`입니다 |
 | 요청 | 액세스 토큰이 있으면 `Authorization: Bearer` 헤더를 붙입니다. 로그인이 필요 없는 공개 API는 `skipAuth: true`로 헤더를 뺍니다 |
 | 응답 | HTTP 200이어도 본문이 `success: false`면 오류로 바꿉니다 |
 | 응답 | 401이면 `recoverFromUnauthorized()`로 토큰을 갱신하고 한 번만 다시 보냅니다. `isAuthEndpoint(url)`인 요청과 이미 다시 보낸 요청은 재시도하지 않습니다 |
@@ -233,7 +235,7 @@ const hasStoredToken =
 - 타임아웃은 15초입니다. 파일 업로드처럼 오래 걸리는 요청만 따로 늘립니다.
 - `Content-Type` 기본값을 두지 않습니다. axios가 객체는 JSON으로 보내고, `FormData`는 multipart로 보냅니다. 기본값을 `application/json`으로 두면 axios가 `FormData`까지 JSON으로 바꿉니다.
 - 여러 요청이 동시에 401을 받아도 패키지가 토큰 갱신을 한 번만 합니다(`recoverFromUnauthorized`). 탭이 여러 개면 Web Locks로 탭 사이에서도 한 번만 갱신합니다.
-- 화면 코드는 `api`를 직접 부르지 않고 `-api/` 폴더의 API 함수를 통해 부릅니다.
+- 화면 코드는 `api`를 직접 부르지 않고 `src/api/<도메인>.api.ts`의 API 객체를 통해 부릅니다.
 
 ## 7. 서버 응답과 오류
 
@@ -281,30 +283,55 @@ API 함수는 `result`만 꺼내서 돌려줍니다. 화면은 `success`, `code`
 ### 폴더
 
 ```text
+src/api/
+├── endpoints.ts               # 모든 서버 경로. 도메인별로 묶음
+├── gisu.api.ts                # gisuApi: 기수 API 함수와 응답 타입
+└── gisu.mock.ts               # 서버 API가 나오기 전 쓰는 mock
+
 src/pages/recruiting/_admin/settings/generations/
 ├── index.tsx
 └── -api/
-    ├── generations.ts         # API 함수와 queryOptions
-    ├── generations.mock.ts    # 서버 API가 나오기 전 쓰는 mock
-    └── types.ts               # 이 화면에서 쓰는 응답 타입 (필요할 때)
+    └── generations.queries.ts # 이 화면의 쿼리 키와 queryOptions
 ```
 
-### API 함수와 쿼리
+- 경로와 API 함수를 한곳에 두는 이유: 같은 API(예: 학교 목록)를 여러 화면이 쓰고, 서버 경로가 바뀌면 `endpoints.ts`만 고치면 되기 때문입니다.
+- 파일을 도메인별로 나누는 이유: A와 B가 동시에 API를 추가해도 같은 파일을 고치지 않게 하기 위해서입니다.
+- API 객체는 클래스가 아니라 객체(`export const gisuApi = { ... }`)로 만듭니다. 클래스 메서드는 `queryFn: gisuApi.list`처럼 넘기면 `this`가 풀리고, 쓰지 않는 메서드도 번들에서 빠지지 않습니다.
+
+### 경로, API 함수, 쿼리
 
 ```ts
-// -api/generations.ts
+// src/api/endpoints.ts
+export const ENDPOINTS = {
+  member: { me: "/member/me" },
+  gisu: {
+    list: "/gisu",
+    detail: (gisuId: string) => `/gisu/${gisuId}`,
+  },
+} as const
+```
+
+```ts
+// src/api/gisu.api.ts
+import { api } from "./client"
+import { ENDPOINTS } from "./endpoints"
+import { mockGisuList } from "./gisu.mock"
+import { type ApiResponse } from "./response"
+
+export const gisuApi = {
+  list: async (): Promise<Gisu[]> => {
+    if (import.meta.env.VITE_API_MOCK === "true") return mockGisuList
+    const { data } = await api.get<ApiResponse<Gisu[]>>(ENDPOINTS.gisu.list)
+    return data.result
+  },
+}
+```
+
+```ts
+// src/pages/recruiting/_admin/settings/generations/-api/generations.queries.ts
 import { queryOptions } from "@tanstack/react-query"
 
-import { api } from "@/api/client"
-import { type ApiResponse } from "@/api/response"
-
-import { mockGenerations } from "./generations.mock"
-
-export async function getGenerations(): Promise<Generation[]> {
-  if (import.meta.env.VITE_API_MOCK === "true") return mockGenerations
-  const { data } = await api.get<ApiResponse<Generation[]>>("/v1/gisu")
-  return data.result
-}
+import { gisuApi } from "@/api/gisu.api"
 
 export const generationKeys = {
   all: ["generations"] as const,
@@ -313,7 +340,7 @@ export const generationKeys = {
 }
 
 export const generationsQuery = () =>
-  queryOptions({ queryKey: generationKeys.all, queryFn: getGenerations })
+  queryOptions({ queryKey: generationKeys.all, queryFn: gisuApi.list })
 ```
 
 ```tsx
@@ -321,30 +348,22 @@ export const generationsQuery = () =>
 const { data, isPending, error } = useQuery(generationsQuery())
 ```
 
-- 위 코드는 구조를 보여 주는 예시입니다. 기수 화면에 실제로 어떤 API를 쓸지는 화면 작업에서 Swagger를 보고 정합니다.
-- 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다.
+- 위 코드는 구조를 보여 주는 예시입니다. 기수 API의 실제 v2 경로와 응답은 서버가 개발한 뒤 Swagger를 보고 정합니다.
+- 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보)만 `src/api/<도메인>.queries.ts`에 둡니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 
 ### API 버전
 
-서버는 API마다 버전이 다릅니다. **모든 API가 v2로 옮겨 간 것이 아니라 v1과 v2가 섞여 있습니다.** 2026-12-02 기준 서버 레포에서 v2 경로는 15개 컨트롤러에만 있고, 나머지는 v1입니다.
+**리크루팅에서 쓰는 API는 모두 v2로 새로 개발됩니다.** 그래서 `baseURL`을 `/api/v2`로 고정하고, 경로 표에는 `/api/v2` 뒤의 경로만 적습니다.
 
-| 리소스 | v1 | v2 |
-| --- | --- | --- |
-| 기수 | `/api/v1/gisu` (목록), `/{gisuId}`, `/active` | `/api/v2/gisu` (기수 조직 정보) |
-| 리크루팅 관리자 기수 | 없음 | `/api/v2/recruiting/admin/gisus/{gisuId}` |
-| 커리큘럼 | 없음 | `/api/v2/curriculums`, `/overview`, `/progress/me` |
-| 내 정보 | `/api/v1/member/me` (프로필) | `/api/v2/member/me` (종합 정보) |
-| 학교, 지부 | `/api/v1/schools/...`, `/api/v1/chapters/...` | 없음 |
-
-- v2는 v1을 대신하는 새 버전이 아니라 **응답 내용이 다른 별도 API**인 경우가 많습니다. 예를 들어 기수 v1 목록과 v2 조직 정보는 돌려주는 데이터가 다릅니다. 같은 리소스라도 화면에 필요한 응답이 어느 쪽인지 Swagger에서 확인하고 고릅니다.
-- 그래서 `baseURL`을 `/api/v2`처럼 버전까지 정하지 않습니다. API 함수마다 `/v1/...` 또는 `/v2/...`를 적습니다.
-- 서버의 [API 호환성 정책](https://github.com/UMC-PRODUCT/umc-product-server/blob/main/docs/guides/API_호환성_정책.md)에 따라, 지원이 끝나는 v1 API는 삭제 예정 릴리스와 옮겨 갈 v2 경로가 공지됩니다. 지원 중단이 공지된 API는 새로 쓰지 않습니다.
-- 위 표는 서버 코드를 읽어 정리한 것이라 바뀔 수 있습니다. 최종 기준은 dev 서버의 Swagger입니다.
+- 2026-12-02 기준 서버에는 학교(`/api/v1/schools`), 지부(`/api/v1/chapters`), 기수 목록(`/api/v1/gisu`)처럼 v1만 있는 API가 있습니다. 이 API들은 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
+- v1 API는 이 클라이언트로 부르지 않습니다. 꼭 필요해지면 `baseURL`을 요청마다 덮어쓰지 말고 팀과 먼저 정합니다.
+- SSO 요청(`/api/v1/auth/...`)은 패키지가 따로 보내므로 `baseURL`과 관계없습니다. 그래서 Vite 프록시는 `/api/v2`가 아니라 `/api` 전체를 넘깁니다([API 프록시](#api-프록시)).
+- 서버의 [API 호환성 정책](https://github.com/UMC-PRODUCT/umc-product-server/blob/main/docs/guides/API_호환성_정책.md)에 따라 지원이 끝나는 API는 삭제 예정 릴리스가 공지됩니다. 최종 기준은 dev 서버의 Swagger입니다.
 
 ### mock 규칙
 
-- mock은 **API 함수 안에서만** 씁니다. 화면에서 mock 파일을 직접 불러오지 않습니다. 서버 API가 나오면 함수 안의 분기만 지우면 됩니다.
+- mock은 **`src/api/<도메인>.api.ts`의 API 함수 안에서만** 씁니다. 화면에서 mock 파일을 직접 불러오지 않습니다. 서버 API가 나오면 함수 안의 분기만 지우면 됩니다.
 - mock 응답은 서버의 응답 타입과 같은 모양으로 만듭니다. 실제 지원자 이름, 연락처 같은 개인정보를 넣지 않습니다.
 - `VITE_API_MOCK`은 빌드할 때 상수로 바뀌므로, 값이 없는 운영 빌드에서는 mock 코드가 번들에서 빠집니다. 켜려면 `.env.local`에 `VITE_API_MOCK=true`를 넣고 `pnpm dev`를 다시 시작합니다.
 - **내 정보(역할)와 로그인은 mock하지 않습니다.** 운영진 화면 진입과 권한 판단에 쓰이므로 서버가 판단한 값만 씁니다. 권한별 화면은 역할별 테스트 계정으로 확인합니다.
@@ -352,7 +371,7 @@ const { data, isPending, error } = useQuery(generationsQuery())
 ### 타입
 
 - 지금은 응답 타입을 **서버 DTO를 보고 직접 씁니다.** dev 서버의 OpenAPI 스키마(`/docs-json`)가 인증 없이 열리지 않아(2026-12-02 기준 401) 타입 생성 스크립트는 아직 넣지 않았습니다([확인이 필요한 것](#11-확인이-필요한-것)).
-- 직접 쓴 타입에는 근거가 되는 서버 DTO 이름을 주석으로 남기고, 화면에서 쓰는 필드만 넣습니다(예: `src/api/member.ts`의 `MyInfo`는 `MemberSummaryV2Response`).
+- 직접 쓴 타입에는 근거가 되는 서버 DTO 이름을 주석으로 남기고, 화면에서 쓰는 필드만 넣습니다(예: `src/api/member.api.ts`의 `MyInfo`는 `MemberSummaryV2Response`).
 - 서버의 `Long`은 문자열로 옵니다. ID와 기수(`generation`)도 `string`으로 둡니다.
 - umc-product-web-v2에 커밋된 `api.d.ts`는 지금 서버와 다르므로 참고하지 않습니다. 예를 들어 그 파일에 있는 `/api/v1/gisu/all`과 v1 커리큘럼 경로는 현재 서버에 없습니다.
 - 화면에서 쓰는 모양이 서버 응답과 다르면, API 함수 안에서 바꿔서 돌려줍니다. 화면 컴포넌트가 서버 필드 이름에 묶이지 않게 하기 위해서입니다.
@@ -372,7 +391,7 @@ const { data, isPending, error } = useQuery(generationsQuery())
 | `VITE_SSO_LOGIN_MODE` | `direct` | 로컬 인증 앱으로 로그인하려면 `auth-app` |
 | `VITE_AUTH_APP_URL` | `http://localhost:5174` | `auth-app`이고 인증 앱을 다른 포트에서 띄웠을 때 |
 | `VITE_DEV_API_PROXY_TARGET` | `https://api-dev.university.neordinary.com` | 서버를 로컬(`http://localhost:8080` 등)에서 띄웠을 때 |
-| `VITE_API_MOCK` | 없음 | `true`면 화면 `-api/`의 API 함수가 mock을 돌려줌. 로그인과 내 정보는 mock하지 않음 |
+| `VITE_API_MOCK` | 없음 | `true`면 `src/api/<도메인>.api.ts`의 API 함수가 mock을 돌려줌. 로그인과 내 정보는 mock하지 않음 |
 
 - `VITE_` 값은 빌드 결과에 그대로 들어가 누구나 볼 수 있습니다. 비밀번호, 토큰 같은 비밀값을 넣지 않습니다.
 - 값을 바꾼 뒤에는 `pnpm dev`를 다시 시작해야 프록시와 환경 변수에 반영됩니다.
@@ -380,6 +399,13 @@ const { data, isPending, error } = useQuery(generationsQuery())
 ### API 프록시
 
 로컬 stage의 `apiBaseUrl`은 빈 문자열이라 브라우저는 `http://localhost:5173/api/...`로 요청합니다. `vite.config.ts`의 프록시가 이 요청을 `VITE_DEV_API_PROXY_TARGET`으로 넘깁니다. 브라우저 입장에서는 같은 origin이라 CORS 설정이 필요 없습니다.
+
+| 요청 | 보내는 쪽 | 로컬 주소 |
+| --- | --- | --- |
+| 서비스 API | `api` (`src/api/client.ts`) | `/api/v2/...` |
+| 로그인, 토큰 발급·갱신, 로그아웃 | `@umc-product/auth-client` | `/api/v1/auth/...` |
+
+- 프록시 규칙은 `/api` 하나입니다. `/api/v2`로 좁히면 패키지의 토큰 갱신 요청이 프록시를 타지 못해 로컬 로그인이 깨집니다.
 
 ### 로그인 방법
 

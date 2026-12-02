@@ -91,7 +91,7 @@ umc-product-web-v2의 기술 스택에서 코어만 가져왔습니다. 두 저�
 | 라우팅 | @tanstack/react-router, @tanstack/router-plugin | 1 | 파일 기반 라우팅, 라우트별 코드 분할 |
 | 서버 상태 | @tanstack/react-query, @tanstack/react-query-devtools | 5 | 서버 데이터 캐시. 기본 `staleTime` 30초, `retry` 1회 (`src/App.tsx`) |
 | 클라이언트 상태 | zustand | 5 | 전역 UI 상태 |
-| HTTP | axios | 1 | API 요청. 인스턴스는 `src/api/client.ts`의 `api` 하나이고, 화면은 화면 폴더 `-api/`의 API 함수로 부릅니다. 사용법은 [docs/auth-and-api.md](docs/auth-and-api.md) |
+| HTTP | axios | 1 | API 요청. 인스턴스는 `src/api/client.ts`의 `api` 하나이고 기본 경로는 `/api/v2`입니다. 서버 경로는 `src/api/endpoints.ts`, API 함수는 `src/api/<도메인>.api.ts`에 모읍니다. 사용법은 [docs/auth-and-api.md](docs/auth-and-api.md) |
 | 폼 | react-hook-form, zod, @hookform/resolvers | 7, 4, 5 | 폼 상태와 스키마 검증 |
 | 스타일 | tailwindcss, @tailwindcss/vite | 4 | 유틸리티 CSS |
 | 스타일 유틸 | class-variance-authority, clsx, tailwind-merge | 0.7, 2, 3 | 변형 정의, 클래스 병합. `cn()`은 디자인 시스템 텍스트 스타일과 그림자 유틸을 등록해 둡니다 (`src/utils/cn.ts`) |
@@ -127,7 +127,7 @@ umc-product-web-v2의 기술 스택에서 코어만 가져왔습니다. 두 저�
 | `src/hooks/` | 여러 곳에서 쓰는 커스텀 훅 |
 | `src/utils/` | 유틸 함수 (`cn()` 등) |
 | `src/auth/` | SSO 클라이언트 설정과 로그인 뒤 돌아갈 경로 검사 |
-| `src/api/` | axios API 클라이언트, 서버 응답 타입, 오류 함수, 공용 API(내 정보) |
+| `src/api/` | axios API 클라이언트, 서버 경로 표, 도메인별 API 함수, 응답 타입, 오류 함수 |
 | `src/assets/` | 이미지, SVG 같은 정적 자원 |
 | `src/routeTree.gen.ts` | 라우트 트리 자동 생성 파일. 직접 고치지 않음 |
 | `src/setupTests.ts` | Vitest 설정 (jest-dom matcher 등록, storage mock) |
