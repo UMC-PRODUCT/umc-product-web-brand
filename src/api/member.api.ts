@@ -1,6 +1,5 @@
-import { queryOptions } from "@tanstack/react-query"
-
 import { api } from "./client"
+import { ENDPOINTS } from "./endpoints"
 import { type ApiResponse } from "./response"
 
 // 서버 ChallengerRoleType (common/domain/enums/ChallengerRoleType.java)
@@ -45,16 +44,10 @@ export interface MyInfo {
   challengerRoles: ChallengerRole[]
 }
 
-// 역할과 소속은 서버가 판단한 값만 쓴다. 권한 판단에 쓰이므로 mock을 두지 않는다
-export async function getMyInfo(): Promise<MyInfo> {
-  const { data } = await api.get<ApiResponse<MyInfo>>("/v2/member/me")
-  return data.result
+export const memberApi = {
+  // 역할과 소속은 서버가 판단한 값만 쓴다. 권한 판단에 쓰이므로 mock을 두지 않는다
+  getMe: async (): Promise<MyInfo> => {
+    const { data } = await api.get<ApiResponse<MyInfo>>(ENDPOINTS.member.me)
+    return data.result
+  },
 }
-
-export const memberKeys = {
-  all: ["member"] as const,
-  me: () => [...memberKeys.all, "me"] as const,
-}
-
-export const myInfoQuery = () =>
-  queryOptions({ queryKey: memberKeys.me(), queryFn: getMyInfo })
