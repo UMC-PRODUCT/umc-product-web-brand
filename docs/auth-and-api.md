@@ -6,7 +6,7 @@
 | --- | --- |
 | 독자 | 리크루팅 화면에서 API를 연결하는 FE 개발자, PR 리뷰어 |
 | 관련 이슈 | #214 (SSO 로그인), #216 (API 클라이언트) |
-| 기준일 | 2026-12-02. 로그인(4·5장)은 #214에서 구현했고, API 클라이언트(6~8장)는 #216에서 구현할 설계입니다. 구현하면서 바뀐 내용은 같은 PR에서 고칩니다 |
+| 기준일 | 2026-12-02. 로그인(4·5장)은 #214, API 클라이언트(6~8장)는 #216에서 구현했습니다 |
 
 ## 목차
 
@@ -55,10 +55,12 @@ src/
 ├── auth/
 │   ├── sso-client.ts          # origin 표, clientId 표, getSsoClient() 싱글톤
 │   └── return-to.ts           # 로그인 뒤 돌아갈 경로 검사, 기본값 /recruiting
-├── api/                       # (예정) 아래 세 파일은 #216에서 추가
+├── api/
 │   ├── client.ts              # axios 인스턴스. baseURL, Bearer, 401 복구
+│   ├── axios.d.ts             # 요청 옵션 skipAuth, _retry 타입
 │   ├── response.ts            # ApiResponse<T>
-│   └── errors.ts              # 오류에서 HTTP 상태, 서버 코드, 메시지 꺼내기
+│   ├── errors.ts              # 오류에서 HTTP 상태, 서버 코드, 메시지 꺼내기. 쿼리 재시도 조건
+│   └── member.ts              # 내 정보(/api/v2/member/me) 조회와 queryOptions
 ├── components/auth/
 │   ├── AuthStatusPage.tsx     # 로그인 중 문구와 로그인 오류 화면
 │   └── DevLoginForm.tsx       # 로컬 direct 모드 전용 로그인 폼
@@ -214,11 +216,9 @@ const hasStoredToken =
 | `SCHOOL_ADMIN` (회장·부회장) | `SCHOOL_PRESIDENT`, `SCHOOL_VICE_PRESIDENT` |
 | `SCHOOL_STAFF` (기타 교내 운영진) | `SCHOOL_ETC_ADMIN`. 교내 파트장(`SCHOOL_PART_LEADER`)을 여기에 넣을지는 확인이 필요합니다 |
 
-지부·학교 ID는 `challengerRoles[]`의 `organizationType`과 `organizationId`에서 꺼냅니다. 응답을 권한 함수의 입력(`Viewer`)으로 바꾸는 코드는 API 클라이언트 작업 뒤에 추가합니다.
+지부·학교 ID는 `challengerRoles[]`의 `organizationType`과 `organizationId`에서 꺼냅니다. 응답 타입과 조회 함수는 `src/api/member.ts`의 `MyInfo`, `myInfoQuery()`입니다. 리크루팅이 쓰는 필드만 타입에 넣었습니다. 응답을 권한 함수의 입력(`Viewer`)으로 바꾸는 코드는 운영진 화면 진입 가드와 함께 추가합니다.
 
 ## 6. API 클라이언트
-
-> 이 장부터 8장까지는 #216에서 구현할 설계입니다. 아직 `src/api/`는 없습니다.
 
 `src/api/client.ts`의 `api` 하나로 서버를 호출합니다. SSO 관련 요청(authorize, token, renew, logout)은 패키지가 직접 보내므로 이 클라이언트로 다시 구현하지 않습니다.
 
@@ -231,6 +231,8 @@ const hasStoredToken =
 | 응답 | 갱신에도 실패하면 패키지가 로그인으로 보냅니다 (`onUnauthenticated: "login"`) |
 
 - 타임아웃은 15초입니다. 파일 업로드처럼 오래 걸리는 요청만 따로 늘립니다.
+- `Content-Type` 기본값을 두지 않습니다. axios가 객체는 JSON으로 보내고, `FormData`는 multipart로 보냅니다. 기본값을 `application/json`으로 두면 axios가 `FormData`까지 JSON으로 바꿉니다.
+- 여러 요청이 동시에 401을 받아도 패키지가 토큰 갱신을 한 번만 합니다(`recoverFromUnauthorized`). 탭이 여러 개면 Web Locks로 탭 사이에서도 한 번만 갱신합니다.
 - 화면 코드는 `api`를 직접 부르지 않고 `-api/` 폴더의 API 함수를 통해 부릅니다.
 
 ## 7. 서버 응답과 오류
@@ -269,6 +271,10 @@ API 함수는 `result`만 꺼내서 돌려줍니다. 화면은 `success`, `code`
 | `getErrorStatus(error)` | HTTP 상태 코드. 응답이 없으면 `undefined` |
 | `getServerErrorCode(error)` | 서버 `code`. 없으면 `undefined` |
 | `getServerErrorMessage(error)` | 서버 `message`. 비어 있으면 `undefined` |
+| `isRetryableError(error)` | 다시 시도할 만한 오류인지. 401·403이면 `false` |
+
+- 토큰 갱신에 실패하면 axios 오류가 아니라 패키지의 `ApiError`(401)가 올라옵니다. 위 함수는 두 오류를 모두 읽습니다.
+- `errors.ts`는 axios와 패키지를 import하지 않고 오류 객체의 모양으로 구분합니다. `src/App.tsx`의 쿼리 재시도 조건이 이 파일을 쓰므로, import하면 랜딩 첫 화면 번들에 axios가 들어가기 때문입니다.
 
 ## 8. 화면에서 API 추가하기
 
@@ -317,8 +323,7 @@ const { data, isPending, error } = useQuery(generationsQuery())
 
 - 위 코드는 구조를 보여 주는 예시입니다. 기수 화면에 실제로 어떤 API를 쓸지는 화면 작업에서 Swagger를 보고 정합니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다.
-- 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, `retry` 1회).
-- 403처럼 다시 시도해도 결과가 같은 오류는 재시도하지 않게 하는 것이 좋습니다. #216에서 QueryClient의 `retry` 조건을 정합니다.
+- 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 
 ### API 버전
 
@@ -341,12 +346,15 @@ const { data, isPending, error } = useQuery(generationsQuery())
 
 - mock은 **API 함수 안에서만** 씁니다. 화면에서 mock 파일을 직접 불러오지 않습니다. 서버 API가 나오면 함수 안의 분기만 지우면 됩니다.
 - mock 응답은 서버의 응답 타입과 같은 모양으로 만듭니다. 실제 지원자 이름, 연락처 같은 개인정보를 넣지 않습니다.
-- `VITE_API_MOCK`은 빌드할 때 상수로 바뀌므로, 값이 없는 운영 빌드에서는 mock 코드가 번들에서 빠집니다.
+- `VITE_API_MOCK`은 빌드할 때 상수로 바뀌므로, 값이 없는 운영 빌드에서는 mock 코드가 번들에서 빠집니다. 켜려면 `.env.local`에 `VITE_API_MOCK=true`를 넣고 `pnpm dev`를 다시 시작합니다.
+- **내 정보(역할)와 로그인은 mock하지 않습니다.** 운영진 화면 진입과 권한 판단에 쓰이므로 서버가 판단한 값만 씁니다. 권한별 화면은 역할별 테스트 계정으로 확인합니다.
 
 ### 타입
 
-- 서버 응답 타입은 OpenAPI 스키마에서 만든 `src/types/api.d.ts`를 씁니다. 스크립트와 스키마 위치는 #216에서 정합니다([확인이 필요한 것](#11-확인이-필요한-것)).
-- 스키마는 **현재 dev 서버에서** 받습니다. umc-product-web-v2에 커밋된 `api.d.ts`는 지금 서버와 다릅니다. 예를 들어 그 파일에 있는 `/api/v1/gisu/all`과 v1 커리큘럼 경로는 현재 서버에 없습니다.
+- 지금은 응답 타입을 **서버 DTO를 보고 직접 씁니다.** dev 서버의 OpenAPI 스키마(`/docs-json`)가 인증 없이 열리지 않아(2026-12-02 기준 401) 타입 생성 스크립트는 아직 넣지 않았습니다([확인이 필요한 것](#11-확인이-필요한-것)).
+- 직접 쓴 타입에는 근거가 되는 서버 DTO 이름을 주석으로 남기고, 화면에서 쓰는 필드만 넣습니다(예: `src/api/member.ts`의 `MyInfo`는 `MemberSummaryV2Response`).
+- 서버의 `Long`은 문자열로 옵니다. ID와 기수(`generation`)도 `string`으로 둡니다.
+- umc-product-web-v2에 커밋된 `api.d.ts`는 지금 서버와 다르므로 참고하지 않습니다. 예를 들어 그 파일에 있는 `/api/v1/gisu/all`과 v1 커리큘럼 경로는 현재 서버에 없습니다.
 - 화면에서 쓰는 모양이 서버 응답과 다르면, API 함수 안에서 바꿔서 돌려줍니다. 화면 컴포넌트가 서버 필드 이름에 묶이지 않게 하기 위해서입니다.
 
 ## 9. 로컬 개발 환경
@@ -364,7 +372,7 @@ const { data, isPending, error } = useQuery(generationsQuery())
 | `VITE_SSO_LOGIN_MODE` | `direct` | 로컬 인증 앱으로 로그인하려면 `auth-app` |
 | `VITE_AUTH_APP_URL` | `http://localhost:5174` | `auth-app`이고 인증 앱을 다른 포트에서 띄웠을 때 |
 | `VITE_DEV_API_PROXY_TARGET` | `https://api-dev.university.neordinary.com` | 서버를 로컬(`http://localhost:8080` 등)에서 띄웠을 때 |
-| `VITE_API_MOCK` | 없음 | `true`면 API 함수가 mock을 돌려줌 (#216에서 추가 예정) |
+| `VITE_API_MOCK` | 없음 | `true`면 화면 `-api/`의 API 함수가 mock을 돌려줌. 로그인과 내 정보는 mock하지 않음 |
 
 - `VITE_` 값은 빌드 결과에 그대로 들어가 누구나 볼 수 있습니다. 비밀번호, 토큰 같은 비밀값을 넣지 않습니다.
 - 값을 바꾼 뒤에는 `pnpm dev`를 다시 시작해야 프록시와 환경 변수에 반영됩니다.
@@ -412,7 +420,7 @@ const { data, isPending, error } = useQuery(generationsQuery())
 
 | 항목 | 확인할 곳 | 영향 |
 | --- | --- | --- |
-| dev 서버의 OpenAPI 스키마(`/docs-json`)가 열려 있는지 | BE | 타입 생성 방식. 닫혀 있으면 스키마 파일을 받아 생성 |
+| dev 서버의 OpenAPI 스키마(`/docs-json`)를 받을 방법 | BE | 2026-12-02 기준 인증 없이 401. 열리거나 스키마 파일을 받으면 `openapi-typescript`로 타입을 생성하고 직접 쓴 타입을 바꿈 |
 | 배포 도메인의 CORS 허용 | BE | 배포본에서 API 호출 가능 여부 |
 | 교내 파트장(`SCHOOL_PART_LEADER`)을 리크루팅에서 어느 권한으로 볼지 | 기획 | 권한 함수(#212)의 역할 대응 |
 | 역할별 테스트 계정 (11기 기준 SUPER_ADMIN, 총괄, 중앙운영국, 지부장, 회장, 교내 운영진) | BE, QA | 권한별 화면 확인 |
