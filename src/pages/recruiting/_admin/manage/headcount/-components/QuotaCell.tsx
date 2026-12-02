@@ -66,7 +66,6 @@ export function QuotaCell({
           aria-label={label}
           className={cn("bg-transparent text-right outline-none", tone.number)}
           inputMode="numeric"
-          maxLength={MAX_QUOTA_DIGITS}
           onChange={handleChange}
           onFocus={(event) => event.currentTarget.select()}
           style={{

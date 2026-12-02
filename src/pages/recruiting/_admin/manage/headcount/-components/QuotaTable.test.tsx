@@ -130,6 +130,7 @@ describe("parseQuotaInput", () => {
     ["007", 7],
     ["12명", 12],
     ["123456", 1234],
+    ["1,000", 1000],
   ])("%j는 %i로 읽는다", (raw, expected) => {
     expect(parseQuotaInput(raw)).toBe(expected)
   })
