@@ -99,6 +99,7 @@ umc-product-web-v2의 기술 스택에서 코어만 가져왔습니다. 두 저�
 | 아이콘 | lucide-react, @umc-product/icons | 0.545, 0.12 | SVG 아이콘 컴포넌트. UMC 로고와 픽토그램은 디자인 시스템 패키지에서 씁니다 |
 | 디자인 토큰 | @umc-product/design-tokens | 0.12 | 색, 텍스트 스타일, 그림자 토큰과 Tailwind 유틸리티, Pretendard 가변 폰트 (`src/index.css`) |
 | 디자인 시스템 컴포넌트 | @umc-product/react | 0.12 | 시안과 같은 컴포넌트가 있을 때 쓰는 UI 컴포넌트. 지금은 토스트(`src/App.tsx`)와 프로젝트 목록 페이지네이션(`src/pages/projects/index.tsx`) |
+| SSO 로그인 | @umc-product/auth-client | 0.1 | UMC 공통 SSO 클라이언트. PKCE 로그인, 토큰 교환·갱신, 로그아웃 (`src/auth/sso-client.ts`). 사용법은 [docs/auth-and-api.md](docs/auth-and-api.md) |
 | SVG | vite-plugin-svgr | 4 | SVG 파일을 React 컴포넌트로 import |
 | API 타입 | openapi-typescript | 7 | OpenAPI 스키마에서 TypeScript 타입 생성 |
 | 린트·포맷 | @biomejs/biome | 2 | 린트, 포맷, import 정렬, Tailwind 클래스 정렬 |
@@ -346,12 +347,14 @@ import { describe, expect, it } from "vitest"
 
 ### 환경 변수
 
-앱 코드가 읽는 환경 변수는 지금 없습니다. Amplify 빌드에는 패키지 설치용 `UMC_PACKAGES_TOKEN`만 필요합니다([Amplify 배포](#amplify-배포)). 변수를 추가할 때는 아래 규칙을 따릅니다.
+배포 환경에서 앱 코드가 읽는 환경 변수는 없습니다. API와 로그인 주소는 접속한 주소(origin)로 정해집니다([docs/auth-and-api.md](docs/auth-and-api.md)). Amplify 빌드에는 패키지 설치용 `UMC_PACKAGES_TOKEN`만 필요합니다([Amplify 배포](#amplify-배포)).
+
+로컬 개발에서만 쓰는 값(로그인 방식, 로컬 인증 앱 주소, `/api` 프록시 대상)은 `.env.example`에 있습니다. 필요하면 `.env.local`로 복사해 씁니다. 변수를 추가할 때는 아래 규칙을 따릅니다.
 
 - 클라이언트 코드에서 읽을 변수는 `VITE_`로 시작합니다. Vite는 `VITE_`로 시작하는 변수만 `import.meta.env`에 노출합니다.
 - `VITE_` 변수는 빌드한 JavaScript에 그대로 들어가 누구나 볼 수 있습니다. API 비밀 키나 토큰 같은 비밀값은 넣지 마세요.
 - Git이 무시하는 파일은 `.env`, `.env.local`, `.env.*.local`뿐입니다. `.env.production` 같은 이름은 실수로 커밋할 수 있으니 주의합니다.
-- 변수를 추가하는 PR에서 키 목록을 담은 `.env.example`을 함께 만듭니다(v2와 같은 방식).
+- 변수를 추가하는 PR에서 `.env.example`에 키와 설명을 함께 추가합니다.
 
 ## CI
 
