@@ -60,11 +60,12 @@ const ok = (result: unknown): Reply => ({
 
 describe("resolveApiBaseURL", () => {
   it.each([
-    ["", "/api"],
-    ["/api", "/api"],
-    ["https://api.example.com", "https://api.example.com/api"],
-    ["https://api.example.com/", "https://api.example.com/api"],
-    ["https://api.example.com/api/", "https://api.example.com/api"],
+    ["", "/api/v2"],
+    ["/api", "/api/v2"],
+    ["https://api.example.com", "https://api.example.com/api/v2"],
+    ["https://api.example.com/", "https://api.example.com/api/v2"],
+    ["https://api.example.com/api/", "https://api.example.com/api/v2"],
+    ["https://api.example.com/api/v1", "https://api.example.com/api/v2"],
   ])("%j → %s", (input, expected) => {
     expect(resolveApiBaseURL(input)).toBe(expected)
   })
@@ -78,24 +79,24 @@ describe("api 클라이언트", () => {
   })
 
   it("baseURL과 Bearer 헤더를 붙인다", async () => {
-    const { data } = await ctx.api.get("/v2/member/me")
+    const { data } = await ctx.api.get("/member/me")
 
     expect(data.result).toEqual({ id: "1" })
-    expect(ctx.requests[0]?.baseURL).toBe("https://api.example.com/api")
+    expect(ctx.requests[0]?.baseURL).toBe("https://api.example.com/api/v2")
     expect(ctx.requests[0]?.headers.get("Authorization")).toBe(
       "Bearer old-token",
     )
   })
 
   it("skipAuth 요청은 Authorization 헤더를 뺀다", async () => {
-    await ctx.api.get("/v1/schools", { skipAuth: true })
+    await ctx.api.get("/schools", { skipAuth: true })
 
     expect(ctx.requests[0]?.headers.has("Authorization")).toBe(false)
   })
 
   it("토큰이 없으면 헤더 없이 보낸다", async () => {
     ctx.auth.getAccessToken.mockReturnValue(null)
-    await ctx.api.get("/v2/member/me")
+    await ctx.api.get("/member/me")
 
     expect(ctx.requests[0]?.headers.has("Authorization")).toBe(false)
   })
@@ -112,7 +113,7 @@ describe("api 클라이언트", () => {
       },
     ])
 
-    const error = await ctx.api.get("/v2/recruiting").catch((e: unknown) => e)
+    const error = await ctx.api.get("/recruiting").catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(AxiosError)
     expect((error as AxiosError).message).toBe("마감됐어요")
@@ -124,7 +125,7 @@ describe("api 클라이언트", () => {
   it("401이면 토큰을 갱신하고 한 번 다시 보낸다", async () => {
     ctx = setup([{ status: 401 }, ok("me")])
 
-    const { data } = await ctx.api.get("/v2/member/me")
+    const { data } = await ctx.api.get("/member/me")
 
     expect(data.result).toBe("me")
     expect(ctx.auth.recoverFromUnauthorized).toHaveBeenCalledTimes(1)
@@ -137,16 +138,18 @@ describe("api 클라이언트", () => {
   it("다시 보낸 요청도 401이면 더 시도하지 않는다", async () => {
     ctx = setup([{ status: 401 }, { status: 401 }])
 
-    await expect(ctx.api.get("/v2/member/me")).rejects.toBeInstanceOf(
-      AxiosError,
-    )
+    await expect(ctx.api.get("/member/me")).rejects.toBeInstanceOf(AxiosError)
     expect(ctx.auth.recoverFromUnauthorized).toHaveBeenCalledTimes(1)
     expect(ctx.requests).toHaveLength(2)
   })
 
   it.each([
-    ["인증 API", "/v1/auth/token/renew", {}],
-    ["skipAuth 요청", "/v1/schools", { skipAuth: true }],
+    [
+      "절대 주소로 부른 인증 API",
+      "https://api.example.com/api/v1/auth/token/renew",
+      {},
+    ],
+    ["skipAuth 요청", "/schools", { skipAuth: true }],
   ])("%s의 401은 갱신하지 않는다", async (_, url, config) => {
     ctx = setup([{ status: 401 }])
 
@@ -160,23 +163,21 @@ describe("api 클라이언트", () => {
       new ApiError("인증이 만료되었습니다.", 401),
     )
 
-    await expect(ctx.api.get("/v2/member/me")).rejects.toBeInstanceOf(ApiError)
+    await expect(ctx.api.get("/member/me")).rejects.toBeInstanceOf(ApiError)
     expect(ctx.requests).toHaveLength(1)
   })
 
   it("403은 갱신하지 않고 그대로 실패한다", async () => {
     ctx = setup([{ status: 403, data: { code: "COMMON-403" } }])
 
-    await expect(ctx.api.get("/v2/recruiting")).rejects.toBeInstanceOf(
-      AxiosError,
-    )
+    await expect(ctx.api.get("/recruiting")).rejects.toBeInstanceOf(AxiosError)
     expect(ctx.auth.recoverFromUnauthorized).not.toHaveBeenCalled()
   })
 
-  it("로컬은 프록시 /api로 보낸다", async () => {
+  it("로컬은 프록시를 거치는 /api/v2로 보낸다", async () => {
     ctx = setup([ok(null)], "")
-    await ctx.api.get("/v2/member/me")
+    await ctx.api.get("/member/me")
 
-    expect(ctx.requests[0]?.baseURL).toBe("/api")
+    expect(ctx.requests[0]?.baseURL).toBe("/api/v2")
   })
 })

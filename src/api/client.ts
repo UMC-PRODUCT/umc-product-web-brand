@@ -15,11 +15,14 @@ type ApiAuth = Pick<
   "config" | "getAccessToken" | "recoverFromUnauthorized"
 >
 
-// 서버 경로는 /api/v1/..., /api/v2/... 이다. baseURL은 /api까지만 갖고
-// 버전은 API 함수의 경로에 적는다. 로컬은 apiBaseUrl이 ""라 Vite 프록시 /api를 쓴다
+// 리크루팅 API는 모두 v2로 개발된다. baseURL을 /api/v2로 고정하고, 경로 표(endpoints.ts)에는
+// /api/v2 뒤의 경로만 적는다. SSO 요청(/api/v1/auth/...)은 패키지가 따로 보내므로 영향이 없다
+const API_PREFIX = "/api/v2"
+
+// 로컬은 apiBaseUrl이 ""라 /api/v2가 되고, Vite 프록시(/api)가 dev 서버로 넘긴다
 export function resolveApiBaseURL(apiBaseUrl: string): string {
-  const trimmed = apiBaseUrl.replace(/\/+$/, "")
-  return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`
+  const origin = apiBaseUrl.replace(/\/+$/, "").replace(/\/api(\/v\d+)?$/, "")
+  return `${origin}${API_PREFIX}`
 }
 
 export function createApiClient(getAuth: () => ApiAuth): AxiosInstance {
