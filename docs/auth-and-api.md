@@ -171,18 +171,18 @@ if (result.status === "success") {
 - 액세스 토큰을 저장소에 두지 않는 것은 페이지에 들어온 스크립트가 쉽게 꺼내 가지 못하게 하기 위해서입니다.
 - 새로고침한 뒤 첫 API 요청은 토큰 없이 나가 401을 받고, 클라이언트가 리프레시 토큰으로 새 액세스 토큰을 받아 다시 보냅니다([API 클라이언트](#6-api-클라이언트)).
 - 그래서 **로그인을 시도할지는 두 토큰이 모두 없는지로 판단합니다.** `getAccessToken()`만 보면 새로고침할 때마다 로그아웃된 것으로 보입니다.
-- 이 값은 토큰이 저장되어 있는지만 알려 줍니다. 서버가 리프레시 토큰을 폐기했거나 만료됐어도 `true`일 수 있습니다. 실제로 로그인된 상태인지는 API 요청(필요하면 토큰 갱신)이 성공하는지로 확인합니다. 갱신까지 실패하면 `onUnauthenticated: "login"`이 다시 로그인으로 보냅니다.
+- 이 값은 토큰이 저장되어 있는지만 알려 줍니다. 서버가 리프레시 토큰을 폐기했거나 만료됐어도 `true`일 수 있습니다. 실제로 로그인된 상태인지는 인증이 필요한 API(예: `/api/v2/member/me`) 요청이 성공하는지로 확인합니다(필요하면 토큰 갱신을 거칩니다). 인증 없이도 성공하는 공개 API로는 판단할 수 없습니다. 갱신까지 실패하면 `onUnauthenticated: "login"`이 다시 로그인으로 보냅니다.
 
 ```ts
 const client = getSsoClient()
-// 저장된 토큰이 있는지만 본다. 유효한지는 API 응답으로 확인한다
+// 저장된 토큰이 있는지만 본다. 유효한지는 인증 필수 API 응답으로 확인한다
 const hasStoredToken =
   client.getAccessToken() !== null || client.getRefreshToken() !== null
 ```
 
 ### 로그인 확인하기 (로컬)
 
-1. 개발자 도구 → Application → Local Storage → `http://localhost:5173`에 `umc.sso.refreshToken`이 있으면 로그인한 적이 있는 상태입니다. 토큰이 아직 유효한지는 API 호출로 확인합니다.
+1. 개발자 도구 → Application → Local Storage → `http://localhost:5173`에 `umc.sso.refreshToken`이 있으면 로그인한 적이 있는 상태입니다. 토큰이 아직 유효한지는 인증이 필요한 API(`/api/v2/member/me`) 호출로 확인합니다.
 2. 액세스 토큰은 저장소에 없습니다. 개발자 도구 Network 탭에서 **Preserve log**를 켜고 로그인한 뒤, `token`(`/api/v1/auth/sso/oauth/token`) 응답의 `result.accessToken`에서 볼 수 있습니다. Swagger의 Authorize에는 이 **액세스 토큰**을 넣습니다. 리프레시 토큰으로는 API를 호출할 수 없습니다.
 3. Swagger에서 리프레시 토큰으로 갱신 API를 직접 부르지 않습니다. 서버가 리프레시 토큰을 새로 바꿔 주면 브라우저에 저장된 토큰이 무효가 되어 다시 로그인해야 할 수 있습니다.
 4. 토큰 값은 채팅, 이슈, PR, 스크린샷에 남기지 않습니다.
