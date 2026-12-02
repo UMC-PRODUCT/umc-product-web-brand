@@ -9,7 +9,7 @@ import { AuthBusyPage, AuthErrorPage } from "@/components/auth/AuthStatusPage"
 // direct 모드(로컬 전용) 개발 로그인 폼. 운영 번들에는 넣지 않는다
 const DevLoginForm = import.meta.env.DEV
   ? lazy(() =>
-      import("@umc-product/auth-client/react").then((module) => ({
+      import("@/components/auth/DevLoginForm").then((module) => ({
         default: module.DevLoginForm,
       })),
     )
