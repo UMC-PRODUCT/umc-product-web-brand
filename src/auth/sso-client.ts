@@ -26,13 +26,22 @@ export interface SsoRuntimeEnv {
   loginMode?: string
 }
 
+// 로컬 기본 로그인 방식. 패키지 기본값은 auth-app이지만, 이 레포는 인증 앱을
+// 함께 띄우지 않으므로 인증 앱 없이 로그인하는 direct를 기본으로 둔다.
+// 배포 stage에서는 패키지가 이 값을 무시하고 항상 auth-app을 쓴다
+const DEFAULT_LOCAL_LOGIN_MODE = "direct"
+
 export function resolveSsoEnv(
   origin: string,
   runtime: SsoRuntimeEnv = {},
 ): AuthClientConfig {
   return resolveAuthConfig({
     clientIds: SSO_CLIENT_IDS,
-    local: runtime,
+    local: {
+      authAppUrl: runtime.authAppUrl,
+      // 빈 문자열(VITE_SSO_LOGIN_MODE=)도 값이 없는 것으로 본다
+      loginMode: runtime.loginMode?.trim() || DEFAULT_LOCAL_LOGIN_MODE,
+    },
     origin,
     origins: SSO_ORIGINS,
   })
