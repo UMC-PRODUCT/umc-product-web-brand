@@ -1,0 +1,25 @@
+export interface PartApplicantCount {
+  partId: string
+  label: string
+  applicantCount: number
+}
+
+export interface SchoolQuotaRow {
+  schoolId: string
+  schoolName: string
+  hasApplicants: boolean
+  quotaByPart: Readonly<Record<string, number>>
+  total: number
+}
+
+export interface QuotaSummary {
+  quotaByPart: Readonly<Record<string, number>>
+  total: number
+}
+
+export interface QuotaCellKey {
+  schoolId: string
+  partId: string
+}
+
+export type AssignmentStatus = "unset" | "auto" | "manual"
