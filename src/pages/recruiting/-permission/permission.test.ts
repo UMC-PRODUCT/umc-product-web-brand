@@ -43,11 +43,13 @@ describe("getSettingsAccess", () => {
     ["SCHOOL_ADMIN", schoolAdmin, "read", "none", "read"],
     ["SCHOOL_STAFF", schoolStaff, "read", "none", "read"],
   ])(
-    "%s는 기수 관리가 %s, 학교·지부 관리가 %s, 커리큘럼이 %s다",
-    (_, viewer, generations, schoolsAndChapters, curriculum) => {
-      expect(getSettingsAccess(viewer, "generations")).toBe(generations)
-      expect(getSettingsAccess(viewer, "schools")).toBe(schoolsAndChapters)
-      expect(getSettingsAccess(viewer, "chapters")).toBe(schoolsAndChapters)
+    "%s는 기수·학교 관리가 %s, 지부 관리가 %s, 커리큘럼이 %s다",
+    (_, viewer, generationsAndSchools, chapters, curriculum) => {
+      expect(getSettingsAccess(viewer, "generations")).toBe(
+        generationsAndSchools,
+      )
+      expect(getSettingsAccess(viewer, "schools")).toBe(generationsAndSchools)
+      expect(getSettingsAccess(viewer, "chapters")).toBe(chapters)
       expect(getSettingsAccess(viewer, "curriculum")).toBe(curriculum)
     },
   )
@@ -58,7 +60,7 @@ describe("getSettingsAccess", () => {
       { role: "HQ_ADMIN" },
     )
 
-    expect(getSettingsAccess(viewer, "schools")).toBe("read")
+    expect(getSettingsAccess(viewer, "chapters")).toBe("read")
     expect(getSettingsAccess(viewer, "curriculum")).toBe("edit")
   })
 
@@ -167,11 +169,11 @@ describe("겸직", () => {
 })
 
 describe("canViewPage", () => {
-  it("교내 운영진은 기수 관리, 커리큘럼, 모집 인원 계산만 볼 수 있다", () => {
+  it("교내 운영진은 지부 관리만 볼 수 없다", () => {
     expect(canViewPage(schoolStaff, "generations")).toBe(true)
+    expect(canViewPage(schoolStaff, "schools")).toBe(true)
     expect(canViewPage(schoolStaff, "curriculum")).toBe(true)
     expect(canViewPage(schoolStaff, "headcount")).toBe(true)
-    expect(canViewPage(schoolStaff, "schools")).toBe(false)
     expect(canViewPage(schoolStaff, "chapters")).toBe(false)
   })
 
