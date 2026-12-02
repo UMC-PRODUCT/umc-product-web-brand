@@ -58,19 +58,25 @@ export function CurriculumBoard({
     setWorkbookTargetId(null)
   }
 
+  const saveWorkbooks = (next: Curriculum) => {
+    const isSavedCurriculum = curriculums.some(({ id }) => id === next.id)
+    onSave(
+      isSavedCurriculum
+        ? updateById(curriculums, next.id, () => next)
+        : [...curriculums, next],
+    )
+    setDraft((current) => current && updateById(current, next.id, () => next))
+    closeWorkbookEditor()
+    toast.show({ message: WORKBOOK_SAVED_MESSAGE })
+  }
+
   const workbookTarget = draft?.find(({ id }) => id === workbookTargetId)
   if (draft && workbookTarget) {
     return (
       <WorkbookEditor
         curriculum={workbookTarget}
         onCancel={closeWorkbookEditor}
-        onSave={(next) => {
-          const saved = updateById(draft, next.id, () => next)
-          onSave(saved)
-          setDraft(saved)
-          closeWorkbookEditor()
-          toast.show({ message: WORKBOOK_SAVED_MESSAGE })
-        }}
+        onSave={saveWorkbooks}
         partLabel={partLabel}
       />
     )

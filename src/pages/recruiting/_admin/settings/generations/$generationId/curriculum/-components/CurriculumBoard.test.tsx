@@ -226,6 +226,55 @@ describe("CurriculumBoard 편집", () => {
     expect(within(second).getByText("미션 3개")).toBeInTheDocument()
   })
 
+  it("워크북을 저장해도 목록에서 바꾼 다른 커리큘럼은 저장하지 않는다", () => {
+    const onSave = vi.fn<(curriculums: Curriculum[]) => void>()
+    renderBoard({ onSave })
+    startEditing()
+
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "01번 커리큘럼 이름" }),
+      { target: { value: "바뀐 이름" } },
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+
+    const [saved = []] = onSave.mock.lastCall ?? []
+    expect(saved.map(({ title }) => title)).toEqual([
+      "오토레이아웃 익히기",
+      "컴포넌트 만들기",
+    ])
+    expect(saved.at(1)?.workbooks).toHaveLength(1)
+    expect(
+      screen.getByRole("textbox", { name: "01번 커리큘럼 이름" }),
+    ).toHaveValue("바뀐 이름")
+  })
+
+  it("새 커리큘럼의 워크북을 저장하면 저장된 목록 끝에 그 커리큘럼만 더한다", () => {
+    const onSave = vi.fn<(curriculums: Curriculum[]) => void>()
+    renderBoard({ onSave })
+    startEditing()
+
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "01번 커리큘럼 이름" }),
+      { target: { value: "바뀐 이름" } },
+    )
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+    fireEvent.click(
+      screen.getByRole("button", { name: /^03번 커리큘럼 워크북 편집/ }),
+    )
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+
+    const [saved = []] = onSave.mock.lastCall ?? []
+    expect(saved.map(({ title }) => title)).toEqual([
+      "오토레이아웃 익히기",
+      "컴포넌트 만들기",
+      "",
+    ])
+  })
+
   it("워크북 편집을 취소하면 열었던 버튼으로 포커스를 돌려준다", () => {
     renderBoard()
     startEditing()
