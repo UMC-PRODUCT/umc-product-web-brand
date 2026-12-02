@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './pages/__root'
+import { Route as LoginRouteImport } from './pages/login'
 import { Route as RecruitingRouteRouteImport } from './pages/recruiting/route'
 import { Route as IndexRouteImport } from './pages/index'
 import { Route as RecruitingIndexRouteImport } from './pages/recruiting/index'
@@ -30,6 +31,11 @@ import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRout
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/curriculum/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/chapters/index'
 
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecruitingRouteRoute = RecruitingRouteRouteImport.update({
   id: '/recruiting',
   path: '/recruiting',
@@ -152,6 +158,7 @@ const RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/recruiting': typeof RecruitingApplicantRouteRouteWithChildren
+  '/login': typeof LoginRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
@@ -171,6 +178,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/recruiting': typeof RecruitingIndexRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/recruiting': typeof RecruitingRouteRouteWithChildren
+  '/login': typeof LoginRoute
   '/recruiting/_admin': typeof RecruitingAdminRouteRouteWithChildren
   '/recruiting/_applicant': typeof RecruitingApplicantRouteRouteWithChildren
   '/about/central-office': typeof AboutCentralOfficeRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/recruiting'
+    | '/login'
     | '/about/central-office'
     | '/about/umc-product'
     | '/projects/$projectId'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/recruiting'
     | '/about/central-office'
     | '/about/umc-product'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/recruiting'
+    | '/login'
     | '/recruiting/_admin'
     | '/recruiting/_applicant'
     | '/about/central-office'
@@ -274,6 +286,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RecruitingRouteRoute: typeof RecruitingRouteRouteWithChildren
+  LoginRoute: typeof LoginRoute
   AboutCentralOfficeRoute: typeof AboutCentralOfficeRoute
   AboutUmcProductRoute: typeof AboutUmcProductRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
@@ -282,6 +295,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recruiting': {
       id: '/recruiting'
       path: '/recruiting'
@@ -520,6 +540,7 @@ const RecruitingRouteRouteWithChildren = RecruitingRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RecruitingRouteRoute: RecruitingRouteRouteWithChildren,
+  LoginRoute: LoginRoute,
   AboutCentralOfficeRoute: AboutCentralOfficeRoute,
   AboutUmcProductRoute: AboutUmcProductRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
