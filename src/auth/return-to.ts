@@ -8,5 +8,7 @@ export function parseReturnTo(value: unknown): string | undefined {
   if (!value.startsWith("/") || value.startsWith("//")) return undefined
   // 브라우저는 /\ 도 프로토콜 상대 주소로 해석한다
   if (value.startsWith("/\\")) return undefined
+  // URL 파서는 탭과 줄바꿈을 지우므로 /\t/example.com 도 //example.com 이 된다
+  if (/[\t\n\r]/.test(value)) return undefined
   return value
 }
