@@ -1,0 +1,82 @@
+import { TextButton } from "@umc-product/react"
+
+import { type Workbook } from "./curriculumTypes"
+import { DragHandleButton, type DragHandleProps } from "./SortableList"
+
+export const WORKBOOK_TITLE_PLACEHOLDER = "워크북 이름을 작성해 주세요"
+export const MISSION_PLACEHOLDER = "미션을 작성해 주세요."
+
+const EDITABLE_TEXT =
+  "border-transparent border-b bg-transparent outline-none focus:border-teal-300"
+
+interface WorkbookEditItemProps {
+  order: number
+  workbook: Workbook
+  handle: DragHandleProps
+  onChange: (workbook: Workbook) => void
+  onDelete: () => void
+}
+
+export function WorkbookEditItem({
+  order,
+  workbook,
+  handle,
+  onChange,
+  onDelete,
+}: WorkbookEditItemProps) {
+  const label = `WorkBook ${order}`
+
+  const changeMission = (missionId: string, title: string) => {
+    onChange({
+      ...workbook,
+      missions: workbook.missions.map((mission) =>
+        mission.id === missionId ? { ...mission, title } : mission,
+      ),
+    })
+  }
+
+  return (
+    <div className="flex gap-5 rounded-2xl py-5 pr-6 pl-5 hover:bg-teal-grey-50">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-center gap-2 text-title-4-semibold">
+          <span className="w-[100px] shrink-0 text-teal-600">{label}</span>
+          <input
+            aria-label={`${label} 이름`}
+            className={`min-w-0 flex-1 text-teal-grey-800 placeholder:text-teal-grey-500 ${EDITABLE_TEXT}`}
+            onChange={(event) =>
+              onChange({ ...workbook, title: event.target.value })
+            }
+            placeholder={WORKBOOK_TITLE_PLACEHOLDER}
+            value={workbook.title}
+          />
+        </div>
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-body-3-medium text-teal-grey-600 md:pl-[105px]">
+          {workbook.missions.map((mission, index) => (
+            <li key={mission.id}>
+              <input
+                aria-label={`${label} 미션 ${index + 1}`}
+                className={`w-full placeholder:text-teal-grey-400 ${EDITABLE_TEXT}`}
+                onChange={(event) =>
+                  changeMission(mission.id, event.target.value)
+                }
+                placeholder={MISSION_PLACEHOLDER}
+                value={mission.title}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex shrink-0 items-start gap-2">
+        <TextButton
+          aria-label={`${label} 삭제`}
+          color="neutral"
+          onClick={onDelete}
+          size="md"
+        >
+          삭제
+        </TextButton>
+        <DragHandleButton handle={handle} label={`${label} 순서 바꾸기`} />
+      </div>
+    </div>
+  )
+}
