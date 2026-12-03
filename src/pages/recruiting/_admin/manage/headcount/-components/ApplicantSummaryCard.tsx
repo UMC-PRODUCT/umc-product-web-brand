@@ -25,12 +25,12 @@ export function ApplicantSummaryCard({
     <SectionCard aria-labelledby={titleId}>
       <div className="flex flex-col gap-[34px]">
         <div className="flex min-h-7 items-center justify-between gap-4">
-          <h2
+          <h3
             className="text-heading-4-semibold text-teal-grey-800"
             id={titleId}
           >
             {title}
-          </h2>
+          </h3>
           <UpdatedAtLabel updatedAt={updatedAt} />
         </div>
         <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
