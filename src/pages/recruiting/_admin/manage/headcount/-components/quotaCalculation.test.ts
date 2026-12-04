@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest"
 
-import { type SchoolQuotaRow } from "./headcountTypes"
-import { summarizeQuota, sumSchoolQuota } from "./quotaCalculation"
+import { type ChapterQuota, type SchoolQuotaRow } from "./headcountTypes"
+import {
+  getAssignableQuota,
+  getNewlyExceededLimit,
+  hasOverAssignedPart,
+  isPartOverAssigned,
+  summarizeQuota,
+  sumSchoolQuota,
+  withCellQuota,
+} from "./quotaCalculation"
 
 const PARTS = [
   { partId: "pm", label: "PM", applicantCount: 10 },
@@ -30,6 +38,15 @@ const DA_WITHOUT_APPLICANTS: SchoolQuotaRow = {
 }
 
 const ROWS = [GA, NA, DA_WITHOUT_APPLICANTS]
+
+const QUOKKA: ChapterQuota = {
+  chapterId: "quokka",
+  chapterName: "쿼카",
+  status: "auto",
+  updatedAt: new Date(2026, 10, 26, 2, 30),
+  parts: PARTS,
+  rows: ROWS,
+}
 
 describe("sumSchoolQuota", () => {
   it("학교의 파트별 TO를 더한다", () => {
@@ -63,5 +80,71 @@ describe("summarizeQuota", () => {
 
   it("학교가 없으면 잔여는 지원자 수와 같다", () => {
     expect(summarizeQuota(PARTS, []).remainder.total).toBe(40)
+  })
+})
+
+describe("getAssignableQuota", () => {
+  it("파트 지원자 수에서 다른 학교에 배정한 TO를 뺀다", () => {
+    expect(getAssignableQuota(QUOKKA, { schoolId: "ga", partId: "pm" })).toBe(7)
+  })
+
+  it("다른 학교가 이미 지원자 수를 넘겼으면 0명이다", () => {
+    const chapter = withCellQuota(QUOKKA, { schoolId: "na", partId: "pm" }, 11)
+
+    expect(getAssignableQuota(chapter, { schoolId: "ga", partId: "pm" })).toBe(
+      0,
+    )
+  })
+})
+
+describe("isPartOverAssigned", () => {
+  it("파트 TO 합이 지원자 수를 넘을 때만 참이다", () => {
+    const full = withCellQuota(QUOKKA, { schoolId: "ga", partId: "pm" }, 7)
+    const over = withCellQuota(QUOKKA, { schoolId: "ga", partId: "pm" }, 8)
+
+    expect(isPartOverAssigned(full, "pm")).toBe(false)
+    expect(isPartOverAssigned(over, "pm")).toBe(true)
+    expect(hasOverAssignedPart(full)).toBe(false)
+    expect(hasOverAssignedPart(over)).toBe(true)
+  })
+})
+
+describe("getNewlyExceededLimit", () => {
+  const cell = { schoolId: "ga", partId: "pm" }
+
+  it("배정 가능 인원을 처음 넘을 때 파트 이름과 배정 가능 인원을 알려 준다", () => {
+    expect(getNewlyExceededLimit(QUOKKA, cell, 8)).toEqual({
+      partLabel: "PM",
+      assignable: 7,
+    })
+  })
+
+  it("배정 가능 인원까지는 알리지 않는다", () => {
+    expect(getNewlyExceededLimit(QUOKKA, cell, 7)).toBeNull()
+  })
+
+  it("이미 넘긴 칸에 숫자를 더 입력해도 다시 알리지 않는다", () => {
+    const over = withCellQuota(QUOKKA, cell, 8)
+
+    expect(getNewlyExceededLimit(over, cell, 80)).toBeNull()
+  })
+
+  it("없는 학교나 파트는 알리지 않는다", () => {
+    expect(
+      getNewlyExceededLimit(QUOKKA, { schoolId: "ga", partId: "ios" }, 99),
+    ).toBeNull()
+    expect(
+      getNewlyExceededLimit(QUOKKA, { schoolId: "ra", partId: "pm" }, 99),
+    ).toBeNull()
+  })
+})
+
+describe("withCellQuota", () => {
+  it("고른 칸만 바꾸고 원래 지부는 그대로 둔다", () => {
+    const next = withCellQuota(QUOKKA, { schoolId: "na", partId: "web" }, 1)
+
+    expect(next.rows[1]?.quotaByPart).toEqual({ pm: 3, web: 1 })
+    expect(next.rows[0]).toBe(GA)
+    expect(QUOKKA.rows[1]?.quotaByPart).toEqual({ pm: 3, web: 10 })
   })
 })

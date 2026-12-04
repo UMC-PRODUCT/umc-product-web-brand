@@ -173,7 +173,7 @@ import Logo from "@/assets/logo.svg?react"
 | 되돌리기 어려운 작업 확인 (삭제, 초기화) | `Dialog`에 `color="error"`, `icon={<WarningTriangleIcon />}` | 확인 버튼은 "삭제하기"처럼 할 일을, 취소 버튼은 "취소"를 씀 |
 | 그 밖의 확인 (자동 배정 등) | `Dialog` 기본 색(`brand`), 아이콘 없음 | 취소 버튼 문구는 시안을 따름 (예: "돌아가기") |
 | 작업 결과 알림 | `toast.show({ message })` | "~되었어요."로 끝냄. 되돌릴 수 있으면 `action: { label: "되돌리기", onClick }`을 붙임 |
-| 실패와 제한 안내 | `toast.show({ message })` | 무엇이 안 되는지와 기준을 함께 씀 (예: "현재 PM은 34명까지만 배정할 수 있어요.") |
+| 실패와 제한 안내 | `toast.show({ message, color: "error", icon: <WarningIcon weight="fill" /> })` | 무엇이 안 되는지와 기준을 함께 씀 (예: "현재 PM은 34명까지만 배정할 수 있어요.") |
 
 `Dialog`는 확인 버튼을 누르면 바로 닫히고 응답을 기다리는 로딩 상태가 없습니다. 확인 뒤 API를 부를 때는 모달을 연 버튼에 `isLoading`을 걸어 요청 중임을 보여 줍니다 (예: 자동 배정, 저장 버튼). 결과는 토스트로 알리고, 실패하면 화면 값을 요청 전으로 돌린 뒤 실패 토스트를 띄웁니다.
 
