@@ -27,7 +27,6 @@ export function ChapterQuotaList({
           />
           <QuotaTable
             chapterName={chapter.chapterName}
-            chapterTotal={chapter.chapterTotal}
             isRowEditable={
               isRowEditable &&
               ((schoolId) => isRowEditable(chapter.chapterId, schoolId))
@@ -37,7 +36,6 @@ export function ChapterQuotaList({
               ((cell, quota) => onQuotaChange(chapter.chapterId, cell, quota))
             }
             parts={chapter.parts}
-            remainder={chapter.remainder}
             rows={chapter.rows}
             schoolCount={chapter.rows.length}
           />

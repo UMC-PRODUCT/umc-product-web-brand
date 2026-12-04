@@ -13,7 +13,6 @@ const HA_ROW: SchoolQuotaRow = {
   schoolName: "하국대",
   hasApplicants: true,
   quotaByPart: { pm: 4 },
-  total: 4,
 }
 
 const OTTER: ChapterQuota = {
@@ -23,8 +22,6 @@ const OTTER: ChapterQuota = {
   updatedAt: UPDATED_AT,
   parts: PARTS,
   rows: [HA_ROW],
-  remainder: { quotaByPart: { pm: 1 }, total: 1 },
-  chapterTotal: { quotaByPart: { pm: 4 }, total: 4 },
 }
 
 const AXOLOTL: ChapterQuota = {
