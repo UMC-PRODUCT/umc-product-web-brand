@@ -10,6 +10,8 @@ import { checkAdminAccess } from "./admin-access"
 export function loadAdminAccess(queryClient: QueryClient) {
   return checkAdminAccess({
     hasStoredToken: hasStoredSsoToken,
-    loadMyInfo: () => queryClient.ensureQueryData(myInfoQuery()),
+    // fetchQuery: staleTime(기본 30초) 안에는 캐시를 쓰고, 지나면 다시 받은 뒤 판단한다.
+    // ensureQueryData는 만료된 캐시도 그대로 돌려줘 역할이 바뀌어도 새로고침 전까지 반영되지 않는다
+    loadMyInfo: () => queryClient.fetchQuery(myInfoQuery()),
   })
 }
