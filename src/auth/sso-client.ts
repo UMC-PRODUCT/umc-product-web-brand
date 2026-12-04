@@ -67,3 +67,10 @@ export function getSsoClient(): AuthClient {
   }
   return client
 }
+
+// 저장된 토큰이 있는지만 본다. 토큰이 유효한지는 인증이 필요한 API 응답으로 확인한다.
+// 새로고침하면 액세스 토큰(메모리)은 사라지므로 리프레시 토큰도 함께 본다
+export function hasStoredSsoToken(): boolean {
+  const sso = getSsoClient()
+  return sso.getAccessToken() !== null || sso.getRefreshToken() !== null
+}

@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './pages/__root'
+import { Route as LogoutRouteImport } from './pages/logout'
 import { Route as LoginRouteImport } from './pages/login'
 import { Route as RecruitingRouteRouteImport } from './pages/recruiting/route'
 import { Route as IndexRouteImport } from './pages/index'
@@ -32,6 +33,11 @@ import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRout
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/curriculum/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/chapters/index'
 
+const LogoutRoute = LogoutRouteImport.update({
+  id: '/logout',
+  path: '/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -165,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/recruiting': typeof RecruitingApplicantRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/recruiting': typeof RecruitingIndexRoute
   '/about/central-office': typeof AboutCentralOfficeRoute
   '/about/umc-product': typeof AboutUmcProductRoute
@@ -207,6 +215,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/recruiting': typeof RecruitingRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/recruiting/_admin': typeof RecruitingAdminRouteRouteWithChildren
   '/recruiting/_applicant': typeof RecruitingApplicantRouteRouteWithChildren
   '/about/central-office': typeof AboutCentralOfficeRoute
@@ -233,6 +242,7 @@ export interface FileRouteTypes {
     | '/'
     | '/recruiting'
     | '/login'
+    | '/logout'
     | '/about/central-office'
     | '/about/umc-product'
     | '/auth/callback'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/logout'
     | '/recruiting'
     | '/about/central-office'
     | '/about/umc-product'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/'
     | '/recruiting'
     | '/login'
+    | '/logout'
     | '/recruiting/_admin'
     | '/recruiting/_applicant'
     | '/about/central-office'
@@ -299,6 +311,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RecruitingRouteRoute: typeof RecruitingRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  LogoutRoute: typeof LogoutRoute
   AboutCentralOfficeRoute: typeof AboutCentralOfficeRoute
   AboutUmcProductRoute: typeof AboutUmcProductRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -308,6 +321,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/logout': {
+      id: '/logout'
+      path: '/logout'
+      fullPath: '/logout'
+      preLoaderRoute: typeof LogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -561,6 +581,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RecruitingRouteRoute: RecruitingRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  LogoutRoute: LogoutRoute,
   AboutCentralOfficeRoute: AboutCentralOfficeRoute,
   AboutUmcProductRoute: AboutUmcProductRoute,
   AuthCallbackRoute: AuthCallbackRoute,

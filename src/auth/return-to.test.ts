@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { parseReturnTo } from "./return-to"
+import { DEFAULT_RETURN_TO, parseReturnTo } from "./return-to"
 
 describe("parseReturnTo", () => {
   it.each(["/recruiting", "/recruiting/settings/generations/11?tab=all", "/"])(
@@ -22,5 +22,12 @@ describe("parseReturnTo", () => {
     ["값 없음", undefined],
   ])("%s는 버린다", (_, value) => {
     expect(parseReturnTo(value)).toBeUndefined()
+  })
+})
+
+describe("DEFAULT_RETURN_TO", () => {
+  it("운영진 첫 화면인 모집 관리이고 검사를 통과한다", () => {
+    expect(DEFAULT_RETURN_TO).toBe("/recruiting/manage")
+    expect(parseReturnTo(DEFAULT_RETURN_TO)).toBe(DEFAULT_RETURN_TO)
   })
 })
