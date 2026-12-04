@@ -21,12 +21,12 @@ export function QuotaSection({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-4">
-            <h2
+            <h3
               className="text-heading-4-semibold text-teal-grey-800"
               id={titleId}
             >
               학교별 파트 TO
-            </h2>
+            </h3>
             <div className="flex shrink-0 items-center gap-2">{actions}</div>
           </div>
           <p className="text-body-3-medium text-teal-grey-600">{description}</p>

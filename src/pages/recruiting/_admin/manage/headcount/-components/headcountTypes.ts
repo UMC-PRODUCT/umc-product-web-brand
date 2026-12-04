@@ -23,3 +23,14 @@ export interface QuotaCellKey {
 }
 
 export type AssignmentStatus = "unset" | "auto" | "manual"
+
+export interface ChapterQuota {
+  chapterId: string
+  chapterName: string
+  status: AssignmentStatus
+  updatedAt: Date
+  parts: readonly PartApplicantCount[]
+  rows: readonly SchoolQuotaRow[]
+  remainder: QuotaSummary
+  chapterTotal: QuotaSummary
+}
