@@ -70,7 +70,7 @@ export const PROJECTS: readonly Project[] = [
     id: "bookshelves",
     name: "책장사이",
     description: "한 권의 책으로 이어지는 대화와 기록",
-    parts: SPRING_PARTS,
+    parts: ["Plan", "Design", "iOS", "SpringBoot"],
     award: "우수상",
     thumbnail: bookshelves,
   },
