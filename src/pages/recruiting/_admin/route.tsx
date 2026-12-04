@@ -5,12 +5,12 @@ import {
   redirect,
   useRouter,
 } from "@tanstack/react-router"
-import { UnregisteredOriginError } from "@umc-product/auth-client"
 
-import { getErrorStatus, getServerErrorMessage } from "@/api/errors"
+import { getServerErrorMessage } from "@/api/errors"
 import { AuthBusyPage, AuthErrorPage } from "@/components/auth/AuthStatusPage"
 
 import { AdminForbiddenError } from "./-guard/admin-access"
+import { getAdminAccessErrorKind } from "./-guard/admin-access-error"
 
 export const Route = createFileRoute("/recruiting/_admin")({
   // 운영진 화면 진입 가드. 하위 화면은 context.viewer로 화면별 권한을 판단한다
@@ -41,32 +41,40 @@ function AdminLayout() {
 
 function AdminAccessError({ error }: ErrorComponentProps) {
   const router = useRouter()
+  const retry = () => router.invalidate()
 
-  if (error instanceof AdminForbiddenError) {
-    return (
-      <AuthErrorPage
-        body="리크루팅 운영진으로 등록된 계정으로 로그인해 주세요."
-        title="리크루팅 운영진만 볼 수 있어요"
-      />
-    )
+  switch (getAdminAccessErrorKind(error)) {
+    case "forbidden":
+      return (
+        <AuthErrorPage
+          body="리크루팅 운영진으로 등록된 계정으로 로그인해 주세요."
+          title="리크루팅 운영진만 볼 수 있어요"
+        />
+      )
+    case "unregistered-origin":
+      return (
+        <AuthErrorPage
+          body={`접속한 주소: ${window.location.origin}`}
+          title="이 주소에서는 로그인할 수 없어요"
+        />
+      )
+    case "redirecting-to-login":
+      return <AuthBusyPage label="로그인 화면으로 이동하고 있어요" />
+    case "session-rejected":
+      return (
+        <AuthErrorPage
+          body="다시 시도해도 같으면 로그아웃한 뒤 다시 로그인해 주세요."
+          onRetry={retry}
+          title="로그인 정보를 확인하지 못했어요"
+        />
+      )
+    case "unknown":
+      return (
+        <AuthErrorPage
+          body={getServerErrorMessage(error) ?? "잠시 후 다시 시도해 주세요."}
+          onRetry={retry}
+          title="운영진 권한을 확인하지 못했어요"
+        />
+      )
   }
-  if (error instanceof UnregisteredOriginError) {
-    return (
-      <AuthErrorPage
-        body={`접속한 주소: ${error.origin}`}
-        title="이 주소에서는 로그인할 수 없어요"
-      />
-    )
-  }
-  // 토큰 갱신까지 실패하면 패키지가 로그인 화면으로 이동시키는 중이다
-  if (getErrorStatus(error) === 401) {
-    return <AuthBusyPage label="로그인 화면으로 이동하고 있어요" />
-  }
-  return (
-    <AuthErrorPage
-      body={getServerErrorMessage(error) ?? "잠시 후 다시 시도해 주세요."}
-      onRetry={() => router.invalidate()}
-      title="운영진 권한을 확인하지 못했어요"
-    />
-  )
 }
