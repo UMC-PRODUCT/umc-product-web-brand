@@ -10,6 +10,7 @@ const baseInfo: MyInfo = {
   nickname: null,
   schoolId: "10",
   schoolName: null,
+  profileImageLink: null,
   isSuperAdmin: false,
   currentGisuMemberInfo: null,
   challengerRoles: [],

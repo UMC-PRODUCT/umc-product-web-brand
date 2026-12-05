@@ -46,3 +46,10 @@ export function toViewer(info: MyInfo): Viewer {
 export function isRecruitingAdmin(viewer: Viewer): boolean {
   return viewer.assignments.length > 0
 }
+
+// 프로필 메뉴에서 기수를 바꿀 수 있는지. SUPER_ADMIN과 HQ_LEAD(총괄·부총괄)만 바꾼다
+export function canSwitchGeneration(viewer: Viewer): boolean {
+  return viewer.assignments.some(
+    ({ role }) => role === "SUPER_ADMIN" || role === "HQ_LEAD",
+  )
+}

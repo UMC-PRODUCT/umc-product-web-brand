@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { type ChallengerRole, type MyInfo } from "@/api/member.types"
 
-import { isRecruitingAdmin, toViewer } from "./viewer"
+import { canSwitchGeneration, isRecruitingAdmin, toViewer } from "./viewer"
 
 function myInfo(overrides: Partial<MyInfo> = {}): MyInfo {
   return {
@@ -11,6 +11,7 @@ function myInfo(overrides: Partial<MyInfo> = {}): MyInfo {
     nickname: null,
     schoolId: "10",
     schoolName: null,
+    profileImageLink: null,
     isSuperAdmin: false,
     currentGisuMemberInfo: null,
     challengerRoles: [],
@@ -94,5 +95,18 @@ describe("toViewer", () => {
       { role: "CHAPTER_ADMIN", chapterId: "3" },
       { role: "SCHOOL_ADMIN", schoolId: "10" },
     ])
+  })
+})
+
+describe("canSwitchGeneration", () => {
+  it.each([
+    ["SUPER_ADMIN", { role: "SUPER_ADMIN" }, true],
+    ["HQ_LEAD", { role: "HQ_LEAD" }, true],
+    ["HQ_ADMIN", { role: "HQ_ADMIN" }, false],
+    ["CHAPTER_ADMIN", { role: "CHAPTER_ADMIN", chapterId: "1" }, false],
+    ["SCHOOL_ADMIN", { role: "SCHOOL_ADMIN", schoolId: "1" }, false],
+    ["SCHOOL_STAFF", { role: "SCHOOL_STAFF", schoolId: "1" }, false],
+  ] as const)("%s → %s", (_, assignment, expected) => {
+    expect(canSwitchGeneration({ assignments: [assignment] })).toBe(expected)
   })
 })

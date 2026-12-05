@@ -8,6 +8,8 @@ import {
 
 import { getServerErrorMessage } from "@/api/errors"
 import { AuthBusyPage, AuthErrorPage } from "@/components/auth/AuthStatusPage"
+import { Footer } from "@/components/footer/Footer"
+import { AdminHeader } from "@/components/recruiting/AdminHeader"
 
 import { AdminForbiddenError } from "./-guard/admin-access"
 import { getAdminAccessErrorKind } from "./-guard/admin-access-error"
@@ -35,8 +37,21 @@ export const Route = createFileRoute("/recruiting/_admin")({
   component: AdminLayout,
 })
 
+// Figma 운영진 화면: Web/Header/Desktop → 본문(사이드바 + Contents Area) → Footer.
+// 바탕은 Semantic/Fill/Neutral/Weaker-50
 function AdminLayout() {
-  return <Outlet />
+  const { viewer } = Route.useRouteContext()
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-fill-neutral-weaker-50">
+      <AdminHeader viewer={viewer} />
+      {/* Figma Contents Area min-height 800 */}
+      <div className="flex min-h-[800px] flex-1 flex-col">
+        <Outlet />
+      </div>
+      <Footer tone="light" />
+    </div>
+  )
 }
 
 function AdminAccessError({ error }: ErrorComponentProps) {

@@ -19,6 +19,7 @@ function myInfo(isSuperAdmin: boolean): MyInfo {
     nickname: null,
     schoolId: null,
     schoolName: null,
+    profileImageLink: null,
     isSuperAdmin,
     currentGisuMemberInfo: null,
     challengerRoles: [],

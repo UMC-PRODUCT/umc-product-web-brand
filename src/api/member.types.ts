@@ -33,6 +33,7 @@ export interface MyInfo {
   nickname: string | null
   schoolId: string | null
   schoolName: string | null
+  profileImageLink: string | null
   isSuperAdmin: boolean
   currentGisuMemberInfo: {
     gisuId: string

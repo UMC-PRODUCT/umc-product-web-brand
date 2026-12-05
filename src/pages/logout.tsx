@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react"
 import { getSsoClient } from "@/auth/sso-client"
 import { AuthBusyPage, AuthErrorPage } from "@/components/auth/AuthStatusPage"
 
-// 임시 라우트: 로그아웃 버튼이 있는 화면이 생기기 전까지 /logout 주소로 로그아웃한다.
-// 로그아웃 버튼이 생기면 그 버튼에서 같은 logout()을 부르고 이 라우트는 지운다
+// 임시 라우트: 운영진 헤더의 프로필 메뉴에서도 로그아웃할 수 있지만, 리크루팅 역할이 없는 계정은
+// 진입 가드의 안내 화면에 막혀 헤더를 볼 수 없다. 그 계정이 다른 계정으로 바꿀 수 있도록
+// 안내 화면에 로그아웃 수단이 생길 때까지 남겨 둔다
 export const Route = createFileRoute("/logout")({
   head: () => ({ meta: [{ title: "로그아웃 | UMC" }] }),
   component: LogoutPage,
