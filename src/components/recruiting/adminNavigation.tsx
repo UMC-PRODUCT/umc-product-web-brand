@@ -1,13 +1,21 @@
 import { PeoplePictogram } from "@umc-product/icons"
-import { type NavItem, type SideNavigationItem } from "@umc-product/react"
+import {
+  type BreadcrumbItem,
+  isActivePath,
+  type NavItem,
+  type SideNavigationItem,
+} from "@umc-product/react"
 
 import { canViewPage } from "@/pages/recruiting/-permission/permission"
 import { type Viewer } from "@/pages/recruiting/-permission/roles"
 
+// 상단 "설정" 탭과 브레드크럼 "기수 설정"이 가는 기수 목록. 권한마다 보이는 기수와 버튼이 다르다
+export const GENERATION_LIST_PATH = "/recruiting/settings/generations"
+
 // 운영진 헤더의 상단 탭. Figma Web/Header/Desktop의 Navigation (리크루팅, 설정)
 export const ADMIN_TOP_NAV_ITEMS: NavItem[] = [
   { label: "리크루팅", href: "/recruiting/manage" },
-  { label: "설정", href: "/recruiting/settings/generations" },
+  { label: "설정", href: GENERATION_LIST_PATH },
 ]
 
 // 시안의 사이드바 아이콘은 모두 Pictogram/People 20px
@@ -46,6 +54,57 @@ export function getSettingsNavigation(
       icon: <MenuIcon />,
     }),
   )
+}
+
+// 현재 경로에 해당하는 사이드바 메뉴를 브레드크럼으로 바꾼다. SideNavigation처럼 가장 긴 경로
+// 하나를 고르고, 그룹 안 메뉴면 그룹 이름(링크 없음)을 앞에 붙인다
+export function getActiveNavTrail(
+  items: SideNavigationItem[],
+  pathname: string,
+): BreadcrumbItem[] {
+  let trail: BreadcrumbItem[] = []
+  let matchedLength = -1
+  for (const item of items) {
+    const links =
+      "children" in item
+        ? item.children.map((link) => ({ group: item.label, link }))
+        : [{ group: undefined, link: item }]
+    for (const { group, link } of links) {
+      if (!isActivePath(pathname, link.href)) continue
+      if (link.href.length <= matchedLength) continue
+      matchedLength = link.href.length
+      trail = [
+        ...(group === undefined ? [] : [{ label: group }]),
+        { label: link.label, href: link.href },
+      ]
+    }
+  }
+  return trail
+}
+
+// 리크루팅 화면 브레드크럼의 앞부분. 시안: 리크루팅 > 모집 관리 > 모집 인원 계산
+export const MANAGE_BREADCRUMB_PREFIX: BreadcrumbItem[] = [
+  { label: "리크루팅" },
+]
+
+// 설정 화면 브레드크럼의 앞부분. 시안: 설정 > 기수 설정 > 11기 > 학교 관리
+// 기수 번호를 모르면(기수 API 전) 기수 칸을 뺀다
+export function getSettingsBreadcrumbPrefix(
+  generationId: string,
+  generation: string,
+): BreadcrumbItem[] {
+  return [
+    { label: "설정" },
+    { label: "기수 설정", href: GENERATION_LIST_PATH },
+    ...(generation
+      ? [
+          {
+            label: `${generation}기`,
+            href: `${GENERATION_LIST_PATH}/${generationId}`,
+          },
+        ]
+      : []),
+  ]
 }
 
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" })

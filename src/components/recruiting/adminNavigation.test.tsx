@@ -5,7 +5,9 @@ import { type RoleAssignment } from "@/pages/recruiting/-permission/roles"
 
 import {
   formatGenerationTitle,
+  getActiveNavTrail,
   getManageNavigation,
+  getSettingsBreadcrumbPrefix,
   getSettingsNavigation,
 } from "./adminNavigation"
 
@@ -93,5 +95,65 @@ describe("formatGenerationTitle", () => {
     ["abc", "UMC"],
   ])("%j → %s", (input, expected) => {
     expect(formatGenerationTitle(input)).toBe(expected)
+  })
+})
+
+describe("getActiveNavTrail", () => {
+  const hq = viewer({ role: "HQ_LEAD" })
+  const settings = getSettingsNavigation(hq, "6")
+
+  it("하위 경로에서는 가장 긴 경로의 메뉴 하나만 고른다", () => {
+    expect(
+      getActiveNavTrail(
+        settings,
+        "/recruiting/settings/generations/6/chapters",
+      ),
+    ).toEqual([
+      {
+        label: "지부 관리",
+        href: "/recruiting/settings/generations/6/chapters",
+      },
+    ])
+  })
+
+  it("기수 관리 경로에서는 기수 관리를 고른다", () => {
+    expect(
+      getActiveNavTrail(settings, "/recruiting/settings/generations/6"),
+    ).toEqual([
+      { label: "기수 관리", href: "/recruiting/settings/generations/6" },
+    ])
+  })
+
+  it("그룹 안 메뉴는 그룹 이름을 링크 없이 앞에 붙인다", () => {
+    expect(
+      getActiveNavTrail(
+        getManageNavigation(hq),
+        "/recruiting/manage/headcount",
+      ),
+    ).toEqual([
+      { label: "모집 관리" },
+      { label: "모집 인원 계산", href: "/recruiting/manage/headcount" },
+    ])
+  })
+
+  it("맞는 메뉴가 없으면 빈 배열이다", () => {
+    expect(getActiveNavTrail(settings, "/recruiting/manage")).toEqual([])
+  })
+})
+
+describe("getSettingsBreadcrumbPrefix", () => {
+  it("설정 > 기수 설정(기수 목록) > 11기(기수 관리)", () => {
+    expect(getSettingsBreadcrumbPrefix("6", "11")).toEqual([
+      { label: "설정" },
+      { label: "기수 설정", href: "/recruiting/settings/generations" },
+      { label: "11기", href: "/recruiting/settings/generations/6" },
+    ])
+  })
+
+  it("기수 번호를 모르면 기수 칸을 뺀다", () => {
+    expect(getSettingsBreadcrumbPrefix("6", "")).toEqual([
+      { label: "설정" },
+      { label: "기수 설정", href: "/recruiting/settings/generations" },
+    ])
   })
 })
