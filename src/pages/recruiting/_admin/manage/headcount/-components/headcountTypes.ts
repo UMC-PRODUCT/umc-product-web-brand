@@ -9,7 +9,6 @@ export interface SchoolQuotaRow {
   schoolName: string
   hasApplicants: boolean
   quotaByPart: Readonly<Record<string, number>>
-  total: number
 }
 
 export interface QuotaSummary {
@@ -31,6 +30,4 @@ export interface ChapterQuota {
   updatedAt: Date
   parts: readonly PartApplicantCount[]
   rows: readonly SchoolQuotaRow[]
-  remainder: QuotaSummary
-  chapterTotal: QuotaSummary
 }

@@ -5,12 +5,14 @@ import { QuotaTable } from "./QuotaTable"
 interface ChapterQuotaListProps {
   chapters: readonly ChapterQuota[]
   isRowEditable?: (chapterId: string, schoolId: string) => boolean
+  isCellInvalid?: (chapterId: string, cell: QuotaCellKey) => boolean
   onQuotaChange?: (chapterId: string, cell: QuotaCellKey, quota: number) => void
 }
 
 export function ChapterQuotaList({
   chapters,
   isRowEditable,
+  isCellInvalid,
   onQuotaChange,
 }: ChapterQuotaListProps) {
   return (
@@ -27,7 +29,10 @@ export function ChapterQuotaList({
           />
           <QuotaTable
             chapterName={chapter.chapterName}
-            chapterTotal={chapter.chapterTotal}
+            isCellInvalid={
+              isCellInvalid &&
+              ((cell) => isCellInvalid(chapter.chapterId, cell))
+            }
             isRowEditable={
               isRowEditable &&
               ((schoolId) => isRowEditable(chapter.chapterId, schoolId))
@@ -37,7 +42,6 @@ export function ChapterQuotaList({
               ((cell, quota) => onQuotaChange(chapter.chapterId, cell, quota))
             }
             parts={chapter.parts}
-            remainder={chapter.remainder}
             rows={chapter.rows}
             schoolCount={chapter.rows.length}
           />
