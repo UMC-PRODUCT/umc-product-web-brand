@@ -323,7 +323,7 @@ export function GenerationInfoForm({
             color="error"
             confirmLabel="삭제하기"
             description="삭제한 기수 정보는 복구할 수 없어요. 삭제하기 전에 다시 한번 확인해 주세요."
-            icon={<WarningTriangleIcon />}
+            icon={<WarningTriangleIcon weight="fill" />}
             onConfirm={remove}
             onOpenChange={(open) => {
               if (!open) setDialog(null)
