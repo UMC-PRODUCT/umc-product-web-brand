@@ -1,0 +1,405 @@
+import { WarningIcon, WarningTriangleIcon } from "@umc-product/icons"
+import { Button, Dialog, SectionHeader, useToast } from "@umc-product/react"
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from "react"
+
+import { cn } from "@/utils/cn"
+
+import { BoxInput } from "./BoxInput"
+import {
+  formatDateInput,
+  formatGenerationInput,
+  formatTimeInput,
+  type GenerationFormField,
+  type GenerationFormValues,
+  getActivityYear,
+  hasErrors,
+  isSameForm,
+  validateGenerationForm,
+} from "./generationForm"
+
+export const GENERATION_SAVED_MESSAGE = "변경된 기수 정보가 저장되었어요."
+// 삭제 토스트는 시안에 없어 README 토스트 규칙("~되었어요.")으로 정했다
+export const GENERATION_DELETED_MESSAGE = "기수가 삭제되었어요."
+export const GENERATION_SAVE_FAILED_MESSAGE =
+  "기수 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+
+interface GenerationInfoFormProps {
+  initialValues: GenerationFormValues
+  // 기수 입력칸 아래 안내에 쓰는 마지막 기수 번호
+  lastGeneration: string
+  // false면 값만 보여 주고 버튼을 두지 않는다 (Figma HQ_ADMIN 읽기 전용 시안)
+  canEdit: boolean
+  onSave: (values: GenerationFormValues) => Promise<void>
+  onDelete: () => Promise<void>
+}
+
+const FORMATTERS: Record<GenerationFormField, (value: string) => string> = {
+  generation: formatGenerationInput,
+  startDate: formatDateInput,
+  startTime: formatTimeInput,
+  endDate: formatDateInput,
+  endTime: formatTimeInput,
+}
+
+// Figma (중앙) 설정-기수 관리: 01 기수 정보 카드와 아래 버튼 줄
+export function GenerationInfoForm({
+  initialValues,
+  lastGeneration,
+  canEdit,
+  onSave,
+  onDelete,
+}: GenerationInfoFormProps) {
+  const toast = useToast()
+  const formRef = useRef<HTMLFormElement>(null)
+  const ids = {
+    generation: useId(),
+    generationHelp: useId(),
+    periodError: useId(),
+    year: useId(),
+    yearHelp: useId(),
+  }
+  const [savedValues, setSavedValues] = useState(initialValues)
+  const [values, setValues] = useState(initialValues)
+  // 저장을 한 번 눌러야 오류를 보여 주고, 그 뒤로는 고칠 때마다 다시 검사한다
+  const [submitted, setSubmitted] = useState(false)
+  const [dialog, setDialog] = useState<"save" | "delete" | null>(null)
+  const [pending, setPending] = useState<"save" | "delete" | null>(null)
+
+  const readOnly = !canEdit
+  const errors = submitted ? validateGenerationForm(values) : {}
+  const isDirty = !isSameForm(values, savedValues)
+  const periodError =
+    errors.startDate ??
+    errors.startTime ??
+    errors.endDate ??
+    errors.endTime ??
+    errors.period
+
+  const inputProps = (field: GenerationFormField): InputProps => ({
+    value: values[field],
+    readOnly,
+    invalid: Boolean(errors[field]),
+    inputMode: "numeric",
+    autoComplete: "off",
+    onChange: (event) =>
+      setValues((current) => ({
+        ...current,
+        [field]: FORMATTERS[field](event.target.value),
+      })),
+  })
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    setSubmitted(true)
+    if (hasErrors(validateGenerationForm(values))) {
+      // 다시 그린 뒤 첫 오류 칸으로 옮겨 무엇을 고칠지 알린다
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector<HTMLInputElement>("[aria-invalid='true']")
+          ?.focus(),
+      )
+      return
+    }
+    setDialog("save")
+  }
+
+  const save = async () => {
+    setPending("save")
+    try {
+      await onSave(values)
+      setSavedValues(values)
+      setSubmitted(false)
+      toast.show({ message: GENERATION_SAVED_MESSAGE })
+    } catch {
+      toast.show({ message: GENERATION_SAVE_FAILED_MESSAGE })
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const remove = async () => {
+    setPending("delete")
+    try {
+      await onDelete()
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const reset = () => {
+    setValues(savedValues)
+    setSubmitted(false)
+  }
+
+  return (
+    <>
+      <form
+        className="flex flex-col gap-(--umc-spacing-gap-16)"
+        noValidate
+        onSubmit={handleSubmit}
+        ref={formRef}
+      >
+        <section
+          aria-labelledby={`${ids.generation}-section`}
+          className={cn(
+            "flex flex-col gap-[23px] rounded-(--umc-radius-14) border border-neutral-weaker-100 bg-white",
+            // Figma 카드 여백 34 32 42 32에서 안쪽 테두리 1px을 뺐다
+            "pt-[33px] pr-[31px] pb-[41px] pl-[31px]",
+          )}
+        >
+          <SectionHeader
+            id={`${ids.generation}-section`}
+            number="01"
+            size="lg"
+            title="기수 정보"
+          />
+          <div className="flex flex-col gap-(--umc-spacing-gap-40) px-(--umc-spacing-padding-32)">
+            <div className="flex flex-col gap-(--umc-spacing-gap-8)">
+              <FieldLabel htmlFor={ids.generation}>기수</FieldLabel>
+              <div className="flex w-[326px] flex-col gap-(--umc-spacing-gap-4)">
+                <BoxInput
+                  aria-describedby={ids.generationHelp}
+                  id={ids.generation}
+                  placeholder="기수를 입력해 주세요"
+                  size="lg"
+                  {...inputProps("generation")}
+                />
+                <FieldCaption error={errors.generation} id={ids.generationHelp}>
+                  현재 마지막 기수는 {lastGeneration}기예요.
+                </FieldCaption>
+              </div>
+            </div>
+
+            <fieldset>
+              {/* legend는 fieldset의 flex 간격을 받지 않아 아래 여백으로 8을 둔다 */}
+              <legend className="pb-(--umc-spacing-padding-8) text-body-1-semibold text-neutral-medium-600">
+                활동 기간
+              </legend>
+              <div className="flex flex-col gap-(--umc-spacing-gap-4)">
+                <div className="flex items-center gap-(--umc-spacing-gap-8)">
+                  <DateTimeInputs
+                    dateLabel="시작 날짜"
+                    dateProps={inputProps("startDate")}
+                    describedBy={periodError ? ids.periodError : undefined}
+                    leading="시작"
+                    timeLabel="시작 시간"
+                    timeProps={inputProps("startTime")}
+                  />
+                  <span
+                    aria-hidden
+                    className="text-body-2-medium text-teal-grey-400"
+                  >
+                    ~
+                  </span>
+                  <DateTimeInputs
+                    dateLabel="종료 날짜"
+                    dateProps={inputProps("endDate")}
+                    describedBy={periodError ? ids.periodError : undefined}
+                    // 기간 오류는 고칠 곳인 종료 칸에만 표시한다
+                    invalidPeriod={Boolean(errors.period)}
+                    leading="종료"
+                    timeLabel="종료 시간"
+                    timeProps={inputProps("endTime")}
+                  />
+                </div>
+                {periodError && (
+                  <FieldCaption error={periodError} id={ids.periodError} />
+                )}
+              </div>
+            </fieldset>
+
+            <div className="flex flex-col gap-(--umc-spacing-gap-8)">
+              <FieldLabel htmlFor={ids.year}>활동 년도</FieldLabel>
+              <BoxInput
+                aria-describedby={ids.yearHelp}
+                fieldClassName="w-[172px]"
+                id={ids.year}
+                leading="년도"
+                // 시작일에서 자동으로 채워 직접 고치지 않는다. 편집 시안에서는 다른 칸과 같은 모양이다
+                mutedLook={readOnly}
+                placeholder="YYYY"
+                readOnly
+                value={getActivityYear(values.startDate)}
+              />
+              <p
+                className="flex items-center gap-[2px] pl-(--umc-spacing-padding-4) text-body-3-medium text-placeholder"
+                id={ids.yearHelp}
+              >
+                {/* Figma Icon/warning Weight=Thin 24, 안쪽 여백 2 */}
+                <WarningIcon
+                  aria-hidden
+                  className="p-[2px]"
+                  size={24}
+                  weight="thin"
+                />
+                활동 시작일의 연도를 기준으로 자동 입력돼요.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {canEdit && (
+          <div className="flex items-center justify-between gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-16)">
+            <Button
+              color="red"
+              isLoading={pending === "delete"}
+              onClick={() => setDialog("delete")}
+              size="md"
+              variant="weak"
+            >
+              기수 삭제
+            </Button>
+            <div className="flex items-center gap-(--umc-spacing-gap-12)">
+              <Button
+                color="neutral"
+                disabled={!isDirty || pending !== null}
+                onClick={reset}
+                size="md"
+                variant="weak"
+              >
+                초기화
+              </Button>
+              <Button
+                disabled={!isDirty}
+                isLoading={pending === "save"}
+                size="md"
+                type="submit"
+              >
+                저장
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
+
+      {canEdit && (
+        <>
+          <Dialog
+            cancelLabel="취소"
+            confirmLabel="저장하기"
+            description="오류나 누락된 내용이 없는지 다시 한번 확인해 주세요."
+            onConfirm={save}
+            onOpenChange={(open) => {
+              if (!open) setDialog(null)
+            }}
+            open={dialog === "save"}
+            title="변경한 기수 정보를 저장하시겠어요?"
+          />
+          <Dialog
+            cancelLabel="취소"
+            color="error"
+            confirmLabel="삭제하기"
+            description="삭제한 기수 정보는 복구할 수 없어요. 삭제하기 전에 다시 한번 확인해 주세요."
+            icon={<WarningTriangleIcon />}
+            onConfirm={remove}
+            onOpenChange={(open) => {
+              if (!open) setDialog(null)
+            }}
+            open={dialog === "delete"}
+            title="기수를 삭제하시겠어요?"
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+interface InputProps {
+  value: string
+  readOnly: boolean
+  invalid: boolean
+  inputMode: "numeric"
+  autoComplete: string
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void
+}
+
+interface DateTimeInputsProps {
+  leading: string
+  dateLabel: string
+  timeLabel: string
+  dateProps: InputProps
+  timeProps: InputProps
+  describedBy?: string
+  // 종료가 시작보다 앞일 때 두 칸을 함께 오류로 표시한다
+  invalidPeriod?: boolean
+}
+
+// Figma Date & Time: 날짜 칸(왼쪽 모서리만 둥글게)과 시간 칸(오른쪽만, 왼쪽 테두리 없음)이 붙어 있다
+function DateTimeInputs({
+  leading,
+  dateLabel,
+  timeLabel,
+  dateProps,
+  timeProps,
+  describedBy,
+  invalidPeriod = false,
+}: DateTimeInputsProps) {
+  return (
+    <div className="flex">
+      <BoxInput
+        {...dateProps}
+        aria-describedby={describedBy}
+        aria-label={dateLabel}
+        fieldClassName="w-[155px] rounded-r-none"
+        invalid={dateProps.invalid || invalidPeriod}
+        leading={leading}
+        placeholder="YYYY-MM-DD"
+      />
+      <BoxInput
+        {...timeProps}
+        aria-describedby={describedBy}
+        aria-label={timeLabel}
+        // 왼쪽 테두리를 날짜 칸과 겹쳐 한 줄로 보이게 하고, 포커스·오류 테두리는 위로 올린다.
+        // Figma 74px은 테두리를 안쪽에 그린 값이라 CSS 테두리 2px만큼 넓혀야 "00:00"이 잘리지 않는다
+        fieldClassName="-ml-px w-[76px] rounded-l-none focus-within:z-10 data-invalid:z-10"
+        invalid={timeProps.invalid || invalidPeriod}
+        placeholder="00:00"
+      />
+    </div>
+  )
+}
+
+interface FieldLabelProps {
+  htmlFor: string
+  children: string
+}
+
+// Figma 항목 제목: Body/1-Semibold, Semantic/Text/Neutral/Medium-600
+function FieldLabel({ htmlFor, children }: FieldLabelProps) {
+  return (
+    <label
+      className="text-body-1-semibold text-neutral-medium-600"
+      htmlFor={htmlFor}
+    >
+      {children}
+    </label>
+  )
+}
+
+interface FieldCaptionProps {
+  id: string
+  error?: string
+  children?: ReactNode
+}
+
+// Figma Help Text Size=13px. 오류가 있으면 안내 대신 오류 문구를 보여 준다
+function FieldCaption({ id, error, children }: FieldCaptionProps) {
+  return (
+    <p
+      className={cn(
+        "px-(--umc-spacing-padding-4) text-caption-2-regular",
+        error ? "text-error" : "text-neutral-weak-500",
+      )}
+      id={id}
+    >
+      {error ?? children}
+    </p>
+  )
+}

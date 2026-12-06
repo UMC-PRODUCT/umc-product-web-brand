@@ -1,0 +1,148 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { ToastProvider } from "@umc-product/react"
+import { describe, expect, it, vi } from "vitest"
+
+import {
+  GENERATION_SAVED_MESSAGE,
+  GenerationInfoForm,
+} from "./GenerationInfoForm"
+import { GENERATION_ERROR, type GenerationFormValues } from "./generationForm"
+
+const VALUES: GenerationFormValues = {
+  generation: "11",
+  startDate: "2026-03-01",
+  startTime: "00:00",
+  endDate: "2026-08-31",
+  endTime: "23:59",
+}
+
+function renderForm(
+  props: Partial<Parameters<typeof GenerationInfoForm>[0]> = {},
+) {
+  const onSave = vi.fn(async () => {})
+  const onDelete = vi.fn(async () => {})
+  render(
+    <ToastProvider>
+      <GenerationInfoForm
+        canEdit
+        initialValues={VALUES}
+        lastGeneration="11"
+        onDelete={onDelete}
+        onSave={onSave}
+        {...props}
+      />
+    </ToastProvider>,
+  )
+  return { onSave, onDelete }
+}
+
+const input = (name: string) => screen.getByRole("textbox", { name })
+const type = (name: string, value: string) =>
+  fireEvent.change(input(name), { target: { value } })
+
+describe("GenerationInfoForm 권한", () => {
+  it("편집 권한이면 기수 삭제, 초기화, 저장 버튼이 있다", () => {
+    renderForm()
+
+    expect(screen.getByRole("button", { name: "기수 삭제" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "초기화" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "저장" })).toBeVisible()
+    expect(input("기수")).not.toHaveAttribute("readonly")
+  })
+
+  it("읽기 권한이면 버튼이 없고 모든 칸이 읽기 전용이다", () => {
+    renderForm({ canEdit: false })
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    for (const name of [
+      "기수",
+      "시작 날짜",
+      "시작 시간",
+      "종료 날짜",
+      "종료 시간",
+      "활동 년도",
+    ]) {
+      expect(input(name)).toHaveAttribute("readonly")
+    }
+    // 값은 그대로 읽을 수 있다
+    expect(input("시작 날짜")).toHaveValue("2026-03-01")
+  })
+})
+
+describe("GenerationInfoForm 편집", () => {
+  it("바꾼 내용이 없으면 초기화와 저장이 꺼져 있다", () => {
+    renderForm()
+
+    expect(screen.getByRole("button", { name: "초기화" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+
+    type("기수", "12")
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }))
+    expect(input("기수")).toHaveValue("11")
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("숫자만 쳐도 날짜와 시간 형식을 맞추고, 활동 년도를 시작일에서 채운다", () => {
+    renderForm()
+
+    type("시작 날짜", "20270302")
+    type("시작 시간", "0930")
+
+    expect(input("시작 날짜")).toHaveValue("2027-03-02")
+    expect(input("시작 시간")).toHaveValue("09:30")
+    expect(input("활동 년도")).toHaveValue("2027")
+  })
+
+  it("형식이 틀리면 저장 모달 대신 오류를 보여 준다", () => {
+    const { onSave } = renderForm()
+
+    type("종료 날짜", "2026023")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(input("종료 날짜")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByText(GENERATION_ERROR.date)).toBeVisible()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it("종료가 시작보다 앞이면 종료 칸에만 기간 오류를 보여 준다", () => {
+    renderForm()
+
+    type("종료 날짜", "20260201")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    expect(screen.getByText(GENERATION_ERROR.period)).toBeVisible()
+    expect(input("종료 날짜")).toHaveAttribute("aria-invalid", "true")
+    expect(input("종료 시간")).toHaveAttribute("aria-invalid", "true")
+    expect(input("시작 날짜")).not.toHaveAttribute("aria-invalid")
+  })
+
+  it("저장 모달에서 저장하기를 누르면 저장하고 토스트를 띄운다", async () => {
+    const { onSave } = renderForm()
+
+    type("기수", "12")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({ ...VALUES, generation: "12" }),
+    )
+    expect(await screen.findByText(GENERATION_SAVED_MESSAGE)).toBeVisible()
+    // 저장한 값이 새 기준이 되어 다시 꺼진다
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("삭제 모달에서 취소하면 삭제하지 않고, 삭제하기를 누르면 삭제한다", async () => {
+    const { onDelete } = renderForm()
+
+    fireEvent.click(screen.getByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "취소" }))
+    expect(onDelete).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
+    await waitFor(() => expect(onDelete).toHaveBeenCalledOnce())
+  })
+})
