@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { CheckCircleIcon } from "@umc-product/icons"
 import { useToast } from "@umc-product/react"
 
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
@@ -9,11 +10,13 @@ import { cn } from "@/utils/cn"
 
 import {
   GENERATION_DELETED_MESSAGE,
+  GENERATION_TOAST_WIDTH,
   GenerationInfoForm,
 } from "./-components/GenerationInfoForm"
 import {
   deleteGeneration,
   getSampleGeneration,
+  restoreGeneration,
   SAMPLE_LAST_GENERATION,
   updateGeneration,
 } from "./-data/generationApi"
@@ -39,9 +42,25 @@ function GenerationPage() {
   // SUPER_ADMIN, HQ_LEAD는 편집, 나머지 운영진은 읽기 (permission.ts의 generations 표)
   const canEdit = getSettingsAccess(viewer, "generations") === "edit"
 
+  // 되돌리면 기수를 다시 살리고 보던 기수 관리 화면으로 돌아온다
+  const undoRemove = async () => {
+    await restoreGeneration(generationId)
+    await navigate({
+      to: "/recruiting/settings/generations/$generationId",
+      params: { generationId },
+    })
+  }
+
   const removeGeneration = async () => {
     await deleteGeneration(generationId)
-    toast.show({ message: GENERATION_DELETED_MESSAGE })
+    // Figma 4-1. 삭제하기 클릭시 _ Toast: Toast Bottom Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
+    toast.show({
+      message: GENERATION_DELETED_MESSAGE,
+      color: "error",
+      icon: <CheckCircleIcon weight="fill" />,
+      action: { label: "되돌리기", onClick: () => void undoRemove() },
+      width: GENERATION_TOAST_WIDTH,
+    })
     await navigate({ to: GENERATION_LIST_PATH })
   }
 

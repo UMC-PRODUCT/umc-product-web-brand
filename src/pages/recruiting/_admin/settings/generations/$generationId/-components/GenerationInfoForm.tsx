@@ -1,4 +1,8 @@
-import { WarningIcon, WarningTriangleIcon } from "@umc-product/icons"
+import {
+  CheckCircleIcon,
+  WarningIcon,
+  WarningTriangleIcon,
+} from "@umc-product/icons"
 import { Button, Dialog, SectionHeader, useToast } from "@umc-product/react"
 import {
   type ChangeEvent,
@@ -27,8 +31,9 @@ import {
 } from "./generationForm"
 
 export const GENERATION_SAVED_MESSAGE = "변경된 기수 정보가 저장되었어요."
-// 삭제 토스트는 시안에 없어 README 토스트 규칙("~되었어요.")으로 정했다
 export const GENERATION_DELETED_MESSAGE = "기수가 삭제되었어요."
+// Figma Toast Bottom은 폭 400 고정이다. 디자인 시스템 토스트는 기본이 글자 폭이라 따로 넘긴다
+export const GENERATION_TOAST_WIDTH = 400
 export const GENERATION_SAVE_FAILED_MESSAGE =
   "기수 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
 
@@ -142,7 +147,12 @@ export function GenerationInfoForm({
       await onSave(values)
       setSavedValues(values)
       setSubmitted(false)
-      toast.show({ message: GENERATION_SAVED_MESSAGE })
+      // Figma 3-1. 저장하기 버튼 클릭시_Toast: Type=Primary, 채운 체크 아이콘
+      toast.show({
+        message: GENERATION_SAVED_MESSAGE,
+        icon: <CheckCircleIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
     } catch {
       toast.show({ message: GENERATION_SAVE_FAILED_MESSAGE })
     } finally {

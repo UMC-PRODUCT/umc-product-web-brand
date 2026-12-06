@@ -23,3 +23,6 @@ export async function updateGeneration(
 ): Promise<void> {}
 
 export async function deleteGeneration(_generationId: string): Promise<void> {}
+
+// 삭제 토스트의 "되돌리기"에서 부른다
+export async function restoreGeneration(_generationId: string): Promise<void> {}
