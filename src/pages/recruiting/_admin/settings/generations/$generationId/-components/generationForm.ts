@@ -23,17 +23,66 @@ export const GENERATION_ERROR = {
 
 // 숫자만 남겨 2026-03-01 형식으로 맞춘다. 시안은 달력 없이 직접 입력한다
 export function formatDateInput(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 8)
-  if (digits.length <= 4) return digits
-  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`
+  return formatMaskedInput(value, value.length, DATE_MASK).value
 }
 
 // 숫자만 남겨 09:00 형식으로 맞춘다
 export function formatTimeInput(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 4)
-  if (digits.length <= 2) return digits
-  return `${digits.slice(0, 2)}:${digits.slice(2)}`
+  return formatMaskedInput(value, value.length, TIME_MASK).value
+}
+
+interface DigitMask {
+  // 자리 묶음 길이 (날짜 4-2-2, 시간 2-2)
+  groups: readonly number[]
+  separator: string
+}
+
+export const DATE_MASK: DigitMask = { groups: [4, 2, 2], separator: "-" }
+export const TIME_MASK: DigitMask = { groups: [2, 2], separator: ":" }
+
+export interface MaskedInput {
+  value: string
+  caret: number
+}
+
+// 칸 중간에 커서를 두고 고칠 때 쓴다.
+// 다 찬 칸에 숫자를 치면 커서 뒤 숫자를 덮어쓰고, 커서는 숫자 개수 기준으로 제자리를 지킨다.
+// 예: 2026-|03-01에서 5를 치면 2026-5|3-01, 1을 더 치면 2026-15-|01
+export function formatMaskedInput(
+  raw: string,
+  caret: number,
+  { groups, separator }: DigitMask,
+): MaskedInput {
+  const max = groups.reduce((sum, length) => sum + length, 0)
+  const digitsBefore = raw.slice(0, caret).replace(/\D/g, "").length
+  let digits = raw.replace(/\D/g, "")
+  const overflow = digits.length - max
+  if (overflow > 0) {
+    digits =
+      digits.slice(0, digitsBefore) + digits.slice(digitsBefore + overflow)
+  }
+  digits = digits.slice(0, max)
+
+  const parts: string[] = []
+  const boundaries: number[] = []
+  let start = 0
+  for (const length of groups) {
+    if (start >= digits.length) break
+    parts.push(digits.slice(start, start + length))
+    start += length
+    boundaries.push(start)
+  }
+  const value = parts.join(separator)
+
+  const count = Math.min(digitsBefore, digits.length)
+  let position = count + boundaries.filter((at) => at < count).length
+  // 숫자를 쳐서 묶음 끝에 닿았으면 구분자 뒤로 넘겨 다음 묶음을 바로 고치게 한다.
+  // 지워서 닿았으면(커서 앞이 구분자) 그대로 두어 백스페이스가 앞 묶음으로 이어지게 한다
+  const typedDigit = /\d/.test(raw[caret - 1] ?? "")
+  if (typedDigit && boundaries.includes(count) && position < value.length) {
+    position += 1
+  }
+  return { value, caret: position }
 }
 
 export function formatGenerationInput(value: string): string {

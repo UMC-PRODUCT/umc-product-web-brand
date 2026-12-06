@@ -95,6 +95,23 @@ describe("GenerationInfoForm 편집", () => {
     expect(input("활동 년도")).toHaveValue("2027")
   })
 
+  it("다 찬 날짜의 중간을 고치면 그 자리만 바뀌고 커서가 제자리에 있다", () => {
+    renderForm()
+    const date = input("시작 날짜") as HTMLInputElement
+
+    // 2026-|03-01에서 1을 친 상태를 만든다 (React 값 추적을 피해 원래 setter로 넣는다)
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set
+    setValue?.call(date, "2026-103-01")
+    date.setSelectionRange(6, 6)
+    fireEvent.input(date)
+
+    expect(date).toHaveValue("2026-13-01")
+    expect(date.selectionStart).toBe(6)
+  })
+
   it("형식이 틀리면 저장 모달 대신 오류를 보여 준다", () => {
     const { onSave } = renderForm()
 

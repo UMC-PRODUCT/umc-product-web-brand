@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DATE_MASK,
   formatDateInput,
   formatGenerationInput,
+  formatMaskedInput,
   formatTimeInput,
   GENERATION_ERROR,
   type GenerationFormValues,
@@ -10,6 +12,7 @@ import {
   isSameForm,
   isValidDate,
   isValidTime,
+  TIME_MASK,
   validateGenerationForm,
 } from "./generationForm"
 
@@ -38,6 +41,41 @@ describe("자동 형식", () => {
 
   it("기수는 숫자만 남긴다", () => {
     expect(formatGenerationInput("12기")).toBe("12")
+  })
+})
+
+describe("중간 고치기", () => {
+  // 커서 자리를 |로 적은 값을 친 뒤의 입력값으로 바꿔 formatMaskedInput에 넘긴다
+  const edit = (withCaret: string, mask = DATE_MASK) => {
+    const caret = withCaret.indexOf("|")
+    const result = formatMaskedInput(withCaret.replace("|", ""), caret, mask)
+    return `${result.value.slice(0, result.caret)}|${result.value.slice(result.caret)}`
+  }
+
+  it("다 찬 날짜의 중간에서 치면 그 자리 숫자를 덮어쓴다", () => {
+    // 2026-|03-01에서 1, 1을 친다
+    expect(edit("2026-1|03-01")).toBe("2026-1|3-01")
+    expect(edit("2026-11|3-01")).toBe("2026-11-|01")
+    // 연도 끝(구분자 앞)에서 치면 월 첫 자리를 덮어쓴다
+    expect(edit("20271|-03-01")).toBe("2027-1|3-01")
+  })
+
+  it("중간 숫자를 지우면 뒤 숫자가 당겨지고, 커서는 지운 자리에 남는다", () => {
+    // 2026-03|-01에서 백스페이스 두 번: 일이 당겨지고 커서는 월 자리에 남는다
+    expect(edit("2026-0|-01")).toBe("2026-0|0-1")
+    expect(edit("2026-|0-01")).toBe("2026|-00-1")
+    // 이어서 0, 5를 치면 월만 05로 바뀐다
+    expect(edit("20260|-00-1")).toBe("2026-0|0-01")
+    expect(edit("2026-05|0-01")).toBe("2026-05-|01")
+  })
+
+  it("시간도 같은 방식으로 고친다", () => {
+    expect(edit("1|09:30", TIME_MASK)).toBe("1|9:30")
+    expect(edit("09:4|30", TIME_MASK)).toBe("09:4|0")
+  })
+
+  it("다 찬 칸 끝에서 치면 값이 그대로다", () => {
+    expect(edit("2026-03-019|")).toBe("2026-03-01|")
   })
 })
 

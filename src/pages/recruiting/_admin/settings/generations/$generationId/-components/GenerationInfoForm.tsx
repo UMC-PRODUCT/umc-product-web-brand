@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react"
@@ -13,14 +14,15 @@ import { cn } from "@/utils/cn"
 
 import { BoxInput } from "./BoxInput"
 import {
-  formatDateInput,
+  DATE_MASK,
   formatGenerationInput,
-  formatTimeInput,
+  formatMaskedInput,
   type GenerationFormField,
   type GenerationFormValues,
   getActivityYear,
   hasErrors,
   isSameForm,
+  TIME_MASK,
   validateGenerationForm,
 } from "./generationForm"
 
@@ -40,13 +42,12 @@ interface GenerationInfoFormProps {
   onDelete: () => Promise<void>
 }
 
-const FORMATTERS: Record<GenerationFormField, (value: string) => string> = {
-  generation: formatGenerationInput,
-  startDate: formatDateInput,
-  startTime: formatTimeInput,
-  endDate: formatDateInput,
-  endTime: formatTimeInput,
-}
+const MASKS = {
+  startDate: DATE_MASK,
+  startTime: TIME_MASK,
+  endDate: DATE_MASK,
+  endTime: TIME_MASK,
+} as const
 
 // Figma (중앙) 설정-기수 관리: 01 기수 정보 카드와 아래 버튼 줄
 export function GenerationInfoForm({
@@ -71,6 +72,16 @@ export function GenerationInfoForm({
   const [submitted, setSubmitted] = useState(false)
   const [dialog, setDialog] = useState<"save" | "delete" | null>(null)
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
+  // 형식을 맞춰 값을 바꾸면 브라우저가 커서를 맨 끝으로 보낸다. 렌더 직후 고치던 자리로 되돌린다
+  const caretRef = useRef<{ input: HTMLInputElement; caret: number } | null>(
+    null,
+  )
+  useLayoutEffect(() => {
+    const pendingCaret = caretRef.current
+    if (!pendingCaret) return
+    caretRef.current = null
+    pendingCaret.input.setSelectionRange(pendingCaret.caret, pendingCaret.caret)
+  })
 
   const readOnly = !canEdit
   const errors = submitted ? validateGenerationForm(values) : {}
@@ -88,11 +99,26 @@ export function GenerationInfoForm({
     invalid: Boolean(errors[field]),
     inputMode: "numeric",
     autoComplete: "off",
-    onChange: (event) =>
-      setValues((current) => ({
-        ...current,
-        [field]: FORMATTERS[field](event.target.value),
-      })),
+    onChange: (event) => {
+      const input = event.target
+      let next = formatGenerationInput(input.value)
+      if (field !== "generation") {
+        const masked = formatMaskedInput(
+          input.value,
+          input.selectionStart ?? input.value.length,
+          MASKS[field],
+        )
+        next = masked.value
+        if (next === values[field]) {
+          // 값이 그대로면(다 찬 칸 끝에서 친 숫자 등) 렌더가 없어 다음 프레임에 되돌린다
+          const { caret } = masked
+          requestAnimationFrame(() => input.setSelectionRange(caret, caret))
+        } else {
+          caretRef.current = { input, caret: masked.caret }
+        }
+      }
+      setValues((current) => ({ ...current, [field]: next }))
+    },
   })
 
   const handleSubmit = (event: FormEvent) => {
