@@ -1,7 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { useQuery } from "@tanstack/react-query"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { AddIcon } from "@umc-product/icons"
+import { Button } from "@umc-product/react"
 
+import { generationListQuery } from "@/api/generation.queries"
+import { type Generation } from "@/api/generation.types"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
+
+import { GenerationCard } from "./-components/GenerationCard"
 
 export const Route = createFileRoute(
   "/recruiting/_admin/settings/generations/",
@@ -12,7 +20,24 @@ export const Route = createFileRoute(
 // 사이드바가 없는 화면이라 브레드크럼을 직접 넘긴다. 시안: 설정 > 기수 설정
 const BREADCRUMBS = [{ label: "설정" }, { label: "기수 설정" }]
 
+const DESCRIPTION = {
+  // Figma (중앙) 설정-기수 정보 1. Default
+  edit: "UMC의 새로운 기수를 생성해요.",
+  // Figma 설정-기수 설정 / 1. Default (참여기수 3개)
+  read: "UMC의 기수별 정보를 확인할 수 있어요.",
+}
+
 function GenerationsPage() {
+  const { viewer } = Route.useRouteContext()
+  const navigate = useNavigate()
+  const {
+    data: generations,
+    isPending,
+    isError,
+  } = useQuery(generationListQuery())
+  // SUPER_ADMIN, HQ_LEAD만 새 기수를 만든다 (permission.ts의 generations 표)
+  const canCreate = getSettingsAccess(viewer, "generations") === "edit"
+
   return (
     <main
       className={cn(
@@ -22,10 +47,72 @@ function GenerationsPage() {
       )}
     >
       <RecruitingPageHeader
+        actions={
+          canCreate && (
+            // 디자인 시스템 Button은 <button>으로만 렌더링되어 눌렀을 때 이동한다
+            // Figma Button Size=Sm, Color=Brand, Fill, 왼쪽 Icon/Add (14)
+            <Button
+              leadingIcon={<AddIcon size={14} weight="fill" />}
+              onClick={() =>
+                void navigate({ to: "/recruiting/settings/generations/new" })
+              }
+              size="sm"
+            >
+              새 기수
+            </Button>
+          )
+        }
         breadcrumbs={BREADCRUMBS}
-        description="UMC의 기수별 정보를 확인할 수 있어요."
+        description={canCreate ? DESCRIPTION.edit : DESCRIPTION.read}
         title="기수 설정"
       />
+      <GenerationList
+        generations={generations}
+        isError={isError}
+        isPending={isPending}
+      />
     </main>
+  )
+}
+
+interface GenerationListProps {
+  generations: Generation[] | undefined
+  isPending: boolean
+  isError: boolean
+}
+
+// 시안에 없는 로딩·오류·빈 목록 상태는 설명 문구와 같은 글자로 짧게 알린다
+function GenerationList({
+  generations,
+  isPending,
+  isError,
+}: GenerationListProps) {
+  const message = isPending
+    ? "기수 목록을 불러오고 있어요."
+    : isError
+      ? "기수 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
+      : generations?.length === 0
+        ? "아직 생성된 기수가 없어요."
+        : undefined
+  if (message || !generations) {
+    return (
+      <p
+        className="px-(--umc-spacing-padding-12) text-body-3-regular text-neutral-medium-600"
+        role={isError ? "alert" : "status"}
+      >
+        {message}
+      </p>
+    )
+  }
+
+  return (
+    // Figma 카드 2열, 가로·세로 간격 16
+    <ul className="grid grid-cols-2 gap-(--umc-spacing-gap-16)">
+      {generations.map((generation) => (
+        <li className="grid" key={generation.id}>
+          <GenerationCard generation={generation} />
+        </li>
+      ))}
+    </ul>
   )
 }
