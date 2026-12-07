@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  clearFieldError,
   DATE_MASK,
   formatDateInput,
   formatGenerationInput,
@@ -105,7 +106,7 @@ describe("validateGenerationForm", () => {
     expect(validateGenerationForm(VALID)).toEqual({})
   })
 
-  it("빈칸과 형식 오류를 칸마다 알려 준다", () => {
+  it("빈칸은 필수 오류, 채운 칸은 형식 오류로 칸마다 알려 준다", () => {
     expect(
       validateGenerationForm({
         generation: "",
@@ -115,10 +116,13 @@ describe("validateGenerationForm", () => {
         endTime: "25:00",
       }),
     ).toEqual({
-      generation: GENERATION_ERROR.generation,
+      generation: GENERATION_ERROR.required,
       startDate: GENERATION_ERROR.date,
-      startTime: GENERATION_ERROR.time,
+      startTime: GENERATION_ERROR.required,
       endTime: GENERATION_ERROR.time,
+    })
+    expect(validateGenerationForm({ ...VALID, generation: "0" })).toEqual({
+      generation: GENERATION_ERROR.generation,
     })
   })
 
@@ -133,6 +137,22 @@ describe("validateGenerationForm", () => {
         endTime: "00:00",
       }),
     ).toEqual({ period: GENERATION_ERROR.period })
+  })
+})
+
+it("고치기 시작한 칸의 오류만 지우고, 활동 기간 칸이면 기간 오류도 지운다", () => {
+  const errors = {
+    generation: GENERATION_ERROR.required,
+    startDate: GENERATION_ERROR.date,
+    period: GENERATION_ERROR.period,
+  }
+  expect(clearFieldError(errors, "generation")).toEqual({
+    startDate: GENERATION_ERROR.date,
+    period: GENERATION_ERROR.period,
+  })
+  expect(clearFieldError(errors, "endTime")).toEqual({
+    generation: GENERATION_ERROR.required,
+    startDate: GENERATION_ERROR.date,
   })
 })
 

@@ -124,16 +124,49 @@ describe("GenerationInfoForm 편집", () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it("종료가 시작보다 앞이면 종료 칸에만 기간 오류를 보여 준다", () => {
+  it("종료가 시작보다 앞이면 시작과 종료 네 칸 모두 기간 오류로 보여 준다", () => {
     renderForm()
 
     type("종료 날짜", "20260201")
     fireEvent.click(screen.getByRole("button", { name: "저장" }))
 
     expect(screen.getByText(GENERATION_ERROR.period)).toBeVisible()
-    expect(input("종료 날짜")).toHaveAttribute("aria-invalid", "true")
+    for (const name of ["시작 날짜", "시작 시간", "종료 날짜", "종료 시간"]) {
+      expect(input(name)).toHaveAttribute("aria-invalid", "true")
+    }
+  })
+
+  it("오류 칸을 고치기 시작하면 다시 저장하기 전까지 오류를 지운다", () => {
+    renderForm()
+
+    type("종료 시간", "25")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
     expect(input("종료 시간")).toHaveAttribute("aria-invalid", "true")
-    expect(input("시작 날짜")).not.toHaveAttribute("aria-invalid")
+    expect(screen.getByText(GENERATION_ERROR.time)).toBeVisible()
+
+    // 아직 틀린 값이어도 고치는 중에는 기본 모양이다
+    type("종료 시간", "2")
+    expect(input("종료 시간")).not.toHaveAttribute("aria-invalid")
+    expect(screen.queryByText(GENERATION_ERROR.time)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    expect(input("종료 시간")).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("빈칸이 있으면 칸만 오류로 표시하고 토스트로 알린다", async () => {
+    renderForm()
+
+    type("기수", "")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    expect(input("기수")).toHaveAttribute("aria-invalid", "true")
+    // 칸 아래는 원래 안내 문구를 그대로 둔다
+    expect(screen.getByText("현재 마지막 기수는 11기예요.")).toBeVisible()
+    // 토스트는 화면 낭독기용 알림 영역에도 같은 문구를 넣어 보이는 문구만 찾는다
+    expect(
+      await screen.findByText(GENERATION_ERROR.required, { selector: "p" }),
+    ).toBeVisible()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("저장 모달에서 저장하기를 누르면 저장하고 토스트를 띄운다", async () => {

@@ -14,11 +14,14 @@ export type GenerationFormErrors = Partial<
   Record<GenerationFormField | "period", string>
 >
 
+// Figma 기수 관리 error 시안 문구. required는 칸 아래가 아니라 토스트로 알린다
 export const GENERATION_ERROR = {
-  generation: "기수를 숫자로 입력해 주세요.",
-  date: "날짜를 YYYY-MM-DD 형식으로 입력해 주세요.",
-  time: "시간을 00:00 형식으로 입력해 주세요.",
-  period: "종료 일시는 시작 일시보다 뒤여야 해요.",
+  required: "항목을 모두 입력해 주세요.",
+  // 시안에 없는 경우(0기 등). 날짜·시간 문구와 같은 형식으로 맞췄다
+  generation: "올바른 기수를 입력해 주세요.",
+  date: "올바른 날짜를 입력해 주세요.",
+  time: "올바른 시간을 입력해 주세요.",
+  period: "종료 일시는 시작 일시보다 늦어야 해요",
 } as const
 
 // 숫자만 남겨 2026-03-01 형식으로 맞춘다. 시안은 달력 없이 직접 입력한다
@@ -121,13 +124,23 @@ export function validateGenerationForm(
   values: GenerationFormValues,
 ): GenerationFormErrors {
   const errors: GenerationFormErrors = {}
-  if (!/^[1-9]\d*$/.test(values.generation)) {
-    errors.generation = GENERATION_ERROR.generation
+  const check = (
+    field: GenerationFormField,
+    isValid: (value: string) => boolean,
+    message: string,
+  ) => {
+    if (values[field] === "") errors[field] = GENERATION_ERROR.required
+    else if (!isValid(values[field])) errors[field] = message
   }
-  if (!isValidDate(values.startDate)) errors.startDate = GENERATION_ERROR.date
-  if (!isValidTime(values.startTime)) errors.startTime = GENERATION_ERROR.time
-  if (!isValidDate(values.endDate)) errors.endDate = GENERATION_ERROR.date
-  if (!isValidTime(values.endTime)) errors.endTime = GENERATION_ERROR.time
+  check(
+    "generation",
+    (value) => /^[1-9]\d*$/.test(value),
+    GENERATION_ERROR.generation,
+  )
+  check("startDate", isValidDate, GENERATION_ERROR.date)
+  check("startTime", isValidTime, GENERATION_ERROR.time)
+  check("endDate", isValidDate, GENERATION_ERROR.date)
+  check("endTime", isValidTime, GENERATION_ERROR.time)
 
   const periodComplete =
     !errors.startDate && !errors.startTime && !errors.endDate && !errors.endTime
@@ -144,6 +157,28 @@ export function validateGenerationForm(
 
 export function hasErrors(errors: GenerationFormErrors): boolean {
   return Object.keys(errors).length > 0
+}
+
+// 빈칸은 칸만 오류 모양으로 두고 문구는 토스트로 알린다. 칸 아래에 쓸 문구만 돌려준다
+export function getCaptionError(message?: string): string | undefined {
+  return message === GENERATION_ERROR.required ? undefined : message
+}
+
+const PERIOD_FIELDS: readonly GenerationFormField[] = [
+  "startDate",
+  "startTime",
+  "endDate",
+  "endTime",
+]
+
+// 고치기 시작한 칸의 오류를 지운다. 활동 기간 칸이면 기간 오류도 함께 지운다
+export function clearFieldError(
+  errors: GenerationFormErrors,
+  field: GenerationFormField,
+): GenerationFormErrors {
+  const { [field]: _removed, ...rest } = errors
+  if (PERIOD_FIELDS.includes(field)) delete rest.period
+  return rest
 }
 
 export function isSameForm(

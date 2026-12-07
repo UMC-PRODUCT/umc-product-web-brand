@@ -18,12 +18,16 @@ import { cn } from "@/utils/cn"
 
 import { BoxInput } from "./BoxInput"
 import {
+  clearFieldError,
   DATE_MASK,
   formatGenerationInput,
   formatMaskedInput,
+  GENERATION_ERROR,
+  type GenerationFormErrors,
   type GenerationFormField,
   type GenerationFormValues,
   getActivityYear,
+  getCaptionError,
   hasErrors,
   isSameForm,
   TIME_MASK,
@@ -73,8 +77,8 @@ export function GenerationInfoForm({
   }
   const [savedValues, setSavedValues] = useState(initialValues)
   const [values, setValues] = useState(initialValues)
-  // 저장을 한 번 눌러야 오류를 보여 주고, 그 뒤로는 고칠 때마다 다시 검사한다
-  const [submitted, setSubmitted] = useState(false)
+  // 저장을 누를 때 검사한 오류. 고치기 시작한 칸의 오류는 바로 지우고, 다시 저장할 때 검사한다
+  const [errors, setErrors] = useState<GenerationFormErrors>({})
   const [dialog, setDialog] = useState<"save" | "delete" | null>(null)
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
   // 형식을 맞춰 값을 바꾸면 브라우저가 커서를 맨 끝으로 보낸다. 렌더 직후 고치던 자리로 되돌린다
@@ -89,13 +93,13 @@ export function GenerationInfoForm({
   })
 
   const readOnly = !canEdit
-  const errors = submitted ? validateGenerationForm(values) : {}
   const isDirty = !isSameForm(values, savedValues)
+  // 활동 기간 칸들은 아래 문구 한 줄을 함께 쓴다. 빈칸은 문구 없이 칸만 표시한다
   const periodError =
-    errors.startDate ??
-    errors.startTime ??
-    errors.endDate ??
-    errors.endTime ??
+    getCaptionError(errors.startDate) ??
+    getCaptionError(errors.startTime) ??
+    getCaptionError(errors.endDate) ??
+    getCaptionError(errors.endTime) ??
     errors.period
 
   const inputProps = (field: GenerationFormField): InputProps => ({
@@ -123,13 +127,24 @@ export function GenerationInfoForm({
         }
       }
       setValues((current) => ({ ...current, [field]: next }))
+      setErrors((current) => clearFieldError(current, field))
     },
   })
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    setSubmitted(true)
-    if (hasErrors(validateGenerationForm(values))) {
+    const nextErrors = validateGenerationForm(values)
+    setErrors(nextErrors)
+    if (hasErrors(nextErrors)) {
+      if (Object.values(nextErrors).includes(GENERATION_ERROR.required)) {
+        // Figma 필수 항목 미입력 Toast: Toast Bottom Type=Error, Icon/warning Weight=Fill, 닫기 버튼
+        toast.show({
+          message: GENERATION_ERROR.required,
+          color: "error",
+          icon: <WarningIcon weight="fill" />,
+          width: GENERATION_TOAST_WIDTH,
+        })
+      }
       // 다시 그린 뒤 첫 오류 칸으로 옮겨 무엇을 고칠지 알린다
       requestAnimationFrame(() =>
         formRef.current
@@ -146,7 +161,7 @@ export function GenerationInfoForm({
     try {
       await onSave(values)
       setSavedValues(values)
-      setSubmitted(false)
+      setErrors({})
       // Figma 3-1. 저장하기 버튼 클릭시_Toast: Type=Primary, 채운 체크 아이콘
       toast.show({
         message: GENERATION_SAVED_MESSAGE,
@@ -171,7 +186,7 @@ export function GenerationInfoForm({
 
   const reset = () => {
     setValues(savedValues)
-    setSubmitted(false)
+    setErrors({})
   }
 
   return (
@@ -207,7 +222,10 @@ export function GenerationInfoForm({
                   size="lg"
                   {...inputProps("generation")}
                 />
-                <FieldCaption error={errors.generation} id={ids.generationHelp}>
+                <FieldCaption
+                  error={getCaptionError(errors.generation)}
+                  id={ids.generationHelp}
+                >
                   현재 마지막 기수는 {lastGeneration}기예요.
                 </FieldCaption>
               </div>
@@ -224,6 +242,8 @@ export function GenerationInfoForm({
                     dateLabel="시작 날짜"
                     dateProps={inputProps("startDate")}
                     describedBy={periodError ? ids.periodError : undefined}
+                    // Figma 기간 오류 시안은 시작과 종료 네 칸을 모두 오류로 표시한다
+                    invalidPeriod={Boolean(errors.period)}
                     leading="시작"
                     timeLabel="시작 시간"
                     timeProps={inputProps("startTime")}
@@ -238,7 +258,6 @@ export function GenerationInfoForm({
                     dateLabel="종료 날짜"
                     dateProps={inputProps("endDate")}
                     describedBy={periodError ? ids.periodError : undefined}
-                    // 기간 오류는 고칠 곳인 종료 칸에만 표시한다
                     invalidPeriod={Boolean(errors.period)}
                     leading="종료"
                     timeLabel="종료 시간"
@@ -363,7 +382,7 @@ interface DateTimeInputsProps {
   dateProps: InputProps
   timeProps: InputProps
   describedBy?: string
-  // 종료가 시작보다 앞일 때 두 칸을 함께 오류로 표시한다
+  // 종료가 시작보다 앞일 때 날짜와 시간 칸을 함께 오류로 표시한다
   invalidPeriod?: boolean
 }
 
