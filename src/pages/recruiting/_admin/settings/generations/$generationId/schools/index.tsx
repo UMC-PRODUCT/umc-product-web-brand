@@ -1,18 +1,39 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { useGenerationNumber } from "@/components/recruiting/useGenerationNumber"
 import { cn } from "@/utils/cn"
 
+import { schoolsQuery } from "./-api/schools.queries"
+import { SchoolListSection } from "./-components/SchoolListSection"
+import { parseSchoolSearch, type SchoolSearch } from "./-components/schoolList"
+
 export const Route = createFileRoute(
   "/recruiting/_admin/settings/generations/$generationId/schools/",
 )({
+  validateSearch: parseSchoolSearch,
   component: SchoolsPage,
 })
 
 function SchoolsPage() {
+  const { viewer } = Route.useRouteContext()
   const { generationId } = Route.useParams()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
   const generation = useGenerationNumber(generationId)
+  const { data: schools = [] } = useQuery(schoolsQuery(generationId))
+
+  const changeSearch = (next: SchoolSearch) =>
+    navigate({ search: next, replace: true, resetScroll: false })
+
+  const handleCreateSchool = () => {
+    // TODO: 학교 등록 화면 연결
+  }
+
+  const handleEditSchool = () => {
+    // TODO: 학교 수정 화면 연결
+  }
 
   return (
     <div
@@ -25,6 +46,14 @@ function SchoolsPage() {
       <RecruitingPageHeader
         description={`UMC ${generation ? `${generation}기 ` : ""}소속의 학교 정보를 관리해요.`}
         title="학교 관리"
+      />
+      <SchoolListSection
+        onCreateSchool={handleCreateSchool}
+        onEditSchool={handleEditSchool}
+        onSearchChange={changeSearch}
+        schools={schools}
+        search={search}
+        viewer={viewer}
       />
     </div>
   )
