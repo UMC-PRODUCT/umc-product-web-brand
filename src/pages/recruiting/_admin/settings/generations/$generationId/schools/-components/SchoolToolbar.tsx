@@ -35,8 +35,6 @@ export function SchoolToolbar({
       <div className="flex shrink-0 items-center gap-(--umc-spacing-gap-8)">
         {canCreate && (
           <Button
-            // Figma 시안 학교 등록 버튼 배경은 #02746c(fill-primary-inverse-strong-600)이다
-            className="[--umc-button-bg:var(--umc-color-fill-primary-inverse-strong-600)]"
             color="brand"
             leadingIcon={<AddIcon />}
             onClick={onCreate}

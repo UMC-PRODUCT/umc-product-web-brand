@@ -7,7 +7,12 @@ import {
   type Viewer,
 } from "@/pages/recruiting/-permission/roles"
 
-import { EMPTY_SCHOOLS_MESSAGE, SchoolListSection } from "./SchoolListSection"
+import {
+  EMPTY_SCHOOLS_MESSAGE,
+  LOADING_SCHOOLS_MESSAGE,
+  SCHOOLS_ERROR_MESSAGE,
+  SchoolListSection,
+} from "./SchoolListSection"
 import { type SchoolSearch } from "./schoolList"
 
 // jsdom에는 PointerEvent가 없어 Base UI의 SegmentedControl·Select 이벤트 테스트용으로 보완한다
@@ -56,14 +61,20 @@ function renderSection({
   viewer = viewerOf({ role: "SUPER_ADMIN" }),
   search = {},
   schools = SCHOOLS,
+  isPending = false,
+  isError = false,
 }: {
   viewer?: Viewer
   search?: SchoolSearch
   schools?: readonly SchoolSummary[]
+  isPending?: boolean
+  isError?: boolean
 } = {}) {
   const onSearchChange = vi.fn()
   render(
     <SchoolListSection
+      isError={isError}
+      isPending={isPending}
       onSearchChange={onSearchChange}
       schools={schools}
       search={search}
@@ -166,7 +177,29 @@ describe("SchoolListSection 필터·정렬·빈 상태", () => {
   it("검색 결과가 없으면 안내 문구를 보여 주고 페이지네이션을 숨긴다", () => {
     renderSection({ search: { q: "없는대학교" } })
 
-    expect(screen.getByText(EMPTY_SCHOOLS_MESSAGE)).toBeVisible()
+    expect(screen.getByRole("status")).toHaveTextContent(EMPTY_SCHOOLS_MESSAGE)
+    expect(
+      screen.queryByRole("navigation", { name: "페이지 이동" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("목록을 불러오는 중에는 빈 결과 대신 로딩 안내를 보여 준다", () => {
+    renderSection({ schools: [], isPending: true })
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      LOADING_SCHOOLS_MESSAGE,
+    )
+    expect(screen.queryByText(EMPTY_SCHOOLS_MESSAGE)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("navigation", { name: "페이지 이동" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("목록을 불러오지 못하면 오류 안내를 보여 준다", () => {
+    renderSection({ schools: [], isError: true })
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SCHOOLS_ERROR_MESSAGE)
+    expect(screen.queryByText(EMPTY_SCHOOLS_MESSAGE)).not.toBeInTheDocument()
     expect(
       screen.queryByRole("navigation", { name: "페이지 이동" }),
     ).not.toBeInTheDocument()

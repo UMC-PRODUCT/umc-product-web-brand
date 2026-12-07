@@ -6,8 +6,4 @@ export const ENDPOINTS = {
     // 내 종합 정보 (MemberSummaryV2Response). 역할·소속 판단에 쓴다
     me: "/member/me",
   },
-  school: {
-    // 기수별 학교 목록 조회. 서버 v2 학교 목록 API 경로 확정 시 맞춘다
-    list: (generationId: string) => `/gisu/${generationId}/schools`,
-  },
 } as const

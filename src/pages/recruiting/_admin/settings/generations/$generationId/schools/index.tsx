@@ -22,7 +22,11 @@ function SchoolsPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const generation = useGenerationNumber(generationId)
-  const { data: schools = [] } = useQuery(schoolsQuery(generationId))
+  const {
+    data: schools = [],
+    isPending,
+    isError,
+  } = useQuery(schoolsQuery(generationId))
 
   const changeSearch = (next: SchoolSearch) =>
     navigate({ search: next, replace: true, resetScroll: false })
@@ -48,6 +52,8 @@ function SchoolsPage() {
         title="학교 관리"
       />
       <SchoolListSection
+        isError={isError}
+        isPending={isPending}
         onCreateSchool={handleCreateSchool}
         onEditSchool={handleEditSchool}
         onSearchChange={changeSearch}

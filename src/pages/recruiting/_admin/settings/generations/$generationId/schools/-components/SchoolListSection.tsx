@@ -16,12 +16,17 @@ import {
   type SchoolSearch,
 } from "./schoolList"
 
+export const LOADING_SCHOOLS_MESSAGE = "학교 목록을 불러오고 있어요."
+export const SCHOOLS_ERROR_MESSAGE =
+  "학교 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
 export const EMPTY_SCHOOLS_MESSAGE = "검색한 학교가 없어요."
 
 interface SchoolListSectionProps {
   schools: readonly SchoolSummary[]
   viewer: Viewer
   search: SchoolSearch
+  isPending?: boolean
+  isError?: boolean
   onSearchChange: (next: SchoolSearch) => void
   onCreateSchool?: () => void
   onEditSchool?: (school: SchoolSummary) => void
@@ -31,6 +36,8 @@ export function SchoolListSection({
   schools,
   viewer,
   search,
+  isPending = false,
+  isError = false,
   onSearchChange,
   onCreateSchool,
   onEditSchool,
@@ -85,7 +92,21 @@ export function SchoolListSection({
             query={search.q ?? ""}
             sort={sort}
           />
-          {pageSchools.length > 0 ? (
+          {isPending ? (
+            <p
+              className="py-16 text-center text-body-1-medium text-neutral-weak-500"
+              role="status"
+            >
+              {LOADING_SCHOOLS_MESSAGE}
+            </p>
+          ) : isError ? (
+            <p
+              className="py-16 text-center text-body-1-medium text-neutral-weak-500"
+              role="alert"
+            >
+              {SCHOOLS_ERROR_MESSAGE}
+            </p>
+          ) : pageSchools.length > 0 ? (
             <ul
               aria-label="학교 목록"
               className="grid grid-cols-1 gap-(--umc-spacing-gap-16) md:grid-cols-2"
@@ -101,13 +122,16 @@ export function SchoolListSection({
               ))}
             </ul>
           ) : (
-            <p className="py-16 text-center text-body-1-medium text-neutral-weak-500">
+            <p
+              className="py-16 text-center text-body-1-medium text-neutral-weak-500"
+              role="status"
+            >
               {EMPTY_SCHOOLS_MESSAGE}
             </p>
           )}
         </div>
       </div>
-      {pageSchools.length > 0 && (
+      {!isPending && !isError && pageSchools.length > 0 && (
         <Pagination
           className="justify-center"
           onPageChange={(nextPage) =>
