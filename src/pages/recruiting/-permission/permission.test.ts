@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   canAutoAssignHeadcount,
   canEditHeadcount,
+  canEditSchool,
   canViewPage,
   getHeadcountScope,
   getSettingsAccess,
@@ -165,6 +166,44 @@ describe("겸직", () => {
     expect(canEditHeadcount(viewer, otherChapter)).toBe(false)
     expect(canAutoAssignHeadcount(viewer, OWN_CHAPTER)).toBe(true)
     expect(canAutoAssignHeadcount(viewer, OTHER_CHAPTER)).toBe(false)
+  })
+})
+
+describe("canEditSchool", () => {
+  it.each([
+    ["SUPER_ADMIN", superAdmin],
+    ["HQ_LEAD", hqLead],
+    ["HQ_ADMIN", hqAdmin],
+  ])("%s는 모든 학교를 수정할 수 있다", (_, viewer) => {
+    expect(canEditSchool(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canEditSchool(viewer, OTHER_SCHOOL)).toBe(true)
+  })
+
+  it.each([
+    ["SCHOOL_ADMIN", schoolAdmin],
+    ["SCHOOL_STAFF", schoolStaff],
+  ])("%s는 본인 학교만 수정할 수 있다", (_, viewer) => {
+    expect(canEditSchool(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canEditSchool(viewer, OTHER_SCHOOL)).toBe(false)
+  })
+
+  it("CHAPTER_ADMIN은 소속 학교 정보가 없어 현재 수정 권한이 없다", () => {
+    expect(canEditSchool(chapterAdmin, OWN_SCHOOL)).toBe(false)
+    expect(canEditSchool(chapterAdmin, OTHER_SCHOOL)).toBe(false)
+  })
+
+  it("지부장이 학교 회장을 겸하면 본인 학교를 수정할 수 있다", () => {
+    const viewer = viewerOf(
+      { role: "CHAPTER_ADMIN", chapterId: OWN_CHAPTER },
+      { role: "SCHOOL_ADMIN", schoolId: OWN_SCHOOL },
+    )
+
+    expect(canEditSchool(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canEditSchool(viewer, OTHER_SCHOOL)).toBe(false)
+  })
+
+  it("역할이 없으면 어떤 학교도 수정할 수 없다", () => {
+    expect(canEditSchool(nobody, OWN_SCHOOL)).toBe(false)
   })
 })
 

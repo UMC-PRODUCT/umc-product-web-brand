@@ -140,6 +140,30 @@ export function canAutoAssignHeadcount(
   )
 }
 
+function assignmentCanEditSchool(
+  assignment: RoleAssignment,
+  schoolId: string,
+): boolean {
+  switch (assignment.role) {
+    case "SUPER_ADMIN":
+    case "HQ_LEAD":
+    case "HQ_ADMIN":
+      return true
+    case "CHAPTER_ADMIN":
+      // 지부장은 본인 학교만 편집하지만 RoleAssignment에 schoolId가 없어 현재 판단할 수 없다 (BE 확인 필요)
+      return false
+    case "SCHOOL_ADMIN":
+    case "SCHOOL_STAFF":
+      return assignment.schoolId === schoolId
+  }
+}
+
+export function canEditSchool(viewer: Viewer, schoolId: string): boolean {
+  return viewer.assignments.some((assignment) =>
+    assignmentCanEditSchool(assignment, schoolId),
+  )
+}
+
 export function canViewPage(viewer: Viewer, page: RecruitingPage): boolean {
   if (page === "headcount") return getHeadcountScope(viewer).kind !== "none"
   return getSettingsAccess(viewer, page) !== "none"
