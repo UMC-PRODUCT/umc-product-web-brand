@@ -8,6 +8,7 @@ import {
   type SchoolQuotaRow,
 } from "./headcountTypes"
 import { QuotaCell } from "./QuotaCell"
+import { summarizeQuota, sumSchoolQuota } from "./quotaCalculation"
 
 const ROW_HEADER_WIDTH_PX = 170
 const PART_MIN_WIDTH_PX = 170
@@ -27,8 +28,6 @@ interface QuotaTableProps {
   schoolCount: number
   parts: readonly PartApplicantCount[]
   rows: readonly SchoolQuotaRow[]
-  remainder: QuotaSummary
-  chapterTotal: QuotaSummary
   isRowEditable?: (schoolId: string) => boolean
   isCellInvalid?: (cell: QuotaCellKey) => boolean
   onQuotaChange?: (cell: QuotaCellKey, quota: number) => void
@@ -39,13 +38,12 @@ export function QuotaTable({
   schoolCount,
   parts,
   rows,
-  remainder,
-  chapterTotal,
   isRowEditable = () => false,
   isCellInvalid = () => false,
   onQuotaChange,
 }: QuotaTableProps) {
   const isEmpty = rows.length === 0
+  const { remainder, chapterTotal } = summarizeQuota(parts, rows)
   const minWidth =
     ROW_HEADER_WIDTH_PX +
     parts.length * PART_MIN_WIDTH_PX +
@@ -228,7 +226,7 @@ function SchoolRow({
             {row.schoolName}
           </span>
           <HeadcountValue
-            count={row.total}
+            count={sumSchoolQuota(row, parts)}
             numberClassName="text-heading-4-semibold text-teal-500"
             unitClassName={SUMMARY_UNIT}
           />

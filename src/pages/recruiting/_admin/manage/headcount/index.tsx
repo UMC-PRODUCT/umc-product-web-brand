@@ -1,16 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { WarningIcon } from "@umc-product/icons"
 import { SegmentedControl, useToast } from "@umc-product/react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { z } from "zod"
+
+import { withTopicParticle } from "@/utils/topicParticle"
 
 import { ApplicantSummaryCard } from "./-components/ApplicantSummaryCard"
 import { AutoAssignDialog } from "./-components/AutoAssignDialog"
 import { ChapterQuotaList } from "./-components/ChapterQuotaList"
-import {
-  type ChapterQuota,
-  type QuotaCellKey,
-} from "./-components/headcountTypes"
+import { formatCount } from "./-components/HeadcountValue"
+import { type QuotaCellKey } from "./-components/headcountTypes"
 import { QuotaActions, QuotaSection } from "./-components/QuotaSection"
+import {
+  getNewlyExceededLimit,
+  type QuotaLimit,
+} from "./-components/quotaCalculation"
+import { useQuotaDraft } from "./-components/useQuotaDraft"
 import {
   SAMPLE_ALL_APPLICANTS,
   SAMPLE_APPLICANTS_UPDATED_AT,
@@ -22,6 +28,10 @@ const ALL_CHAPTERS_TAB = "all"
 const QUOTA_SAVED_MESSAGE = "변경한 TO가 저장되었어요."
 const QUOTA_DESCRIPTION =
   "자유롭게 논의 후 TO를 수정하고, 저장 버튼을 눌러 저장하세요."
+
+function quotaLimitMessage({ partLabel, assignable }: QuotaLimit) {
+  return `현재 ${withTopicParticle(partLabel)} ${formatCount(assignable)}명까지만 배정할 수 있어요.`
+}
 
 const headcountSearchSchema = z.object({
   chapter: z.string().optional().catch(undefined),
@@ -37,9 +47,10 @@ function HeadcountPage() {
   const toast = useToast()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const [chapters, setChapters] = useState(SAMPLE_CHAPTERS)
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const draft = useQuotaDraft(SAMPLE_CHAPTERS)
+  const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
+  const limitToastIdRef = useRef<string | null>(null)
 
   const selectedChapter = chapters.find(
     ({ chapterId }) => chapterId === search.chapter,
@@ -75,42 +86,28 @@ function HeadcountPage() {
       resetScroll: false,
     })
 
-  const updateChapters = (
-    chapterIds: readonly string[],
-    update: (chapter: ChapterQuota) => ChapterQuota,
-  ) =>
-    setChapters((current) =>
-      current.map((chapter) =>
-        chapterIds.includes(chapter.chapterId) ? update(chapter) : chapter,
-      ),
-    )
+  const showLimitToast = (limit: QuotaLimit) => {
+    if (limitToastIdRef.current) toast.close(limitToastIdRef.current)
+    limitToastIdRef.current = toast.show({
+      message: quotaLimitMessage(limit),
+      color: "error",
+      icon: <WarningIcon weight="fill" />,
+    })
+  }
 
   const changeQuota = (
     chapterId: string,
     cell: QuotaCellKey,
     quota: number,
   ) => {
-    updateChapters([chapterId], (chapter) => ({
-      ...chapter,
-      status: "manual",
-      rows: chapter.rows.map((row) =>
-        row.schoolId === cell.schoolId
-          ? {
-              ...row,
-              quotaByPart: { ...row.quotaByPart, [cell.partId]: quota },
-            }
-          : row,
-      ),
-    }))
-    setHasUnsavedChanges(true)
+    const chapter = chapters.find((item) => item.chapterId === chapterId)
+    const exceededLimit = chapter && getNewlyExceededLimit(chapter, cell, quota)
+    draft.changeQuota(chapterId, cell, quota)
+    if (exceededLimit) showLimitToast(exceededLimit)
   }
 
   const applyAutoAssign = () => {
-    updateChapters(
-      view.chapters.map(({ chapterId }) => chapterId),
-      (chapter) => ({ ...chapter, status: "auto" }),
-    )
-    setHasUnsavedChanges(true)
+    draft.markAutoAssigned(view.chapters.map(({ chapterId }) => chapterId))
   }
 
   const requestAutoAssign = () => {
@@ -122,7 +119,7 @@ function HeadcountPage() {
   }
 
   const save = () => {
-    setHasUnsavedChanges(false)
+    draft.markSaved()
     toast.show({ message: QUOTA_SAVED_MESSAGE })
   }
 
@@ -149,7 +146,7 @@ function HeadcountPage() {
             actions={
               <QuotaActions
                 canAutoAssign
-                canSave={hasUnsavedChanges}
+                canSave={draft.canSave}
                 onAutoAssign={requestAutoAssign}
                 onSave={save}
               />
@@ -158,6 +155,7 @@ function HeadcountPage() {
           >
             <ChapterQuotaList
               chapters={view.chapters}
+              isCellInvalid={draft.isCellInvalid}
               isRowEditable={() => true}
               onQuotaChange={changeQuota}
             />

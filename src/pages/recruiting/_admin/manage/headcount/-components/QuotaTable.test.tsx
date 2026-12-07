@@ -10,7 +10,7 @@ import {
 } from "./QuotaTable"
 
 const PARTS = [
-  { partId: "pm", label: "PM", applicantCount: 9 },
+  { partId: "pm", label: "PM", applicantCount: 4 },
   { partId: "design", label: "Design", applicantCount: 1000 },
 ]
 
@@ -20,14 +20,12 @@ const ROWS: SchoolQuotaRow[] = [
     schoolName: "가국대",
     hasApplicants: true,
     quotaByPart: { pm: 4, design: 30 },
-    total: 34,
   },
   {
     schoolId: "na",
     schoolName: "나국대",
     hasApplicants: false,
     quotaByPart: {},
-    total: 0,
   },
 ]
 
@@ -35,9 +33,7 @@ function renderTable(props: Partial<Parameters<typeof QuotaTable>[0]> = {}) {
   return render(
     <QuotaTable
       chapterName="쿼카"
-      chapterTotal={{ quotaByPart: { pm: 4, design: 30 }, total: 34 }}
       parts={PARTS}
-      remainder={{ quotaByPart: { pm: 5, design: 0 }, total: 5 }}
       rows={ROWS}
       schoolCount={2}
       {...props}
@@ -57,6 +53,16 @@ describe("QuotaTable", () => {
     const schoolRow = screen.getByRole("row", { name: /^가국대/ })
     expect(within(schoolRow).getByText("30")).toBeInTheDocument()
     expect(within(schoolRow).getByText("34")).toBeInTheDocument()
+  })
+
+  it("칸 값으로 잔여와 지부 전체를 계산해 보여 준다", () => {
+    renderTable()
+
+    const remainderRow = screen.getByRole("row", { name: /^잔여/ })
+    expect(within(remainderRow).getAllByText("970")).toHaveLength(2)
+    const chapterTotalRow = screen.getByRole("row", { name: /^지부 전체/ })
+    expect(within(chapterTotalRow).getByText("4")).toBeInTheDocument()
+    expect(within(chapterTotalRow).getByText("34")).toBeInTheDocument()
   })
 
   it("잔여가 0이면 대시로 보이고 화면 낭독기에는 0명으로 읽힌다", () => {

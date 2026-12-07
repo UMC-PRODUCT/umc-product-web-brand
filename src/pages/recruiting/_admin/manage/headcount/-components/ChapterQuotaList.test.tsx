@@ -13,7 +13,6 @@ const HA_ROW: SchoolQuotaRow = {
   schoolName: "하국대",
   hasApplicants: true,
   quotaByPart: { pm: 4 },
-  total: 4,
 }
 
 const OTTER: ChapterQuota = {
@@ -23,8 +22,6 @@ const OTTER: ChapterQuota = {
   updatedAt: UPDATED_AT,
   parts: PARTS,
   rows: [HA_ROW],
-  remainder: { quotaByPart: { pm: 1 }, total: 1 },
-  chapterTotal: { quotaByPart: { pm: 4 }, total: 4 },
 }
 
 const AXOLOTL: ChapterQuota = {
@@ -68,6 +65,26 @@ describe("ChapterQuotaList", () => {
     expect(
       within(kangaroo).getByText(EMPTY_CHAPTER_MESSAGE),
     ).toBeInTheDocument()
+  })
+
+  it("오류 여부를 지부와 칸 단위로 묻는다", () => {
+    render(
+      <ChapterQuotaList
+        chapters={[OTTER, AXOLOTL]}
+        isCellInvalid={(chapterId, { schoolId }) =>
+          chapterId === "axolotl" && schoolId === "ka"
+        }
+        isRowEditable={() => true}
+        onQuotaChange={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole("textbox", { name: "카국대 PM 모집 인원" }),
+    ).toHaveAttribute("aria-invalid", "true")
+    expect(
+      screen.getByRole("textbox", { name: "하국대 PM 모집 인원" }),
+    ).not.toHaveAttribute("aria-invalid")
   })
 
   it("편집할 수 있는 지부의 칸만 입력칸이 되고 고치면 지부를 함께 알린다", () => {
