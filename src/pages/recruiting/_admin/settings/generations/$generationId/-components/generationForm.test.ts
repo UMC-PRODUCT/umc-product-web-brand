@@ -75,6 +75,17 @@ describe("중간 고치기", () => {
     expect(edit("09:4|30", TIME_MASK)).toBe("09:4|0")
   })
 
+  it("구분자를 백스페이스로 지우면 커서가 구분자 앞으로 간다", () => {
+    // 09:|30에서 콜론을 지우면 입력값은 0930, 커서는 2
+    expect(formatMaskedInput("0930", 2, TIME_MASK, { deleting: true })).toEqual(
+      { value: "09:30", caret: 2 },
+    )
+    // 2026-|03-01에서 하이픈을 지운 경우
+    expect(
+      formatMaskedInput("202603-01", 4, DATE_MASK, { deleting: true }),
+    ).toEqual({ value: "2026-03-01", caret: 4 })
+  })
+
   it("다 찬 칸 끝에서 치면 값이 그대로다", () => {
     expect(edit("2026-03-019|")).toBe("2026-03-01|")
   })

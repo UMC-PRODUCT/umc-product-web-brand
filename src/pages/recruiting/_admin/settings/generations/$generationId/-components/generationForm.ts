@@ -55,6 +55,7 @@ export function formatMaskedInput(
   raw: string,
   caret: number,
   { groups, separator }: DigitMask,
+  { deleting = false }: { deleting?: boolean } = {},
 ): MaskedInput {
   const max = groups.reduce((sum, length) => sum + length, 0)
   const digitsBefore = raw.slice(0, caret).replace(/\D/g, "").length
@@ -80,8 +81,9 @@ export function formatMaskedInput(
   const count = Math.min(digitsBefore, digits.length)
   let position = count + boundaries.filter((at) => at < count).length
   // 숫자를 쳐서 묶음 끝에 닿았으면 구분자 뒤로 넘겨 다음 묶음을 바로 고치게 한다.
-  // 지워서 닿았으면(커서 앞이 구분자) 그대로 두어 백스페이스가 앞 묶음으로 이어지게 한다
-  const typedDigit = /\d/.test(raw[caret - 1] ?? "")
+  // 지워서 닿았으면 그대로 두어 백스페이스가 앞 묶음으로 이어지게 한다.
+  // 09:|30에서 콜론을 지우면 커서 앞이 숫자 9라 입력 종류(deleting)로 가른다
+  const typedDigit = !deleting && /\d/.test(raw[caret - 1] ?? "")
   if (typedDigit && boundaries.includes(count) && position < value.length) {
     position += 1
   }
@@ -157,6 +159,10 @@ export function validateGenerationForm(
 
 export function hasErrors(errors: GenerationFormErrors): boolean {
   return Object.keys(errors).length > 0
+}
+
+export function hasRequiredError(errors: GenerationFormErrors): boolean {
+  return Object.values(errors).includes(GENERATION_ERROR.required)
 }
 
 // 빈칸은 칸만 오류 모양으로 두고 문구는 토스트로 알린다. 칸 아래에 쓸 문구만 돌려준다

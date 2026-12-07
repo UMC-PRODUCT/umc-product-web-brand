@@ -29,6 +29,7 @@ import {
   getActivityYear,
   getCaptionError,
   hasErrors,
+  hasRequiredError,
   isSameForm,
   TIME_MASK,
   validateGenerationForm,
@@ -71,6 +72,9 @@ export function GenerationInfoForm({
   const ids = {
     generation: useId(),
     generationHelp: useId(),
+    requiredError: useId(),
+    dateError: useId(),
+    timeError: useId(),
     periodError: useId(),
     year: useId(),
     yearHelp: useId(),
@@ -94,15 +98,40 @@ export function GenerationInfoForm({
 
   const readOnly = !canEdit
   const isDirty = !isSameForm(values, savedValues)
-  // 활동 기간 칸들은 아래 문구 한 줄을 함께 쓴다. 빈칸은 문구 없이 칸만 표시한다
-  const periodError =
-    getCaptionError(errors.startDate) ??
-    getCaptionError(errors.startTime) ??
-    getCaptionError(errors.endDate) ??
-    getCaptionError(errors.endTime) ??
-    errors.period
+  const showRequiredError = hasRequiredError(errors)
+  // 활동 기간 칸들은 아래 문구 줄을 함께 쓴다. 날짜·시간 오류가 함께 있으면 문구마다 한 줄씩 둔다
+  const dateError =
+    getCaptionError(errors.startDate) ?? getCaptionError(errors.endDate)
+  const timeError =
+    getCaptionError(errors.startTime) ?? getCaptionError(errors.endTime)
+  const periodCaptions = [
+    { id: ids.dateError, message: dateError },
+    { id: ids.timeError, message: timeError },
+    { id: ids.periodError, message: errors.period },
+  ].filter((caption) => caption.message)
+
+  // 칸마다 자기 오류 문구를 설명으로 잇는다. 빈칸 문구는 토스트가 사라져도 들을 수 있게 숨긴 문구로 잇는다
+  const describedBy = (field: GenerationFormField) => {
+    const error = errors[field]
+    const isPeriodField = field !== "generation"
+    const errorId =
+      error === GENERATION_ERROR.required
+        ? ids.requiredError
+        : error && field.endsWith("Date")
+          ? ids.dateError
+          : error && field.endsWith("Time")
+            ? ids.timeError
+            : undefined
+    const describers = [
+      field === "generation" ? ids.generationHelp : undefined,
+      errorId,
+      isPeriodField && errors.period ? ids.periodError : undefined,
+    ].filter(Boolean)
+    return describers.length > 0 ? describers.join(" ") : undefined
+  }
 
   const inputProps = (field: GenerationFormField): InputProps => ({
+    "aria-describedby": describedBy(field),
     value: values[field],
     readOnly,
     invalid: Boolean(errors[field]),
@@ -112,10 +141,13 @@ export function GenerationInfoForm({
       const input = event.target
       let next = formatGenerationInput(input.value)
       if (field !== "generation") {
+        // 지울 때는 구분자 뒤로 넘기지 않아야 백스페이스가 앞 묶음으로 이어진다
+        const { inputType } = event.nativeEvent as InputEvent
         const masked = formatMaskedInput(
           input.value,
           input.selectionStart ?? input.value.length,
           MASKS[field],
+          { deleting: inputType?.startsWith("delete") ?? false },
         )
         next = masked.value
         if (next === values[field]) {
@@ -136,7 +168,7 @@ export function GenerationInfoForm({
     const nextErrors = validateGenerationForm(values)
     setErrors(nextErrors)
     if (hasErrors(nextErrors)) {
-      if (Object.values(nextErrors).includes(GENERATION_ERROR.required)) {
+      if (hasRequiredError(nextErrors)) {
         // Figma 필수 항목 미입력 Toast: Toast Bottom Type=Error, Icon/warning Weight=Fill, 닫기 버튼
         toast.show({
           message: GENERATION_ERROR.required,
@@ -216,7 +248,6 @@ export function GenerationInfoForm({
               <FieldLabel htmlFor={ids.generation}>기수</FieldLabel>
               <div className="flex w-[326px] flex-col gap-(--umc-spacing-gap-4)">
                 <BoxInput
-                  aria-describedby={ids.generationHelp}
                   id={ids.generation}
                   placeholder="기수를 입력해 주세요"
                   size="lg"
@@ -241,7 +272,6 @@ export function GenerationInfoForm({
                   <DateTimeInputs
                     dateLabel="시작 날짜"
                     dateProps={inputProps("startDate")}
-                    describedBy={periodError ? ids.periodError : undefined}
                     // Figma 기간 오류 시안은 시작과 종료 네 칸을 모두 오류로 표시한다
                     invalidPeriod={Boolean(errors.period)}
                     leading="시작"
@@ -257,16 +287,19 @@ export function GenerationInfoForm({
                   <DateTimeInputs
                     dateLabel="종료 날짜"
                     dateProps={inputProps("endDate")}
-                    describedBy={periodError ? ids.periodError : undefined}
                     invalidPeriod={Boolean(errors.period)}
                     leading="종료"
                     timeLabel="종료 시간"
                     timeProps={inputProps("endTime")}
                   />
                 </div>
-                {periodError && (
-                  <FieldCaption error={periodError} id={ids.periodError} />
-                )}
+                {periodCaptions.map((caption) => (
+                  <FieldCaption
+                    error={caption.message}
+                    id={caption.id}
+                    key={caption.id}
+                  />
+                ))}
               </div>
             </fieldset>
 
@@ -298,6 +331,11 @@ export function GenerationInfoForm({
               </p>
             </div>
           </div>
+          {showRequiredError && (
+            <p className="sr-only" id={ids.requiredError}>
+              {GENERATION_ERROR.required}
+            </p>
+          )}
         </section>
 
         {canEdit && (
@@ -367,6 +405,7 @@ export function GenerationInfoForm({
 }
 
 interface InputProps {
+  "aria-describedby"?: string
   value: string
   readOnly: boolean
   invalid: boolean
@@ -381,7 +420,6 @@ interface DateTimeInputsProps {
   timeLabel: string
   dateProps: InputProps
   timeProps: InputProps
-  describedBy?: string
   // 종료가 시작보다 앞일 때 날짜와 시간 칸을 함께 오류로 표시한다
   invalidPeriod?: boolean
 }
@@ -393,14 +431,12 @@ function DateTimeInputs({
   timeLabel,
   dateProps,
   timeProps,
-  describedBy,
   invalidPeriod = false,
 }: DateTimeInputsProps) {
   return (
     <div className="flex">
       <BoxInput
         {...dateProps}
-        aria-describedby={describedBy}
         aria-label={dateLabel}
         fieldClassName="w-[155px] rounded-r-none"
         invalid={dateProps.invalid || invalidPeriod}
@@ -409,7 +445,6 @@ function DateTimeInputs({
       />
       <BoxInput
         {...timeProps}
-        aria-describedby={describedBy}
         aria-label={timeLabel}
         // 왼쪽 테두리를 날짜 칸과 겹쳐 한 줄로 보이게 하고, 포커스·오류 테두리는 위로 올린다.
         // Figma 74px은 테두리를 안쪽에 그린 값이라 CSS 테두리 2px만큼 넓혀야 "00:00"이 잘리지 않는다

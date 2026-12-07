@@ -153,6 +153,24 @@ describe("GenerationInfoForm 편집", () => {
     expect(input("종료 시간")).toHaveAttribute("aria-invalid", "true")
   })
 
+  it("날짜와 시간 오류가 함께 있으면 칸마다 자기 오류 문구를 설명으로 잇는다", () => {
+    renderForm()
+
+    type("시작 날짜", "20260230")
+    type("종료 시간", "2500")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    expect(screen.getByText(GENERATION_ERROR.date)).toBeVisible()
+    expect(screen.getByText(GENERATION_ERROR.time)).toBeVisible()
+    expect(input("시작 날짜")).toHaveAccessibleDescription(
+      GENERATION_ERROR.date,
+    )
+    expect(input("종료 시간")).toHaveAccessibleDescription(
+      GENERATION_ERROR.time,
+    )
+    expect(input("종료 날짜")).not.toHaveAccessibleDescription()
+  })
+
   it("빈칸이 있으면 칸만 오류로 표시하고 토스트로 알린다", async () => {
     renderForm()
 
@@ -162,9 +180,15 @@ describe("GenerationInfoForm 편집", () => {
     expect(input("기수")).toHaveAttribute("aria-invalid", "true")
     // 칸 아래는 원래 안내 문구를 그대로 둔다
     expect(screen.getByText("현재 마지막 기수는 11기예요.")).toBeVisible()
+    // 토스트가 사라져도 화면 낭독기로 이유를 들을 수 있다
+    expect(input("기수")).toHaveAccessibleDescription(
+      `현재 마지막 기수는 11기예요. ${GENERATION_ERROR.required}`,
+    )
     // 토스트는 화면 낭독기용 알림 영역에도 같은 문구를 넣어 보이는 문구만 찾는다
     expect(
-      await screen.findByText(GENERATION_ERROR.required, { selector: "p" }),
+      await screen.findByText(GENERATION_ERROR.required, {
+        selector: ".umc-toast__message",
+      }),
     ).toBeVisible()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
