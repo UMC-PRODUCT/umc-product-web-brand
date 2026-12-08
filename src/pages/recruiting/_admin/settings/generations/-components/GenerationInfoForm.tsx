@@ -1,5 +1,6 @@
 import {
   CheckCircleIcon,
+  CheckIcon,
   WarningIcon,
   WarningTriangleIcon,
 } from "@umc-product/icons"
@@ -41,16 +42,37 @@ export const GENERATION_DELETED_MESSAGE = "기수가 삭제되었어요."
 export const GENERATION_TOAST_WIDTH = 400
 export const GENERATION_SAVE_FAILED_MESSAGE =
   "기수 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+// Figma (중앙) 설정-기수 관리 / 5. Toast- 새 기수 생성완료
+export const GENERATION_CREATED_MESSAGE = "새 기수가 생성되었어요."
+// Figma (중앙) 설정-기수 관리 / 5-1. Toast - 기수 생성 불가
+export const GENERATION_CREATE_FAILED_MESSAGE =
+  "새로운 기수를 생성할 수 없어요."
 
-interface GenerationInfoFormProps {
+interface GenerationInfoFormBaseProps {
   initialValues: GenerationFormValues
-  // 기수 입력칸 아래 안내에 쓰는 마지막 기수 번호
+  // 기수 입력칸 아래 안내에 쓰는 마지막 기수 번호. 모르면 빈 문자열이고 안내를 숨긴다
   lastGeneration: string
+}
+
+// 기수 관리: 기수 삭제, 초기화, 저장
+interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
+  mode?: "edit"
   // false면 값만 보여 주고 버튼을 두지 않는다 (Figma HQ_ADMIN 읽기 전용 시안)
   canEdit: boolean
   onSave: (values: GenerationFormValues) => Promise<void>
   onDelete: () => Promise<void>
 }
+
+// 새 기수 생성: 취소, 기수 생성. 생성에 성공한 뒤의 이동과 토스트는 화면이 맡는다
+interface GenerationCreateFormProps extends GenerationInfoFormBaseProps {
+  mode: "create"
+  onCreate: (values: GenerationFormValues) => Promise<void>
+  onCancel: () => void
+}
+
+type GenerationInfoFormProps =
+  | GenerationEditFormProps
+  | GenerationCreateFormProps
 
 const MASKS = {
   startDate: DATE_MASK,
@@ -59,14 +81,11 @@ const MASKS = {
   endTime: TIME_MASK,
 } as const
 
-// Figma (중앙) 설정-기수 관리: 01 기수 정보 카드와 아래 버튼 줄
-export function GenerationInfoForm({
-  initialValues,
-  lastGeneration,
-  canEdit,
-  onSave,
-  onDelete,
-}: GenerationInfoFormProps) {
+// Figma (중앙) 설정-기수 관리, 설정-기수 설정 / 2. 새 기수 버튼 클릭시: 01 기수 정보 카드와 아래 버튼 줄
+export function GenerationInfoForm(props: GenerationInfoFormProps) {
+  const { initialValues, lastGeneration } = props
+  const isCreate = props.mode === "create"
+  const canEdit = isCreate || props.canEdit
   const toast = useToast()
   const formRef = useRef<HTMLFormElement>(null)
   const ids = {
@@ -83,8 +102,12 @@ export function GenerationInfoForm({
   const [values, setValues] = useState(initialValues)
   // 저장을 누를 때 검사한 오류. 고치기 시작한 칸의 오류는 바로 지우고, 다시 저장할 때 검사한다
   const [errors, setErrors] = useState<GenerationFormErrors>({})
-  const [dialog, setDialog] = useState<"save" | "delete" | null>(null)
-  const [pending, setPending] = useState<"save" | "delete" | null>(null)
+  const [dialog, setDialog] = useState<"save" | "delete" | "create" | null>(
+    null,
+  )
+  const [pending, setPending] = useState<"save" | "delete" | "create" | null>(
+    null,
+  )
   // 형식을 맞춰 값을 바꾸면 브라우저가 커서를 맨 끝으로 보낸다. 렌더 직후 고치던 자리로 되돌린다
   const caretRef = useRef<{ input: HTMLInputElement; caret: number } | null>(
     null,
@@ -185,13 +208,14 @@ export function GenerationInfoForm({
       )
       return
     }
-    setDialog("save")
+    setDialog(isCreate ? "create" : "save")
   }
 
   const save = async () => {
+    if (props.mode === "create") return
     setPending("save")
     try {
-      await onSave(values)
+      await props.onSave(values)
       setSavedValues(values)
       setErrors({})
       // Figma 3-1. 저장하기 버튼 클릭시_Toast: Type=Primary, 채운 체크 아이콘
@@ -208,9 +232,28 @@ export function GenerationInfoForm({
   }
 
   const remove = async () => {
+    if (props.mode === "create") return
     setPending("delete")
     try {
-      await onDelete()
+      await props.onDelete()
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const create = async () => {
+    if (props.mode !== "create") return
+    setPending("create")
+    try {
+      await props.onCreate(values)
+    } catch {
+      // Figma 5-1. Toast - 기수 생성 불가: Type=Error, 채운 경고 아이콘
+      toast.show({
+        message: GENERATION_CREATE_FAILED_MESSAGE,
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
     } finally {
       setPending(null)
     }
@@ -257,7 +300,8 @@ export function GenerationInfoForm({
                   error={getCaptionError(errors.generation)}
                   id={ids.generationHelp}
                 >
-                  현재 마지막 기수는 {lastGeneration}기예요.
+                  {lastGeneration &&
+                    `현재 마지막 기수는 ${lastGeneration}기예요.`}
                 </FieldCaption>
               </div>
             </div>
@@ -338,7 +382,24 @@ export function GenerationInfoForm({
           )}
         </section>
 
-        {canEdit && (
+        {isCreate && (
+          // Figma 2. 새 기수 버튼 클릭시: 버튼 줄 오른쪽 정렬, 간격 12, 좌우 16
+          <div className="flex items-center justify-end gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-16)">
+            <Button
+              color="neutral"
+              disabled={pending !== null}
+              onClick={props.onCancel}
+              size="md"
+              variant="weak"
+            >
+              취소
+            </Button>
+            <Button isLoading={pending === "create"} size="md" type="submit">
+              기수 생성
+            </Button>
+          </div>
+        )}
+        {!isCreate && canEdit && (
           <div className="flex items-center justify-between gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-16)">
             <Button
               color="red"
@@ -372,7 +433,22 @@ export function GenerationInfoForm({
         )}
       </form>
 
-      {canEdit && (
+      {isCreate && (
+        // Figma 4. 기수 생성시 모달: 브랜드 색 체크 아이콘
+        <Dialog
+          cancelLabel="취소"
+          confirmLabel="생성하기"
+          description="입력한 정보에 오류나 누락된 내용이 없는지 다시 한번 확인해 주세요. 확인이 완료되었다면 기수를 생성해 주세요."
+          icon={<CheckIcon />}
+          onConfirm={create}
+          onOpenChange={(open) => {
+            if (!open) setDialog(null)
+          }}
+          open={dialog === "create"}
+          title="새 기수를 생성하시겠어요?"
+        />
+      )}
+      {!isCreate && canEdit && (
         <>
           <Dialog
             cancelLabel="취소"

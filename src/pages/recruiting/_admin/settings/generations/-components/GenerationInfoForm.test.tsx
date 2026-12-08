@@ -3,6 +3,7 @@ import { ToastProvider } from "@umc-product/react"
 import { describe, expect, it, vi } from "vitest"
 
 import {
+  GENERATION_CREATE_FAILED_MESSAGE,
   GENERATION_SAVED_MESSAGE,
   GenerationInfoForm,
 } from "./GenerationInfoForm"
@@ -16,9 +17,7 @@ const VALUES: GenerationFormValues = {
   endTime: "23:59",
 }
 
-function renderForm(
-  props: Partial<Parameters<typeof GenerationInfoForm>[0]> = {},
-) {
+function renderForm(props: { canEdit?: boolean } = {}) {
   const onSave = vi.fn(async () => {})
   const onDelete = vi.fn(async () => {})
   render(
@@ -218,5 +217,122 @@ describe("GenerationInfoForm 편집", () => {
     fireEvent.click(screen.getByRole("button", { name: "기수 삭제" }))
     fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
     await waitFor(() => expect(onDelete).toHaveBeenCalledOnce())
+  })
+})
+
+const EMPTY: GenerationFormValues = {
+  generation: "",
+  startDate: "",
+  startTime: "",
+  endDate: "",
+  endTime: "",
+}
+
+function renderCreateForm(onCreate = vi.fn(async () => {})) {
+  const onCancel = vi.fn()
+  render(
+    <ToastProvider>
+      <GenerationInfoForm
+        initialValues={EMPTY}
+        lastGeneration="11"
+        mode="create"
+        onCancel={onCancel}
+        onCreate={onCreate}
+      />
+    </ToastProvider>,
+  )
+  return { onCreate, onCancel }
+}
+
+const fillValid = () => {
+  type("기수", "12")
+  type("시작 날짜", "20260901")
+  type("시작 시간", "0000")
+  type("종료 날짜", "20270228")
+  type("종료 시간", "2359")
+}
+
+describe("GenerationInfoForm 새 기수 생성", () => {
+  it("취소와 기수 생성 버튼만 있고 삭제·초기화·저장은 없다", () => {
+    const { onCancel } = renderCreateForm()
+
+    expect(screen.getByRole("button", { name: "기수 생성" })).toBeEnabled()
+    expect(
+      screen.queryByRole("button", { name: "기수 삭제" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "저장" }),
+    ).not.toBeInTheDocument()
+    expect(input("기수")).not.toHaveAttribute("readonly")
+
+    fireEvent.click(screen.getByRole("button", { name: "취소" }))
+    expect(onCancel).toHaveBeenCalledOnce()
+  })
+
+  it("빈칸이 있으면 생성 모달을 열지 않고 토스트로 알린다", async () => {
+    const { onCreate } = renderCreateForm()
+
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(
+      await screen.findByText(GENERATION_ERROR.required, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeVisible()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(onCreate).not.toHaveBeenCalled()
+  })
+
+  it("생성 모달에서 생성하기를 누르면 입력한 값으로 만든다", async () => {
+    const { onCreate } = renderCreateForm()
+
+    fillValid()
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    expect(await screen.findByText("새 기수를 생성하시겠어요?")).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith({
+        generation: "12",
+        startDate: "2026-09-01",
+        startTime: "00:00",
+        endDate: "2027-02-28",
+        endTime: "23:59",
+      }),
+    )
+  })
+
+  it("만들지 못하면 생성 불가 토스트를 띄운다", async () => {
+    renderCreateForm(
+      vi.fn(async () => {
+        throw new Error("이미 있는 기수")
+      }),
+    )
+
+    fillValid()
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    expect(
+      await screen.findByText(GENERATION_CREATE_FAILED_MESSAGE, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeVisible()
+  })
+
+  it("마지막 기수를 모르면 기수 칸 아래 안내를 비운다", () => {
+    render(
+      <ToastProvider>
+        <GenerationInfoForm
+          initialValues={EMPTY}
+          lastGeneration=""
+          mode="create"
+          onCancel={vi.fn()}
+          onCreate={vi.fn(async () => {})}
+        />
+      </ToastProvider>,
+    )
+
+    expect(screen.queryByText(/현재 마지막 기수는/)).not.toBeInTheDocument()
   })
 })
