@@ -1,0 +1,32 @@
+export interface TrackCounts {
+  plan: string
+  design: string
+  webPe: string
+  mobilePe: string
+}
+
+export type QuotaTrack = keyof TrackCounts
+
+export interface SchoolQuotaResponse extends TrackCounts {
+  schoolId: string
+  schoolName: string
+  totalCount: string
+  isSet: boolean
+  lastModifiedAt: string | null
+}
+
+export interface ChapterQuotaResponse {
+  chapterId: string
+  chapterName: string
+  chapterApplicantCount: TrackCounts
+  schools: SchoolQuotaResponse[]
+}
+
+export interface RecruitingQuotaV2Response {
+  totalApplicantCount: TrackCounts
+  aggregatedAt: string
+  chapters: ChapterQuotaResponse[]
+  revision: string | null
+  editableSchoolIds: string[]
+  autoAssignableChapterIds: string[]
+}
