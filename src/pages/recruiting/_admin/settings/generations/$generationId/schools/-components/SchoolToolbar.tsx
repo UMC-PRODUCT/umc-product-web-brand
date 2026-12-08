@@ -1,5 +1,6 @@
 import { AddIcon } from "@umc-product/icons"
 import { Button, SearchField, Select } from "@umc-product/react"
+import { useState } from "react"
 
 import { cn } from "@/utils/cn"
 
@@ -23,14 +24,37 @@ export function SchoolToolbar({
   onSortChange,
   onCreate,
 }: SchoolToolbarProps) {
+  const [inputValue, setInputValue] = useState(query)
+  const [prevQuery, setPrevQuery] = useState(query)
+  const [pendingQueries, setPendingQueries] = useState<string[]>([])
+
+  if (query !== prevQuery) {
+    setPrevQuery(query)
+    const matchedIndex = pendingQueries.indexOf(query)
+    if (matchedIndex !== -1) {
+      // 지연된 URL 탐색이 끝나며 들어온 이전 입력값이면 현재 입력칸을 덮어쓰지 않는다
+      setPendingQueries(pendingQueries.slice(matchedIndex + 1))
+    } else {
+      // 뒤로 가기·링크 진입처럼 외부에서 URL이 바뀐 경우에만 입력칸을 동기화한다
+      setPendingQueries([])
+      setInputValue(query)
+    }
+  }
+
+  const handleQueryChange = (next: string) => {
+    setInputValue(next)
+    setPendingQueries((current) => [...current, next])
+    onQueryChange(next)
+  }
+
   return (
     <div className="flex min-h-[44px] items-center justify-between gap-(--umc-spacing-gap-32)">
       <SearchField
         aria-label="학교 명 검색"
         className="w-full max-w-[474px]"
-        onChange={(event) => onQueryChange(event.target.value)}
+        onChange={(event) => handleQueryChange(event.target.value)}
         placeholder="학교 명으로 검색해주세요"
-        value={query}
+        value={inputValue}
       />
       <div className="flex shrink-0 items-center gap-(--umc-spacing-gap-8)">
         {canCreate && (
