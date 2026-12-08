@@ -36,7 +36,7 @@ export function SchoolCard({ school, canEdit, onEdit }: SchoolCardProps) {
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-(--umc-spacing-gap-8)">
         <span className="text-body-3-semibold text-brand-default-600">
-          {school.chapterName}
+          {school.chapterName ?? "지부 미배정"}
         </span>
         <div className="flex flex-col gap-(--umc-spacing-gap-4)">
           <div className="flex items-center gap-(--umc-spacing-2)">
