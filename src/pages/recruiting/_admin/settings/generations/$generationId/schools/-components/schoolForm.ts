@@ -1,0 +1,88 @@
+// 학교 등록·수정 폼의 값, 변환, 저장 전 검사
+
+import { type SchoolDetail, type SchoolInput } from "@/api/school.types"
+
+export type SchoolFormValues = SchoolInput
+
+export type SchoolFormField = keyof SchoolFormValues
+
+export type SchoolFormErrors = Partial<Record<SchoolFormField, string>>
+
+export const EMPTY_SCHOOL_FORM: SchoolFormValues = {
+  schoolName: "",
+  shortName: "",
+  logoUrl: null,
+  instagramUrl: "",
+  youtubeUrl: "",
+  kakaoUrl: "",
+  memo: "",
+}
+
+// 기수 관리 폼과 같은 문구. 이 폼은 오류 시안이 따로 없어 필수 항목 누락은 토스트로 알린다
+export const SCHOOL_ERROR = {
+  required: "항목을 모두 입력해 주세요.",
+} as const
+
+// 디자인 시스템 ImageThumbnailEditor에 넘기는 로고 파일 제한 (PNG·SVG, 5MB 이하)
+export const SCHOOL_LOGO_ACCEPT = ["image/png", "image/svg+xml"] as const
+
+export const SCHOOL_LOGO_MAX_SIZE = 5 * 1024 * 1024
+
+// Figma에 파일 거부 문구가 없어 토스트 규칙(무엇이 안 되는지와 기준)에 맞춰 적었다. 디자이너 확인 필요
+export const SCHOOL_LOGO_REJECT_MESSAGE: Record<"type" | "size", string> = {
+  type: "PNG, SVG 파일만 올릴 수 있어요.",
+  size: "5MB 이하 파일만 올릴 수 있어요.",
+}
+
+// Figma 시안에 글자 수 제한이 0/0으로 되어 있어 디자이너 확정 전까지 임시로 둔다. 확정 시 이 상수만 바꾼다
+export const SCHOOL_MEMO_MAX_LENGTH = 500
+
+// 상세 응답에서 폼 입력 필드만 추려 수정 화면 초깃값으로 쓴다
+export function toSchoolFormValues(detail: SchoolDetail): SchoolFormValues {
+  return {
+    schoolName: detail.schoolName,
+    shortName: detail.shortName,
+    logoUrl: detail.logoUrl,
+    instagramUrl: detail.instagramUrl,
+    youtubeUrl: detail.youtubeUrl,
+    kakaoUrl: detail.kakaoUrl,
+    memo: detail.memo,
+  }
+}
+
+// 외부 링크는 별도 형식·도메인 검사 없이 입력한 값을 앞뒤 공백만 정리해 저장한다
+export function toSchoolInput(values: SchoolFormValues): SchoolInput {
+  return {
+    schoolName: values.schoolName.trim(),
+    shortName: values.shortName.trim(),
+    logoUrl: values.logoUrl,
+    instagramUrl: values.instagramUrl.trim(),
+    youtubeUrl: values.youtubeUrl.trim(),
+    kakaoUrl: values.kakaoUrl.trim(),
+    memo: values.memo.trim(),
+  }
+}
+
+export function validateSchoolForm(values: SchoolFormValues): SchoolFormErrors {
+  const errors: SchoolFormErrors = {}
+  if (values.schoolName.trim() === "") {
+    errors.schoolName = SCHOOL_ERROR.required
+  }
+  if (values.shortName.trim() === "") {
+    errors.shortName = SCHOOL_ERROR.required
+  }
+  if (!values.logoUrl?.trim()) {
+    errors.logoUrl = SCHOOL_ERROR.required
+  }
+  return errors
+}
+
+// 초기화 버튼으로 되돌릴 변경이 있는지 판별한다. 공백 입력도 변경으로 보아 trim하지 않고 비교한다
+export function isSchoolFormDirty(
+  initial: SchoolFormValues,
+  current: SchoolFormValues,
+): boolean {
+  return (Object.keys(EMPTY_SCHOOL_FORM) as SchoolFormField[]).some(
+    (key) => initial[key] !== current[key],
+  )
+}
