@@ -1,11 +1,17 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { WarningIcon } from "@umc-product/icons"
-import { SegmentedControl, useToast } from "@umc-product/react"
+import { Button, SegmentedControl, useToast } from "@umc-product/react"
 import { useRef, useState } from "react"
 import { z } from "zod"
 
+import { getServerErrorMessage } from "@/api/errors"
+import { myInfoQuery } from "@/api/member.queries"
+import { formatGenerationTitle } from "@/components/recruiting/adminNavigation"
 import { withTopicParticle } from "@/utils/topicParticle"
 
+import { headcountOverviewQuery } from "./-api/headcount.queries"
+import { type HeadcountOverview } from "./-api/headcountOverview"
 import { ApplicantSummaryCard } from "./-components/ApplicantSummaryCard"
 import { AutoAssignDialog } from "./-components/AutoAssignDialog"
 import { ChapterQuotaList } from "./-components/ChapterQuotaList"
@@ -16,25 +22,27 @@ import {
   getNewlyExceededLimit,
   type QuotaLimit,
 } from "./-components/quotaCalculation"
+import { SectionCard } from "./-components/SectionCard"
 import { useQuotaDraft } from "./-components/useQuotaDraft"
-import {
-  SAMPLE_ALL_APPLICANTS,
-  SAMPLE_APPLICANTS_UPDATED_AT,
-  SAMPLE_CHAPTERS,
-  SAMPLE_GENERATION_LABEL,
-} from "./-data/sampleHeadcount"
 
 const ALL_CHAPTERS_TAB = "all"
 const QUOTA_SAVED_MESSAGE = "변경한 TO가 저장되었어요."
 const QUOTA_DESCRIPTION =
   "자유롭게 논의 후 TO를 수정하고, 저장 버튼을 눌러 저장하세요."
+const NO_CURRENT_GENERATION_MESSAGE = "현재 기수 정보를 찾지 못했어요."
+const LOADING_MESSAGE = "모집 인원을 불러오고 있어요."
+const LOAD_FAILED_MESSAGE = "모집 인원을 불러오지 못했어요."
 
 function quotaLimitMessage({ partLabel, assignable }: QuotaLimit) {
   return `현재 ${withTopicParticle(partLabel)} ${formatCount(assignable)}명까지만 배정할 수 있어요.`
 }
 
 const headcountSearchSchema = z.object({
-  chapter: z.string().optional().catch(undefined),
+  chapter: z
+    .union([z.string(), z.number()])
+    .transform(String)
+    .optional()
+    .catch(undefined),
 })
 
 export const Route = createFileRoute("/recruiting/_admin/manage/headcount/")({
@@ -44,10 +52,94 @@ export const Route = createFileRoute("/recruiting/_admin/manage/headcount/")({
 })
 
 function HeadcountPage() {
+  const { data: me } = useQuery(myInfoQuery())
+  const currentGeneration = me?.currentGisuMemberInfo
+
+  return (
+    <div className="mx-auto flex max-w-[1052px] flex-col gap-7 px-4 py-12">
+      <h1 className="sr-only">모집 인원 계산</h1>
+      {currentGeneration ? (
+        <HeadcountContent
+          generationTitle={formatGenerationTitle(currentGeneration.generation)}
+          gisuId={currentGeneration.gisuId}
+          key={currentGeneration.gisuId}
+        />
+      ) : (
+        <StatusCard message={NO_CURRENT_GENERATION_MESSAGE} role="alert" />
+      )}
+    </div>
+  )
+}
+
+interface HeadcountContentProps {
+  gisuId: string
+  generationTitle: string
+}
+
+function HeadcountContent({ gisuId, generationTitle }: HeadcountContentProps) {
+  const { data, error, refetch, isRefetching } = useQuery(
+    headcountOverviewQuery(gisuId),
+  )
+
+  if (data) {
+    return <HeadcountEditor generationTitle={generationTitle} overview={data} />
+  }
+  if (error) {
+    return (
+      <LoadErrorCard
+        isRetrying={isRefetching}
+        message={getServerErrorMessage(error) ?? LOAD_FAILED_MESSAGE}
+        onRetry={() => refetch()}
+      />
+    )
+  }
+  return <StatusCard message={LOADING_MESSAGE} role="status" />
+}
+
+interface StatusCardProps {
+  message: string
+  role: "status" | "alert"
+}
+
+function StatusCard({ message, role }: StatusCardProps) {
+  return (
+    <SectionCard className="py-20 text-center">
+      <p className="text-body-3-medium text-teal-grey-600" role={role}>
+        {message}
+      </p>
+    </SectionCard>
+  )
+}
+
+interface LoadErrorCardProps {
+  message: string
+  isRetrying: boolean
+  onRetry: () => void
+}
+
+function LoadErrorCard({ message, isRetrying, onRetry }: LoadErrorCardProps) {
+  return (
+    <SectionCard className="flex flex-col items-center gap-4 py-20 text-center">
+      <p className="text-body-3-medium text-teal-grey-600" role="alert">
+        {message}
+      </p>
+      <Button color="white" isLoading={isRetrying} onClick={onRetry} size="xs">
+        다시 시도
+      </Button>
+    </SectionCard>
+  )
+}
+
+interface HeadcountEditorProps {
+  overview: HeadcountOverview
+  generationTitle: string
+}
+
+function HeadcountEditor({ overview, generationTitle }: HeadcountEditorProps) {
   const toast = useToast()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const draft = useQuotaDraft(SAMPLE_CHAPTERS)
+  const draft = useQuotaDraft(overview.chapters)
   const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
   const limitToastIdRef = useRef<string | null>(null)
@@ -65,11 +157,20 @@ function HeadcountPage() {
       }
     : {
         tab: ALL_CHAPTERS_TAB,
-        heading: SAMPLE_GENERATION_LABEL,
+        heading: generationTitle,
         applicantTitle: "전체 지원자 현황",
-        applicants: SAMPLE_ALL_APPLICANTS,
+        applicants: overview.applicants,
         chapters,
       }
+
+  const canAutoAssign =
+    view.chapters.length > 0 &&
+    view.chapters.every(({ chapterId }) =>
+      overview.autoAssignableChapterIds.includes(chapterId),
+    )
+
+  const isSchoolEditable = (_chapterId: string, schoolId: string) =>
+    overview.editableSchoolIds.includes(schoolId)
 
   const chapterTabs = [
     { value: ALL_CHAPTERS_TAB, label: "전체" },
@@ -124,8 +225,7 @@ function HeadcountPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1052px] flex-col gap-7 px-4 py-12">
-      <h1 className="sr-only">모집 인원 계산</h1>
+    <>
       <SegmentedControl
         aria-label="지부"
         items={chapterTabs}
@@ -140,12 +240,12 @@ function HeadcountPage() {
           <ApplicantSummaryCard
             counts={view.applicants}
             title={view.applicantTitle}
-            updatedAt={SAMPLE_APPLICANTS_UPDATED_AT}
+            updatedAt={overview.applicantsAggregatedAt}
           />
           <QuotaSection
             actions={
               <QuotaActions
-                canAutoAssign
+                canAutoAssign={canAutoAssign}
                 canSave={draft.canSave}
                 onAutoAssign={requestAutoAssign}
                 onSave={save}
@@ -156,7 +256,7 @@ function HeadcountPage() {
             <ChapterQuotaList
               chapters={view.chapters}
               isCellInvalid={draft.isCellInvalid}
-              isRowEditable={() => true}
+              isRowEditable={isSchoolEditable}
               onQuotaChange={changeQuota}
             />
           </QuotaSection>
@@ -167,6 +267,6 @@ function HeadcountPage() {
         onOpenChange={setIsAutoAssignDialogOpen}
         open={isAutoAssignDialogOpen}
       />
-    </div>
+    </>
   )
 }
