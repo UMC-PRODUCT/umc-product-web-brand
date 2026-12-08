@@ -15,9 +15,9 @@ import {
   useState,
 } from "react"
 
+import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
-import { BoxInput } from "./BoxInput"
 import {
   clearFieldError,
   DATE_MASK,
