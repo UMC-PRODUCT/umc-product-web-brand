@@ -42,7 +42,10 @@ export function QuotaTable({
   isCellInvalid = () => false,
   onQuotaChange,
 }: QuotaTableProps) {
-  const isEmpty = rows.length === 0
+  const hasNoApplicants = parts.every(
+    ({ applicantCount }) => applicantCount === 0,
+  )
+  const isEmpty = rows.length === 0 || hasNoApplicants
   const { remainder, chapterTotal } = summarizeQuota(parts, rows)
   const minWidth =
     ROW_HEADER_WIDTH_PX +
