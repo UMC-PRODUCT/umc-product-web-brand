@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
+import { type SchoolSummary } from "@/api/school.types"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { useGenerationNumber } from "@/components/recruiting/useGenerationNumber"
 import { cn } from "@/utils/cn"
@@ -32,11 +33,17 @@ function SchoolsPage() {
     navigate({ search: next, replace: true, resetScroll: false })
 
   const handleCreateSchool = () => {
-    // TODO: 학교 등록 화면 연결
+    void navigate({
+      to: "/recruiting/settings/generations/$generationId/schools/new",
+      params: { generationId },
+    })
   }
 
-  const handleEditSchool = () => {
-    // TODO: 학교 수정 화면 연결
+  const handleEditSchool = (school: SchoolSummary) => {
+    void navigate({
+      to: "/recruiting/settings/generations/$generationId/schools/$schoolId",
+      params: { generationId, schoolId: school.schoolId },
+    })
   }
 
   return (

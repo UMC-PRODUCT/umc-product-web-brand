@@ -1,0 +1,149 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { CheckCircleIcon } from "@umc-product/icons"
+import { Button, useToast } from "@umc-product/react"
+
+import { SchoolNotFoundError, schoolApi } from "@/api/school.api"
+import { type SchoolInput } from "@/api/school.types"
+import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
+import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import {
+  canEditSchool,
+  getSettingsAccess,
+} from "@/pages/recruiting/-permission/permission"
+import { cn } from "@/utils/cn"
+
+import { schoolDetailQuery, schoolKeys } from "../-api/schools.queries"
+import {
+  SCHOOL_DELETED_MESSAGE,
+  SCHOOL_TOAST_WIDTH,
+  SCHOOL_UPDATED_MESSAGE,
+  SchoolInfoForm,
+} from "../-components/SchoolInfoForm"
+import { toSchoolFormValues } from "../-components/schoolForm"
+
+export const Route = createFileRoute(
+  "/recruiting/_admin/settings/generations/$generationId/schools/$schoolId/",
+)({
+  component: SchoolDetailPage,
+})
+
+function SchoolDetailPage() {
+  const { viewer } = Route.useRouteContext()
+  const { generationId, schoolId } = Route.useParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
+  const { data, isPending, isError, error } = useQuery(
+    schoolDetailQuery(generationId, schoolId),
+  )
+
+  const canEdit = canEditSchool(viewer, schoolId)
+  // 학교 삭제는 학교 관리 화면 전체를 편집할 수 있는 권한에만 둔다. 본인 학교만 고칠 수 있으면 삭제 버튼이 없다 (Figma 소속 학교 상세)
+  const canDelete = getSettingsAccess(viewer, "schools") === "edit"
+  // 등록·수정 화면은 모두 "학교 등록", 읽기 전용 화면(Figma 2032:257628)은 "학교 정보"를 제목으로 쓴다
+  const title = canEdit ? "학교 등록" : "학교 정보"
+
+  const refreshSchools = () =>
+    queryClient.invalidateQueries({ queryKey: schoolKeys.all })
+
+  const goToList = () =>
+    navigate({
+      to: "/recruiting/settings/generations/$generationId/schools",
+      params: { generationId },
+    })
+
+  // 되돌리면 학교를 다시 살리고 보던 학교 상세 화면으로 돌아온다
+  const undoRemove = async () => {
+    await schoolApi.restore(generationId, schoolId)
+    await refreshSchools()
+    await navigate({
+      to: "/recruiting/settings/generations/$generationId/schools/$schoolId",
+      params: { generationId, schoolId },
+    })
+  }
+
+  const updateSchool = async (input: SchoolInput) => {
+    await schoolApi.update(generationId, schoolId, input)
+    await refreshSchools()
+    // Figma 학교 정보 수정 완료 토스트: 목록 위에 Type=Primary, 채운 체크 아이콘
+    toast.show({
+      message: SCHOOL_UPDATED_MESSAGE,
+      icon: <CheckCircleIcon weight="fill" />,
+      width: SCHOOL_TOAST_WIDTH,
+    })
+    await goToList()
+  }
+
+  const removeSchool = async () => {
+    await schoolApi.remove(generationId, schoolId)
+    // 보고 있는 상세 쿼리를 바로 다시 부르면 목록으로 가기 전에 "학교를 찾을 수 없어요."가 잠깐 보인다.
+    // 무효 표시만 하고, 목록과 상세는 다시 열 때 불러온다
+    await queryClient.invalidateQueries({
+      queryKey: schoolKeys.all,
+      refetchType: "none",
+    })
+    // Figma 학교 정보 삭제 토스트: 목록 위에 Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
+    toast.show({
+      message: SCHOOL_DELETED_MESSAGE,
+      color: "error",
+      icon: <CheckCircleIcon weight="fill" />,
+      action: { label: "되돌리기", onClick: () => void undoRemove() },
+      width: SCHOOL_TOAST_WIDTH,
+    })
+    await goToList()
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-(--umc-spacing-gap-32)",
+        // Figma 설정 - 학교 등록·상세 Contents Area: 40 60 80 32
+        "pt-(--umc-spacing-padding-40) pr-[60px] pb-[80px] pl-(--umc-spacing-padding-32)",
+      )}
+    >
+      <RecruitingPageHeader
+        breadcrumbs={[...layoutBreadcrumbs, { label: title }]}
+        title={title}
+      />
+      {isPending ? (
+        <p
+          className="py-16 text-center text-body-1-medium text-neutral-weak-500"
+          role="status"
+        >
+          학교 정보를 불러오고 있어요.
+        </p>
+      ) : isError || !data ? (
+        <div className="flex flex-col items-center gap-(--umc-spacing-gap-16) py-16">
+          <p
+            className="text-center text-body-1-medium text-neutral-weak-500"
+            role="alert"
+          >
+            {error instanceof SchoolNotFoundError
+              ? "학교를 찾을 수 없어요."
+              : "학교 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
+          </p>
+          <Button
+            color="neutral"
+            onClick={() => void goToList()}
+            size="sm"
+            variant="weak"
+          >
+            학교 목록으로 돌아가기
+          </Button>
+        </div>
+      ) : (
+        <SchoolInfoForm
+          canDelete={canDelete}
+          canEdit={canEdit}
+          initialValues={toSchoolFormValues(data)}
+          key={schoolId}
+          mode="edit"
+          onDelete={canDelete ? removeSchool : undefined}
+          onSubmit={updateSchool}
+        />
+      )}
+    </div>
+  )
+}

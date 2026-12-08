@@ -33,6 +33,8 @@ import { Route as RecruitingAdminSettingsGenerationsGenerationIdIndexRouteImport
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/schools/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/curriculum/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/chapters/index'
+import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/schools/new/index'
+import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/schools/$schoolId/index'
 
 const LogoutRoute = LogoutRouteImport.update({
   id: '/logout',
@@ -173,6 +175,24 @@ const RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute =
         RecruitingAdminSettingsGenerationsGenerationIdRouteRoute,
     } as any,
   )
+const RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute =
+  RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRouteImport.update(
+    {
+      id: '/schools/new/',
+      path: '/schools/new/',
+      getParentRoute: () =>
+        RecruitingAdminSettingsGenerationsGenerationIdRouteRoute,
+    } as any,
+  )
+const RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute =
+  RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRouteImport.update(
+    {
+      id: '/schools/$schoolId/',
+      path: '/schools/$schoolId/',
+      getParentRoute: () =>
+        RecruitingAdminSettingsGenerationsGenerationIdRouteRoute,
+    } as any,
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -197,6 +217,8 @@ export interface FileRoutesByFullPath {
   '/recruiting/settings/generations/$generationId/chapters/': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   '/recruiting/settings/generations/$generationId/curriculum/': typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   '/recruiting/settings/generations/$generationId/schools/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
+  '/recruiting/settings/generations/$generationId/schools/$schoolId/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute
+  '/recruiting/settings/generations/$generationId/schools/new/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -218,6 +240,8 @@ export interface FileRoutesByTo {
   '/recruiting/settings/generations/$generationId/chapters': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   '/recruiting/settings/generations/$generationId/curriculum': typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   '/recruiting/settings/generations/$generationId/schools': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
+  '/recruiting/settings/generations/$generationId/schools/$schoolId': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute
+  '/recruiting/settings/generations/$generationId/schools/new': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -245,6 +269,8 @@ export interface FileRoutesById {
   '/recruiting/_admin/settings/generations/$generationId/chapters/': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/curriculum/': typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/schools/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
+  '/recruiting/_admin/settings/generations/$generationId/schools/$schoolId/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute
+  '/recruiting/_admin/settings/generations/$generationId/schools/new/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -271,6 +297,8 @@ export interface FileRouteTypes {
     | '/recruiting/settings/generations/$generationId/chapters/'
     | '/recruiting/settings/generations/$generationId/curriculum/'
     | '/recruiting/settings/generations/$generationId/schools/'
+    | '/recruiting/settings/generations/$generationId/schools/$schoolId/'
+    | '/recruiting/settings/generations/$generationId/schools/new/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -292,6 +320,8 @@ export interface FileRouteTypes {
     | '/recruiting/settings/generations/$generationId/chapters'
     | '/recruiting/settings/generations/$generationId/curriculum'
     | '/recruiting/settings/generations/$generationId/schools'
+    | '/recruiting/settings/generations/$generationId/schools/$schoolId'
+    | '/recruiting/settings/generations/$generationId/schools/new'
   id:
     | '__root__'
     | '/'
@@ -318,6 +348,8 @@ export interface FileRouteTypes {
     | '/recruiting/_admin/settings/generations/$generationId/chapters/'
     | '/recruiting/_admin/settings/generations/$generationId/curriculum/'
     | '/recruiting/_admin/settings/generations/$generationId/schools/'
+    | '/recruiting/_admin/settings/generations/$generationId/schools/$schoolId/'
+    | '/recruiting/_admin/settings/generations/$generationId/schools/new/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -502,6 +534,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRouteImport
       parentRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRoute
     }
+    '/recruiting/_admin/settings/generations/$generationId/schools/new/': {
+      id: '/recruiting/_admin/settings/generations/$generationId/schools/new/'
+      path: '/schools/new'
+      fullPath: '/recruiting/settings/generations/$generationId/schools/new/'
+      preLoaderRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRouteImport
+      parentRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRoute
+    }
+    '/recruiting/_admin/settings/generations/$generationId/schools/$schoolId/': {
+      id: '/recruiting/_admin/settings/generations/$generationId/schools/$schoolId/'
+      path: '/schools/$schoolId'
+      fullPath: '/recruiting/settings/generations/$generationId/schools/$schoolId/'
+      preLoaderRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRouteImport
+      parentRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRoute
+    }
   }
 }
 
@@ -527,6 +573,8 @@ interface RecruitingAdminSettingsGenerationsGenerationIdRouteRouteChildren {
   RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
+  RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute
+  RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute
 }
 
 const RecruitingAdminSettingsGenerationsGenerationIdRouteRouteChildren: RecruitingAdminSettingsGenerationsGenerationIdRouteRouteChildren =
@@ -539,6 +587,10 @@ const RecruitingAdminSettingsGenerationsGenerationIdRouteRouteChildren: Recruiti
       RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute,
     RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute:
       RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute,
+    RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute:
+      RecruitingAdminSettingsGenerationsGenerationIdSchoolsSchoolIdIndexRoute,
+    RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute:
+      RecruitingAdminSettingsGenerationsGenerationIdSchoolsNewIndexRoute,
   }
 
 const RecruitingAdminSettingsGenerationsGenerationIdRouteRouteWithChildren =
