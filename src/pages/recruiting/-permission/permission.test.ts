@@ -29,8 +29,8 @@ describe("getSettingsAccess", () => {
   it.each<[string, Viewer, PageAccess, PageAccess, PageAccess]>([
     ["SUPER_ADMIN", superAdmin, "edit", "edit", "edit"],
     ["HQ_LEAD", hqLead, "edit", "edit", "edit"],
-    ["HQ_ADMIN", hqAdmin, "read", "read", "edit"],
-    ["CHAPTER_ADMIN", chapterAdmin, "read", "none", "read"],
+    ["HQ_ADMIN", hqAdmin, "read", "edit", "edit"],
+    ["CHAPTER_ADMIN", chapterAdmin, "read", "read", "read"],
     ["SCHOOL_ADMIN", schoolAdmin, "read", "none", "read"],
     ["SCHOOL_STAFF", schoolStaff, "read", "none", "read"],
   ])(
@@ -51,7 +51,7 @@ describe("getSettingsAccess", () => {
       { role: "HQ_ADMIN" },
     )
 
-    expect(getSettingsAccess(viewer, "chapters")).toBe("read")
+    expect(getSettingsAccess(viewer, "chapters")).toBe("edit")
     expect(getSettingsAccess(viewer, "curriculum")).toBe("edit")
   })
 
@@ -154,9 +154,10 @@ describe("canViewPage", () => {
     expect(canViewPage(schoolStaff, "chapters")).toBe(false)
   })
 
-  it("HQ_ADMIN은 설정 페이지를 모두 볼 수 있다", () => {
+  it("HQ_ADMIN과 CHAPTER_ADMIN은 설정 페이지를 모두 볼 수 있다", () => {
     expect(canViewPage(hqAdmin, "generations")).toBe(true)
     expect(canViewPage(hqAdmin, "chapters")).toBe(true)
+    expect(canViewPage(chapterAdmin, "chapters")).toBe(true)
   })
 
   it("역할이 없으면 어떤 페이지도 볼 수 없다", () => {

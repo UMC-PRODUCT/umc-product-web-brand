@@ -32,6 +32,7 @@ describe("getSettingsNavigation", () => {
     ["SUPER_ADMIN", viewer({ role: "SUPER_ADMIN" })],
     ["HQ_LEAD", viewer({ role: "HQ_LEAD" })],
     ["HQ_ADMIN", viewer({ role: "HQ_ADMIN" })],
+    ["CHAPTER_ADMIN", viewer({ role: "CHAPTER_ADMIN", chapterId: "1" })],
   ])("%s는 메뉴 4개를 모두 본다", (_, v) => {
     expect(labels(getSettingsNavigation(v, "11"))).toEqual([
       "기수 관리",
@@ -42,7 +43,6 @@ describe("getSettingsNavigation", () => {
   })
 
   it.each([
-    ["CHAPTER_ADMIN", viewer({ role: "CHAPTER_ADMIN", chapterId: "1" })],
     ["SCHOOL_ADMIN", viewer({ role: "SCHOOL_ADMIN", schoolId: "1" })],
     ["SCHOOL_STAFF", viewer({ role: "SCHOOL_STAFF", schoolId: "1" })],
   ])("%s는 지부 관리를 보지 않는다", (_, v) => {
