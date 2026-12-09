@@ -75,7 +75,10 @@ export function getHeadcountScope(viewer: Viewer): HeadcountScope {
   if (seesAllChapters) return { kind: "all" }
 
   const schoolIds = viewer.assignments.flatMap((assignment) =>
-    "schoolId" in assignment ? [assignment.schoolId] : [],
+    // 지부장도 소속 학교(schoolId)를 갖지만 모집 인원은 위에서 전체 범위로 본다. 학교 역할만 고른다
+    assignment.role === "SCHOOL_ADMIN" || assignment.role === "SCHOOL_STAFF"
+      ? [assignment.schoolId]
+      : [],
   )
   return schoolIds.length > 0
     ? { kind: "schools", schoolIds }
@@ -92,8 +95,8 @@ function assignmentCanEditSchool(
     case "HQ_ADMIN":
       return true
     case "CHAPTER_ADMIN":
-      // 지부장은 본인 학교만 편집하지만 RoleAssignment에 schoolId가 없어 현재 판단할 수 없다 (BE 확인 필요)
-      return false
+      // 지부장은 본인이 소속된 학교만 편집한다. 소속 학교는 member/me의 schoolId로 알 수 있다
+      return assignment.schoolId === schoolId
     case "SCHOOL_ADMIN":
     case "SCHOOL_STAFF":
       return assignment.schoolId === schoolId

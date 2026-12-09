@@ -3,7 +3,11 @@ import { type ChallengerRole, type MyInfo } from "@/api/member.types"
 import { type RoleAssignment, type Viewer } from "./roles"
 
 // 서버 직책(ChallengerRoleType) → 리크루팅 역할. docs/auth-and-api.md "내 정보와 역할" 표와 같다
-function toAssignment(role: ChallengerRole): RoleAssignment | null {
+// ownSchoolId는 내 정보의 소속 학교. 지부장이 본인 학교를 편집할 수 있는지 판단할 때 쓴다
+function toAssignment(
+  role: ChallengerRole,
+  ownSchoolId: string | null,
+): RoleAssignment | null {
   switch (role.roleType) {
     case "CENTRAL_PRESIDENT":
     case "CENTRAL_VICE_PRESIDENT":
@@ -13,7 +17,11 @@ function toAssignment(role: ChallengerRole): RoleAssignment | null {
       return { role: "HQ_ADMIN" }
     case "CHAPTER_PRESIDENT":
       return role.organizationType === "CHAPTER"
-        ? { role: "CHAPTER_ADMIN", chapterId: role.organizationId }
+        ? {
+            role: "CHAPTER_ADMIN",
+            chapterId: role.organizationId,
+            ...(ownSchoolId ? { schoolId: ownSchoolId } : {}),
+          }
         : null
     case "SCHOOL_PRESIDENT":
     case "SCHOOL_VICE_PRESIDENT":
@@ -36,7 +44,7 @@ export function toViewer(info: MyInfo): Viewer {
     ? [{ role: "SUPER_ADMIN" }]
     : []
   for (const role of info.challengerRoles) {
-    const assignment = toAssignment(role)
+    const assignment = toAssignment(role, info.schoolId)
     if (assignment) assignments.push(assignment)
   }
   return { assignments }

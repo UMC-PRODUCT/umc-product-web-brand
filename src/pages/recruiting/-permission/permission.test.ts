@@ -114,7 +114,18 @@ describe("canEditSchool", () => {
     expect(canEditSchool(viewer, OTHER_SCHOOL)).toBe(false)
   })
 
-  it("CHAPTER_ADMIN은 소속 학교 정보가 없어 현재 수정 권한이 없다", () => {
+  it("CHAPTER_ADMIN은 본인이 소속된 학교만 수정할 수 있다", () => {
+    const viewer = viewerOf({
+      role: "CHAPTER_ADMIN",
+      chapterId: OWN_CHAPTER,
+      schoolId: OWN_SCHOOL,
+    })
+
+    expect(canEditSchool(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canEditSchool(viewer, OTHER_SCHOOL)).toBe(false)
+  })
+
+  it("CHAPTER_ADMIN의 소속 학교를 모르면 어떤 학교도 수정할 수 없다", () => {
     expect(canEditSchool(chapterAdmin, OWN_SCHOOL)).toBe(false)
     expect(canEditSchool(chapterAdmin, OTHER_SCHOOL)).toBe(false)
   })
