@@ -1,6 +1,10 @@
 import { useState } from "react"
 
-import { type ChapterQuota, type QuotaCellKey } from "./headcountTypes"
+import {
+  type ChapterQuota,
+  type QuotaCellKey,
+  type QuotaSnapshot,
+} from "./headcountTypes"
 import {
   hasOverAssignedPart,
   isPartOverAssigned,
@@ -11,17 +15,26 @@ function toEditedCellId(chapterId: string, { schoolId, partId }: QuotaCellKey) {
   return `${chapterId}/${schoolId}/${partId}`
 }
 
-export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
-  const [chapters, setChapters] = useState(serverChapters)
-  const [receivedChapters, setReceivedChapters] = useState(serverChapters)
+function isSameSnapshot(left: QuotaSnapshot, right: QuotaSnapshot) {
+  return left.chapters === right.chapters && left.revision === right.revision
+}
+
+export function useQuotaDraft(server: QuotaSnapshot) {
+  const [chapters, setChapters] = useState(server.chapters)
+  const [base, setBase] = useState(server)
+  const [received, setReceived] = useState(server)
   const [editedCellIds, setEditedCellIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   )
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [isAwaitingSavedResponse, setIsAwaitingSavedResponse] = useState(false)
 
-  if (receivedChapters !== serverChapters) {
-    setReceivedChapters(serverChapters)
-    if (!hasUnsavedChanges) setChapters(serverChapters)
+  if (!isSameSnapshot(received, server)) {
+    const isResponseAfterSave = isAwaitingSavedResponse
+    setReceived(server)
+    setIsAwaitingSavedResponse(false)
+    if (!hasUnsavedChanges) setChapters(server.chapters)
+    if (!hasUnsavedChanges || isResponseAfterSave) setBase(server)
   }
 
   const changeQuota = (
@@ -58,6 +71,7 @@ export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
   const markSaved = () => {
     setEditedCellIds(new Set())
     setHasUnsavedChanges(false)
+    setIsAwaitingSavedResponse(true)
   }
 
   const isCellInvalid = (chapterId: string, cell: QuotaCellKey) => {
@@ -70,6 +84,7 @@ export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
 
   return {
     chapters,
+    base,
     canSave,
     changeQuota,
     markAutoAssigned,

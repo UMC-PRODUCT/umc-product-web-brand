@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import { type ChapterQuota } from "./headcountTypes"
+import { type ChapterQuota, type QuotaSnapshot } from "./headcountTypes"
 import { useQuotaDraft } from "./useQuotaDraft"
 
 const OTTER: ChapterQuota = {
@@ -28,15 +28,22 @@ const OTTER: ChapterQuota = {
 
 const AXOLOTL: ChapterQuota = { ...OTTER, chapterId: "axolotl" }
 
-const FIRST_RESPONSE: readonly ChapterQuota[] = [OTTER, AXOLOTL]
-const REFETCHED_RESPONSE: readonly ChapterQuota[] = [AXOLOTL]
+const FIRST_RESPONSE: QuotaSnapshot = {
+  chapters: [OTTER, AXOLOTL],
+  revision: "rev-1",
+}
+const REFETCHED_RESPONSE: QuotaSnapshot = {
+  chapters: [AXOLOTL],
+  revision: "rev-2",
+}
+const LATER_RESPONSE: QuotaSnapshot = { chapters: [OTTER], revision: "rev-3" }
 
 const HA_PM = { schoolId: "ha", partId: "pm" }
 const PA_PM = { schoolId: "pa", partId: "pm" }
 
 function renderDraft() {
-  return renderHook(({ serverChapters }) => useQuotaDraft(serverChapters), {
-    initialProps: { serverChapters: FIRST_RESPONSE },
+  return renderHook(({ server }) => useQuotaDraft(server), {
+    initialProps: { server: FIRST_RESPONSE },
   })
 }
 
@@ -107,16 +114,16 @@ describe("useQuotaDraft 다시 불러온 응답", () => {
   it("고치기 전에 새 응답을 받으면 표를 새 응답으로 바꾼다", () => {
     const { result, rerender } = renderDraft()
 
-    rerender({ serverChapters: REFETCHED_RESPONSE })
+    rerender({ server: REFETCHED_RESPONSE })
 
-    expect(result.current.chapters).toBe(REFETCHED_RESPONSE)
+    expect(result.current.chapters).toBe(REFETCHED_RESPONSE.chapters)
   })
 
   it("고치는 중에 새 응답을 받으면 고친 값을 지킨다", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    rerender({ serverChapters: REFETCHED_RESPONSE })
+    rerender({ server: REFETCHED_RESPONSE })
 
     expect(result.current.chapters).toHaveLength(2)
     expect(result.current.chapters[0]?.rows[0]?.quotaByPart).toEqual({ pm: 4 })
@@ -127,7 +134,7 @@ describe("useQuotaDraft 다시 불러온 응답", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    rerender({ serverChapters: REFETCHED_RESPONSE })
+    rerender({ server: REFETCHED_RESPONSE })
     act(() => result.current.markSaved())
 
     expect(result.current.chapters).toHaveLength(2)
@@ -139,8 +146,69 @@ describe("useQuotaDraft 다시 불러온 응답", () => {
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
     act(() => result.current.markSaved())
-    rerender({ serverChapters: REFETCHED_RESPONSE })
+    rerender({ server: REFETCHED_RESPONSE })
 
-    expect(result.current.chapters).toBe(REFETCHED_RESPONSE)
+    expect(result.current.chapters).toBe(REFETCHED_RESPONSE.chapters)
+  })
+})
+
+describe("useQuotaDraft 기준 응답", () => {
+  it("처음 받은 응답을 기준으로 삼는다", () => {
+    const { result } = renderDraft()
+
+    expect(result.current.base).toBe(FIRST_RESPONSE)
+  })
+
+  it("고치기 전에 새 응답을 받으면 새 응답을 기준으로 삼는다", () => {
+    const { result, rerender } = renderDraft()
+
+    rerender({ server: REFETCHED_RESPONSE })
+
+    expect(result.current.base).toBe(REFETCHED_RESPONSE)
+  })
+
+  it("고치는 중에 새 응답을 받으면 표를 만든 응답을 기준으로 지킨다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    rerender({ server: REFETCHED_RESPONSE })
+
+    expect(result.current.base).toBe(FIRST_RESPONSE)
+  })
+
+  it("저장 뒤 받은 응답은 다시 고치는 중이어도 기준으로 삼고 고친 값은 지킨다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.markSaved())
+    act(() => result.current.changeQuota("otter", PA_PM, 3))
+    rerender({ server: REFETCHED_RESPONSE })
+
+    expect(result.current.base).toBe(REFETCHED_RESPONSE)
+    expect(result.current.chapters[0]?.rows[1]?.quotaByPart).toEqual({ pm: 3 })
+  })
+
+  it("저장 뒤 응답을 받은 다음부터는 고치는 중에 받은 응답을 기준으로 삼지 않는다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.markSaved())
+    rerender({ server: REFETCHED_RESPONSE })
+    act(() => result.current.changeQuota("axolotl", HA_PM, 2))
+    rerender({ server: LATER_RESPONSE })
+
+    expect(result.current.base).toBe(REFETCHED_RESPONSE)
+  })
+
+  it("같은 값으로 새로 만든 응답 객체는 새 응답으로 보지 않는다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.markSaved())
+    rerender({ server: { ...FIRST_RESPONSE } })
+    act(() => result.current.changeQuota("otter", PA_PM, 3))
+    rerender({ server: REFETCHED_RESPONSE })
+
+    expect(result.current.base).toBe(REFETCHED_RESPONSE)
   })
 })

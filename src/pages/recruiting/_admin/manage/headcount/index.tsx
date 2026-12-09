@@ -139,7 +139,7 @@ function HeadcountEditor({ overview, generationTitle }: HeadcountEditorProps) {
   const toast = useToast()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const draft = useQuotaDraft(overview.chapters)
+  const draft = useQuotaDraft(overview)
   const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
   const limitToastIdRef = useRef<string | null>(null)
