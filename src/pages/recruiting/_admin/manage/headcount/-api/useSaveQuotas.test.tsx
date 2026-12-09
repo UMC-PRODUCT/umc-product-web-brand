@@ -1,0 +1,86 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { type ReactNode } from "react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { quotaApi } from "@/api/quota.api"
+import { type RecruitingQuotaSaveV2Request } from "@/api/quota.types"
+
+import { useSaveQuotas } from "./useSaveQuotas"
+
+vi.mock("@/api/quota.api", () => ({
+  quotaApi: { getQuotas: vi.fn(), saveQuotas: vi.fn() },
+}))
+
+const REQUEST: RecruitingQuotaSaveV2Request = {
+  revision: "rev-1",
+  schools: [{ schoolId: 101, plan: 1, design: 1, webPe: 2, mobilePe: 3 }],
+}
+
+function renderSaveQuotas(onSaved: () => void) {
+  const queryClient = new QueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  const view = renderHook(() => useSaveQuotas("7", onSaved), { wrapper })
+  return { ...view, queryClient }
+}
+
+describe("useSaveQuotas", () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("저장에 성공하면 저장 처리를 먼저 하고 그 기수의 TO를 다시 조회한다", async () => {
+    vi.mocked(quotaApi.saveQuotas).mockResolvedValue()
+    const calls: string[] = []
+    const { result, queryClient } = renderSaveQuotas(() => calls.push("saved"))
+    const invalidate = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockImplementation(async () => {
+        calls.push("refetch")
+      })
+
+    await act(() => result.current.mutateAsync(REQUEST))
+
+    expect(quotaApi.saveQuotas).toHaveBeenCalledWith("7", REQUEST)
+    expect(calls).toEqual(["saved", "refetch"])
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["headcount", "7"] })
+  })
+
+  it("다시 조회가 끝날 때까지 저장 중으로 남는다", async () => {
+    vi.mocked(quotaApi.saveQuotas).mockResolvedValue()
+    const { result, queryClient } = renderSaveQuotas(vi.fn())
+    let finishRefetch = () => {}
+    vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefetch = resolve
+        }),
+    )
+
+    act(() => result.current.mutate(REQUEST))
+    await waitFor(() =>
+      expect(queryClient.invalidateQueries).toHaveBeenCalled(),
+    )
+    expect(result.current.isPending).toBe(true)
+
+    act(() => finishRefetch())
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  })
+
+  it("저장에 실패하면 저장 처리도 다시 조회도 하지 않는다", async () => {
+    vi.mocked(quotaApi.saveQuotas).mockRejectedValue(new Error("conflict"))
+    const onSaved = vi.fn()
+    const { result, queryClient } = renderSaveQuotas(onSaved)
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+
+    await act(async () => {
+      await result.current.mutateAsync(REQUEST).catch(() => undefined)
+    })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+})
