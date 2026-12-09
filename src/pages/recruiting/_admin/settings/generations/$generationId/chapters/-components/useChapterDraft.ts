@@ -24,22 +24,44 @@ import {
 } from "./chapterDraft"
 
 export function useChapterDraft(
-  initialChapters: readonly ChapterAssignment[],
-  schools: readonly SchoolSummary[],
+  generationId: string,
+  initialChapters: readonly ChapterAssignment[] | undefined,
+  schools: readonly SchoolSummary[] | undefined,
 ) {
+  const schoolList = schools ?? []
   const validSchoolIds = useMemo(
-    () => new Set(schools.map((school) => school.schoolId)),
-    [schools],
+    () => new Set(schoolList.map((school) => school.schoolId)),
+    [schoolList],
   )
   const validSchoolIdsRef = useRef(validSchoolIds)
   validSchoolIdsRef.current = validSchoolIds
 
+  const isDataReady = initialChapters !== undefined && schools !== undefined
+  const [syncedKey, setSyncedKey] = useState<{
+    generationId: string
+    initialized: boolean
+  }>({
+    generationId,
+    initialized: isDataReady,
+  })
+
   const [state, setState] = useState<ChapterDraftState>(() =>
-    createChapterDraftState(initialChapters, validSchoolIds),
+    createChapterDraftState(initialChapters ?? [], validSchoolIds),
   )
   // React 19에서 setState updater는 렌더 시점으로 지연될 수 있으므로, 동기 반환값(addedKey, removed snapshot) 계산에 최신 상태를 참조한다
   const stateRef = useRef(state)
   stateRef.current = state
+
+  // 기수가 바뀌거나 최초 서버 데이터가 도착하면 편집 기준을 맞춘다. 편집 중 백그라운드 재조회에는 덮어쓰지 않는다
+  if (
+    syncedKey.generationId !== generationId ||
+    (!syncedKey.initialized && isDataReady)
+  ) {
+    setSyncedKey({ generationId, initialized: isDataReady })
+    const next = createChapterDraftState(initialChapters ?? [], validSchoolIds)
+    stateRef.current = next
+    setState(next)
+  }
 
   const handleAddChapter = useCallback((): string => {
     const result = addChapter(stateRef.current)
@@ -102,8 +124,8 @@ export function useChapterDraft(
     [state.draft],
   )
   const { unassigned, assigned } = useMemo(
-    () => partitionSchools(schools, state.draft),
-    [schools, state.draft],
+    () => partitionSchools(schoolList, state.draft),
+    [schoolList, state.draft],
   )
 
   const checkChapterDirty = useCallback(

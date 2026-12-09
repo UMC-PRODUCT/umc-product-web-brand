@@ -24,6 +24,9 @@ import { type DraftChapter, type RemovedChapterSnapshot } from "./chapterDraft"
 import { SchoolChipOverlay, type SchoolDragData } from "./SchoolChip"
 import { POOL_DROP_ID, SchoolPoolPanel } from "./SchoolPoolPanel"
 
+export const LOADING_CHAPTERS_MESSAGE = "지부 정보를 불러오고 있어요."
+export const CHAPTERS_ERROR_MESSAGE =
+  "지부 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
 export const CHAPTER_DELETED_MESSAGE = "지부가 삭제되었어요."
 export const CHAPTER_DUPLICATE_MESSAGE = "이미 있는 지부 이름이에요."
 export const CHAPTER_SAVE_FAILED_MESSAGE =
