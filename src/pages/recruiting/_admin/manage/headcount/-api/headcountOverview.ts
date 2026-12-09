@@ -45,14 +45,18 @@ function toPartCounts(counts: TrackCounts): PartApplicantCount[] {
   }))
 }
 
+export function toQuotaByPart(counts: TrackCounts): Record<string, number> {
+  return Object.fromEntries(
+    QUOTA_PARTS.map(({ track }) => [track, Number(counts[track])]),
+  )
+}
+
 function toSchoolRow(school: SchoolQuotaResponse): SchoolQuotaRow {
   return {
     schoolId: school.schoolId,
     schoolName: school.schoolName,
     hasApplicants: ASSUME_SCHOOL_HAS_APPLICANTS,
-    quotaByPart: Object.fromEntries(
-      QUOTA_PARTS.map(({ track }) => [track, Number(school[track])]),
-    ),
+    quotaByPart: toQuotaByPart(school),
   }
 }
 
