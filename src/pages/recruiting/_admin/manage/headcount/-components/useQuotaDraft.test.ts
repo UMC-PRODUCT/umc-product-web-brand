@@ -123,15 +123,23 @@ describe("useQuotaDraft", () => {
     expect(result.current.canSave).toBe(true)
   })
 
-  it("자동 배정은 고른 지부의 상태만 바꾸고 고친 값은 그대로 저장할 수 있다", () => {
+  it("자동 배정은 고른 지부의 값과 상태만 바꾸고 다른 지부에서 고친 값은 그대로 둔다", () => {
     const { result } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markAutoAssigned(["axolotl"]))
+    act(() =>
+      result.current.applyAutoAssignment([
+        { chapterId: "axolotl", quotaBySchoolId: new Map([["ka", { pm: 3 }]]) },
+      ]),
+    )
 
-    expect(result.current.chapters.map(({ status }) => status)).toEqual([
-      "manual",
-      "auto",
+    const [otter, axolotl] = result.current.chapters
+    expect(otter?.status).toBe("manual")
+    expect(otter?.rows[0]?.quotaByPart).toEqual({ pm: 4 })
+    expect(axolotl?.status).toBe("auto")
+    expect(axolotl?.rows.map(({ quotaByPart }) => quotaByPart)).toEqual([
+      { pm: 3 },
+      { pm: 5 },
     ])
     expect(result.current.canSave).toBe(true)
   })
@@ -161,10 +169,14 @@ describe("useQuotaDraft 저장 버튼", () => {
     expect(result.current.canSave).toBe(false)
   })
 
-  it("자동 배정으로 상태만 바뀌면 저장할 수 없다", () => {
+  it("자동 배정 결과가 받은 값과 같으면 상태만 바뀌고 저장할 수 없다", () => {
     const { result } = renderDraft()
 
-    act(() => result.current.markAutoAssigned(["otter"]))
+    act(() =>
+      result.current.applyAutoAssignment([
+        { chapterId: "otter", quotaBySchoolId: new Map([["ha", { pm: 5 }]]) },
+      ]),
+    )
 
     expect(result.current.chapters[0]?.status).toBe("auto")
     expect(result.current.canSave).toBe(false)
