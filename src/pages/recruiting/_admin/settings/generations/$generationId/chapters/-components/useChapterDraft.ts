@@ -37,15 +37,15 @@ export function useChapterDraft(
   const [state, setState] = useState<ChapterDraftState>(() =>
     createChapterDraftState(initialChapters, validSchoolIds),
   )
+  // React 19에서 setState updater는 렌더 시점으로 지연될 수 있으므로, 동기 반환값(addedKey, removed snapshot) 계산에 최신 상태를 참조한다
+  const stateRef = useRef(state)
+  stateRef.current = state
 
   const handleAddChapter = useCallback((): string => {
-    let addedKey = ""
-    setState((current) => {
-      const result = addChapter(current)
-      addedKey = result.addedKey
-      return result.state
-    })
-    return addedKey
+    const result = addChapter(stateRef.current)
+    stateRef.current = result.state
+    setState(result.state)
+    return result.addedKey
   }, [])
 
   const handleRenameChapter = useCallback((key: string, name: string) => {
@@ -63,13 +63,10 @@ export function useChapterDraft(
 
   const handleRemoveChapter = useCallback(
     (key: string): RemovedChapterSnapshot | null => {
-      let snapshot: RemovedChapterSnapshot | null = null
-      setState((current) => {
-        const result = removeChapter(current, key)
-        snapshot = result.removed
-        return result.state
-      })
-      return snapshot
+      const result = removeChapter(stateRef.current, key)
+      stateRef.current = result.state
+      setState(result.state)
+      return result.removed
     },
     [],
   )
