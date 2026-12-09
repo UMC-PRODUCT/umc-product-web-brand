@@ -282,7 +282,7 @@ describe("SchoolInfoForm 초기화와 삭제", () => {
 })
 
 describe("SchoolInfoForm 읽기 전용과 로고 업로드", () => {
-  it("읽기 전용이면 이름·링크를 텍스트로, 로고를 이미지로 보여 주고 메모만 readOnly 입력이며 초기화·저장이 비활성이다", () => {
+  it("읽기 전용이면 이름·링크를 텍스트로, 로고를 이미지로 보여 주고 메모는 비활성 입력이며 초기화·저장이 비활성이다", () => {
     renderForm({
       mode: "edit",
       initialValues: {
@@ -295,7 +295,7 @@ describe("SchoolInfoForm 읽기 전용과 로고 업로드", () => {
 
     // 메모 TextArea 외에는 텍스트 입력칸과 파일 입력칸이 없다
     expect(screen.getAllByRole("textbox")).toHaveLength(1)
-    expect(textbox("메모 사항")).toHaveAttribute("readonly")
+    expect(textbox("메모 사항")).toBeDisabled()
     expect(textbox("메모 사항")).toHaveValue(EDIT_VALUES.memo)
     expect(document.querySelector("input[type='file']")).toBeNull()
 
@@ -333,14 +333,18 @@ describe("SchoolInfoForm 읽기 전용과 로고 업로드", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("읽기 전용에서 로고가 null이면 로고 이미지를 렌더링하지 않는다", () => {
+  it("읽기 전용에서 로고가 null이면 로고 없음 자리 표시자를 렌더링한다", () => {
     renderForm({
       mode: "edit",
       initialValues: { ...EDIT_VALUES, logoUrl: null },
       canEdit: false,
     })
 
-    expect(screen.queryByRole("img")).not.toBeInTheDocument()
+    const placeholder = screen.getByRole("img", {
+      name: "등록된 로고가 없어요",
+    })
+    expect(placeholder).toBeVisible()
+    expect(placeholder.tagName).toBe("DIV")
   })
 
   it("허용하지 않는 형식의 로고 파일은 거부 토스트를 띄운다", async () => {
@@ -395,6 +399,57 @@ describe("SchoolInfoForm 읽기 전용과 로고 업로드", () => {
     fireEvent.change(logoFileInput(), { target: { files: [third] } })
     unmount()
     expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-logo-3")
+  })
+
+  it("onSubmit 안에서 이동으로 폼이 언마운트되어도 제출한 로고 object URL은 해제하지 않는다", async () => {
+    let unmountForm: (() => void) | undefined
+    const onSubmit = vi.fn(async () => {
+      // 실제 라우트는 onSubmit 안에서 목록으로 이동해 await 완료 전에 폼이 언마운트된다
+      unmountForm?.()
+    })
+    const { unmount } = renderForm({
+      initialValues: { ...EDIT_VALUES, logoUrl: null },
+      mode: "edit",
+      onSubmit,
+    })
+    unmountForm = unmount
+
+    const logo = new File(["logo"], "logo.png", { type: "image/png" })
+    fireEvent.change(logoFileInput(), { target: { files: [logo] } })
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ logoUrl: "blob:mock-logo-1" }),
+      ),
+    )
+    expect(
+      screen.queryByRole("button", { name: "저장" }),
+    ).not.toBeInTheDocument()
+    expect(revokeObjectURLMock).not.toHaveBeenCalledWith("blob:mock-logo-1")
+  })
+
+  it("저장에 실패한 뒤 언마운트하면 직접 만든 로고 object URL을 그대로 해제한다", async () => {
+    const { unmount } = renderForm({
+      initialValues: { ...EDIT_VALUES, logoUrl: null },
+      mode: "edit",
+      onSubmit: vi.fn(async () => {
+        throw new Error("save failed")
+      }),
+    })
+
+    const logo = new File(["logo"], "logo.png", { type: "image/png" })
+    fireEvent.change(logoFileInput(), { target: { files: [logo] } })
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    expect(
+      await screen.findByText(SCHOOL_SAVE_FAILED_MESSAGE, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeVisible()
+
+    unmount()
+    expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-logo-1")
   })
 
   it("이미지 변경 버튼을 누르면 로고 파일 선택 창을 연다", () => {

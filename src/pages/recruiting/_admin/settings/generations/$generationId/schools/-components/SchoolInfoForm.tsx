@@ -48,7 +48,7 @@ export const SCHOOL_TOAST_WIDTH = 400
 interface SchoolInfoFormProps {
   mode: "create" | "edit"
   initialValues: SchoolFormValues
-  // false면 다른 학교 상세(Figma 2032:257628) 읽기 전용 상태. 이름·링크는 텍스트, 로고는 이미지, 메모만 readOnly TextArea로 보여 준다
+  // false면 다른 학교 상세(Figma 2032:257628) 읽기 전용 상태. 이름·링크는 텍스트, 로고는 이미지, 메모는 비활성 TextArea로 보여 준다
   canEdit: boolean
   // 수정 화면에서 중앙 운영진 등 삭제 권한이 있을 때만 학교 삭제 버튼을 보여 준다
   canDelete?: boolean
@@ -192,9 +192,16 @@ export function SchoolInfoForm({
     }
 
     setPending("save")
+    // 라우트가 onSubmit 안에서 목록으로 이동하면 await 완료 전에 폼이 언마운트되므로, 호출 전에 소유권을 넘겨 언마운트 정리가 object URL을 해제하지 못하게 막는다
+    const submittedObjectUrl = createdObjectUrlRef.current
+    createdObjectUrlRef.current = null
     try {
       await onSubmit(toSchoolInput(values))
     } catch (error) {
+      // 저장에 실패하면 소유권을 되돌려 이후 교체·삭제·초기화·언마운트 시 해제한다
+      if (submittedObjectUrl && createdObjectUrlRef.current === null) {
+        createdObjectUrlRef.current = submittedObjectUrl
+      }
       // Figma Toast Bottom Type=Error: 중복 학교명 또는 일반 저장 실패 알림
       toast.show({
         message: getSaveErrorMessage(error),
@@ -252,7 +259,8 @@ export function SchoolInfoForm({
               title="학교 이름"
             />
             {readOnly ? (
-              <dl className="flex flex-col gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-32)">
+              /* Figma 읽기 전용 행 높이 44, 행 사이 간격 0 */
+              <dl className="flex flex-col px-(--umc-spacing-padding-32)">
                 <ReadOnlyRow label="공식 이름" value={values.schoolName} />
                 <ReadOnlyRow label="약칭" value={values.shortName} />
               </dl>
@@ -313,15 +321,22 @@ export function SchoolInfoForm({
               title="학교 대표 로고"
             />
             {readOnly ? (
-              values.logoUrl ? (
-                <div className="px-(--umc-spacing-padding-32) py-(--umc-spacing-padding-6)">
+              <div className="px-(--umc-spacing-padding-32) py-(--umc-spacing-padding-6)">
+                {values.logoUrl ? (
                   <img
                     alt={`${values.schoolName} 로고`}
                     className="size-[120px] rounded-(--umc-radius-14) object-cover"
                     src={values.logoUrl}
                   />
-                </div>
-              ) : null
+                ) : (
+                  /* 로고는 필수라 실제 데이터에는 항상 있지만 목 데이터처럼 비어 있으면 120×120 자리 표시자를 보여 준다 */
+                  <div
+                    aria-label="등록된 로고가 없어요"
+                    className="size-[120px] rounded-(--umc-radius-14) bg-fill-neutral-medium-100"
+                    role="img"
+                  />
+                )}
+              </div>
             ) : (
               <div className="flex items-center gap-(--umc-spacing-gap-16) px-(--umc-spacing-padding-32)">
                 {/* Figma 로고 업로드 영역 상하 여백 6 */}
@@ -334,7 +349,14 @@ export function SchoolInfoForm({
                       errors.logoUrl &&
                         "outline-(color:--umc-color-border-error-medium-300) outline-2 outline-offset-2",
                     )}
-                    description="PNG, SVG 형식의 5MB 이하 파일"
+                    // Figma 로고 업로더 안내 문구 줄바꿈("PNG, SVG 형식의" / "5MB 이하 파일")에 맞춘다
+                    description={
+                      <>
+                        PNG, SVG 형식의
+                        <br />
+                        5MB 이하 파일
+                      </>
+                    }
                     disabled={pending !== null}
                     label="클릭 후 업로드"
                     maxSize={SCHOOL_LOGO_MAX_SIZE}
@@ -348,10 +370,14 @@ export function SchoolInfoForm({
                   />
                 </div>
                 <div className="flex flex-col gap-(--umc-spacing-gap-16)">
-                  <FieldCaption id={ids.logoHelp}>
-                    * PNG, SVG 형식의 5MB 이하 파일만 올릴 수 있습니다.
-                    <br />
-                    투명한 배경의 이미지를 권장합니다.
+                  {/* Figma 로고 안내 캡션: 둘째 줄이 "* " 뒤 글자 시작선에 맞춰지도록 내어쓰기한다 */}
+                  <FieldCaption className="flex" id={ids.logoHelp}>
+                    <span className="shrink-0 whitespace-pre">{"* "}</span>
+                    <span>
+                      PNG, SVG 형식의 5MB 이하 파일만 올릴 수 있습니다.
+                      <br />
+                      투명한 배경의 이미지를 권장합니다.
+                    </span>
                   </FieldCaption>
                   <div className="flex items-center gap-(--umc-spacing-gap-12)">
                     <Button
@@ -399,7 +425,8 @@ export function SchoolInfoForm({
               title="외부 링크 (선택)"
             />
             {readOnly ? (
-              <dl className="flex flex-col gap-(--umc-spacing-gap-12) px-[34px]">
+              /* Figma 읽기 전용 행 높이 44, 행 사이 간격 0 (외부 링크 필드 그룹 좌우 여백 34) */
+              <dl className="flex flex-col px-[34px]">
                 <ReadOnlyRow
                   label="Instagram"
                   lang="en"
@@ -481,14 +508,15 @@ export function SchoolInfoForm({
               title="메모 사항"
             />
             <div className="px-(--umc-spacing-padding-32)">
+              {/* Figma 다른 학교 상세(2032:257628) 메모는 회색 배경과 글자 수 카운터가 보이는 비활성 모양이다. 디자인 시스템 TextArea는 readOnly일 때 카운터를 숨기고 배경이 바뀌지 않아 disabled로 맞춘다 */}
               <TextArea
                 aria-label="메모 사항"
+                disabled={readOnly}
                 maxLength={SCHOOL_MEMO_MAX_LENGTH}
                 onChange={(event) =>
                   handleTextChange("memo", event.target.value)
                 }
                 placeholder="작성하세요"
-                readOnly={readOnly}
                 value={values.memo}
               />
             </div>
@@ -601,10 +629,10 @@ interface ReadOnlyRowProps {
   value: string
 }
 
-// Figma 다른 학교 상세(2032:257628) 읽기 전용 행: 라벨(72px, text-neutral-weak-500) + 간격 24 + 값(Body/1-Medium, #0f1010 → text-neutral-default-900)
+// Figma 읽기 전용 행 높이 44, 행 사이 간격 0: 다른 학교 상세(2032:257628) 라벨(72px, text-neutral-weak-500) + 간격 24 + 값(Body/1-Medium, #0f1010 → text-neutral-default-900)
 function ReadOnlyRow({ label, lang, value }: ReadOnlyRowProps) {
   return (
-    <div className="flex items-center gap-(--umc-spacing-gap-24)">
+    <div className="flex min-h-[44px] items-center gap-(--umc-spacing-gap-24)">
       <dt
         className="w-[72px] shrink-0 text-body-1-medium text-neutral-weak-500"
         lang={lang}
