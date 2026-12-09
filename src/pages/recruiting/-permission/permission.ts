@@ -82,64 +82,6 @@ export function getHeadcountScope(viewer: Viewer): HeadcountScope {
     : { kind: "none" }
 }
 
-export interface HeadcountTarget {
-  chapterId: string
-  schoolId: string
-}
-
-function assignmentCanEditHeadcount(
-  assignment: RoleAssignment,
-  target: HeadcountTarget,
-): boolean {
-  switch (assignment.role) {
-    case "SUPER_ADMIN":
-    case "HQ_LEAD":
-      return true
-    case "HQ_ADMIN":
-      return false
-    case "CHAPTER_ADMIN":
-      return assignment.chapterId === target.chapterId
-    case "SCHOOL_ADMIN":
-    case "SCHOOL_STAFF":
-      return assignment.schoolId === target.schoolId
-  }
-}
-
-export function canEditHeadcount(
-  viewer: Viewer,
-  target: HeadcountTarget,
-): boolean {
-  return viewer.assignments.some((assignment) =>
-    assignmentCanEditHeadcount(assignment, target),
-  )
-}
-
-function assignmentCanAutoAssignHeadcount(
-  assignment: RoleAssignment,
-  chapterId: string,
-): boolean {
-  switch (assignment.role) {
-    case "SUPER_ADMIN":
-    case "HQ_LEAD":
-      return true
-    case "CHAPTER_ADMIN":
-      return assignment.chapterId === chapterId
-    case "HQ_ADMIN":
-    case "SCHOOL_ADMIN":
-    case "SCHOOL_STAFF":
-      return false
-  }
-}
-
-export function canAutoAssignHeadcount(
-  viewer: Viewer,
-  chapterId: string,
-): boolean {
-  return viewer.assignments.some((assignment) =>
-    assignmentCanAutoAssignHeadcount(assignment, chapterId),
-  )
-}
-
 function assignmentCanEditSchool(
   assignment: RoleAssignment,
   schoolId: string,

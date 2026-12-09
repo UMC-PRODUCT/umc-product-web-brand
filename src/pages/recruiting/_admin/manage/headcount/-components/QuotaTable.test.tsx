@@ -128,6 +128,21 @@ describe("QuotaTable", () => {
       screen.queryByRole("columnheader", { name: "합계 인원" }),
     ).not.toBeInTheDocument()
   })
+
+  it("지부에 지원자가 없으면 학교가 있어도 학교 수와 안내 문구만 보여 준다", () => {
+    renderTable({
+      parts: PARTS.map((part) => ({ ...part, applicantCount: 0 })),
+      isRowEditable: () => true,
+      onQuotaChange: vi.fn(),
+    })
+
+    expect(screen.getByText("총 2개 학교")).toBeInTheDocument()
+    expect(screen.getByText(EMPTY_CHAPTER_MESSAGE)).toBeInTheDocument()
+    expect(
+      screen.queryByRole("row", { name: /^가국대/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+  })
 })
 
 describe("parseQuotaInput", () => {

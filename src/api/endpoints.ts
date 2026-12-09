@@ -6,4 +6,7 @@ export const ENDPOINTS = {
     // 내 종합 정보 (MemberSummaryV2Response). 역할·소속 판단에 쓴다
     me: "/member/me",
   },
+  quota: {
+    list: (gisuId: string) => `/recruiting/admin/gisus/${gisuId}/quotas`,
+  },
 } as const

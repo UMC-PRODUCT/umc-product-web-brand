@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  canAutoAssignHeadcount,
-  canEditHeadcount,
   canEditSchool,
   canViewPage,
   getHeadcountScope,
@@ -12,16 +10,8 @@ import {
 import { type RoleAssignment, type Viewer } from "./roles"
 
 const OWN_CHAPTER = "chapter-own"
-const OTHER_CHAPTER = "chapter-other"
 const OWN_SCHOOL = "school-own"
 const OTHER_SCHOOL = "school-other"
-
-const ownSchoolInOwnChapter = { chapterId: OWN_CHAPTER, schoolId: OWN_SCHOOL }
-const otherSchoolInOwnChapter = {
-  chapterId: OWN_CHAPTER,
-  schoolId: OTHER_SCHOOL,
-}
-const otherChapter = { chapterId: OTHER_CHAPTER, schoolId: OTHER_SCHOOL }
 
 function viewerOf(...assignments: RoleAssignment[]): Viewer {
   return { assignments }
@@ -95,54 +85,6 @@ describe("getHeadcountScope", () => {
   })
 })
 
-describe("canEditHeadcount", () => {
-  it.each([
-    ["SUPER_ADMIN", superAdmin],
-    ["HQ_LEAD", hqLead],
-  ])("%s는 모든 지부의 인원을 고칠 수 있다", (_, viewer) => {
-    expect(canEditHeadcount(viewer, otherChapter)).toBe(true)
-  })
-
-  it("HQ_ADMIN은 모든 지부를 읽기만 한다", () => {
-    expect(canEditHeadcount(hqAdmin, ownSchoolInOwnChapter)).toBe(false)
-  })
-
-  it("CHAPTER_ADMIN은 본인 지부의 모든 학교를 고치고 다른 지부는 읽기만 한다", () => {
-    expect(canEditHeadcount(chapterAdmin, otherSchoolInOwnChapter)).toBe(true)
-    expect(canEditHeadcount(chapterAdmin, otherChapter)).toBe(false)
-  })
-
-  it.each([
-    ["SCHOOL_ADMIN", schoolAdmin],
-    ["SCHOOL_STAFF", schoolStaff],
-  ])("%s는 본인 학교만 고친다", (_, viewer) => {
-    expect(canEditHeadcount(viewer, ownSchoolInOwnChapter)).toBe(true)
-    expect(canEditHeadcount(viewer, otherSchoolInOwnChapter)).toBe(false)
-  })
-})
-
-describe("canAutoAssignHeadcount", () => {
-  it.each([
-    ["SUPER_ADMIN", superAdmin],
-    ["HQ_LEAD", hqLead],
-  ])("%s는 모든 지부를 자동 배정할 수 있다", (_, viewer) => {
-    expect(canAutoAssignHeadcount(viewer, OTHER_CHAPTER)).toBe(true)
-  })
-
-  it("CHAPTER_ADMIN은 본인 지부만 자동 배정할 수 있다", () => {
-    expect(canAutoAssignHeadcount(chapterAdmin, OWN_CHAPTER)).toBe(true)
-    expect(canAutoAssignHeadcount(chapterAdmin, OTHER_CHAPTER)).toBe(false)
-  })
-
-  it.each([
-    ["HQ_ADMIN", hqAdmin],
-    ["SCHOOL_ADMIN", schoolAdmin],
-    ["SCHOOL_STAFF", schoolStaff],
-  ])("%s는 자동 배정할 수 없다", (_, viewer) => {
-    expect(canAutoAssignHeadcount(viewer, OWN_CHAPTER)).toBe(false)
-  })
-})
-
 describe("겸직", () => {
   it("지부장이 학교 회장을 겸해도 모집 인원 범위가 학교로 좁아지지 않는다", () => {
     const viewer = viewerOf(
@@ -151,21 +93,6 @@ describe("겸직", () => {
     )
 
     expect(getHeadcountScope(viewer)).toEqual({ kind: "all" })
-    expect(canEditHeadcount(viewer, otherSchoolInOwnChapter)).toBe(true)
-    expect(canAutoAssignHeadcount(viewer, OWN_CHAPTER)).toBe(true)
-  })
-
-  it("지부장이 중앙운영국을 겸하면 모든 지부를 보지만 편집과 자동 배정은 본인 지부만 한다", () => {
-    const viewer = viewerOf(
-      { role: "CHAPTER_ADMIN", chapterId: OWN_CHAPTER },
-      { role: "HQ_ADMIN" },
-    )
-
-    expect(getHeadcountScope(viewer)).toEqual({ kind: "all" })
-    expect(canEditHeadcount(viewer, otherSchoolInOwnChapter)).toBe(true)
-    expect(canEditHeadcount(viewer, otherChapter)).toBe(false)
-    expect(canAutoAssignHeadcount(viewer, OWN_CHAPTER)).toBe(true)
-    expect(canAutoAssignHeadcount(viewer, OTHER_CHAPTER)).toBe(false)
   })
 })
 
