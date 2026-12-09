@@ -39,3 +39,22 @@ export interface RecruitingQuotaSaveV2Request {
   revision: string | null
   schools: SchoolQuotaEntry[]
 }
+
+export interface RecruitingQuotaPreviewV2Request {
+  chapterId: number | null
+}
+
+export interface SchoolQuotaPreviewResponse extends TrackCounts {
+  schoolId: string
+  schoolName: string
+}
+
+export interface ChapterQuotaPreviewResponse {
+  chapterId: string
+  chapterName: string
+  schools: SchoolQuotaPreviewResponse[]
+}
+
+export interface RecruitingQuotaPreviewV2Response {
+  chapters: ChapterQuotaPreviewResponse[]
+}

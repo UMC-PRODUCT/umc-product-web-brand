@@ -12,5 +12,7 @@ export const ENDPOINTS = {
   quota: {
     list: quotasPath,
     save: quotasPath,
+    previews: (gisuId: string) =>
+      `/recruiting/admin/gisus/${gisuId}/quota-previews`,
   },
 } as const

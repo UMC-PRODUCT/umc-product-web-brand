@@ -4,7 +4,9 @@ import { api } from "./client"
 import { quotaApi } from "./quota.api"
 import { type RecruitingQuotaSaveV2Request } from "./quota.types"
 
-vi.mock("./client", () => ({ api: { get: vi.fn(), patch: vi.fn() } }))
+vi.mock("./client", () => ({
+  api: { get: vi.fn(), patch: vi.fn(), post: vi.fn() },
+}))
 
 describe("quotaApi.saveQuotas", () => {
   beforeEach(() => {
@@ -27,6 +29,30 @@ describe("quotaApi.saveQuotas", () => {
     expect(api.patch).toHaveBeenCalledWith(
       "/recruiting/admin/gisus/7/quotas",
       request,
+    )
+  })
+})
+
+describe("quotaApi.previewQuotas", () => {
+  beforeEach(() => {
+    vi.stubEnv("VITE_API_MOCK", "false")
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.clearAllMocks()
+  })
+
+  it("기수의 자동 배정안 경로로 지부 id를 POST하고 결과를 돌려준다", async () => {
+    const result = { chapters: [] }
+    vi.mocked(api.post).mockResolvedValue({ data: { result } })
+
+    await expect(quotaApi.previewQuotas("7", { chapterId: 42 })).resolves.toBe(
+      result,
+    )
+    expect(api.post).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus/7/quota-previews",
+      { chapterId: 42 },
     )
   })
 })
