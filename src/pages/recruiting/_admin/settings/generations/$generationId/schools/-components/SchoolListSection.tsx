@@ -1,10 +1,7 @@
 import { Pagination, SegmentedControl } from "@umc-product/react"
 
 import { type SchoolSummary } from "@/api/school.types"
-import {
-  canEditSchool,
-  getSettingsAccess,
-} from "@/pages/recruiting/-permission/permission"
+import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { type Viewer } from "@/pages/recruiting/-permission/roles"
 
 import { SchoolCard } from "./SchoolCard"
@@ -22,6 +19,7 @@ export const SCHOOLS_ERROR_MESSAGE =
 export const EMPTY_SCHOOLS_MESSAGE = "검색한 학교가 없어요."
 
 interface SchoolListSectionProps {
+  generationId: string
   schools: readonly SchoolSummary[]
   viewer: Viewer
   search: SchoolSearch
@@ -29,10 +27,10 @@ interface SchoolListSectionProps {
   isError?: boolean
   onSearchChange: (next: SchoolSearch) => void
   onCreateSchool?: () => void
-  onEditSchool?: (school: SchoolSummary) => void
 }
 
 export function SchoolListSection({
+  generationId,
   schools,
   viewer,
   search,
@@ -40,7 +38,6 @@ export function SchoolListSection({
   isError = false,
   onSearchChange,
   onCreateSchool,
-  onEditSchool,
 }: SchoolListSectionProps) {
   const canCreate = getSettingsAccess(viewer, "schools") === "edit"
   const {
@@ -113,11 +110,7 @@ export function SchoolListSection({
             >
               {pageSchools.map((school) => (
                 <li key={school.schoolId}>
-                  <SchoolCard
-                    canEdit={canEditSchool(viewer, school.schoolId)}
-                    onEdit={onEditSchool}
-                    school={school}
-                  />
+                  <SchoolCard generationId={generationId} school={school} />
                 </li>
               ))}
             </ul>

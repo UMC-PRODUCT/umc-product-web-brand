@@ -186,14 +186,12 @@ describe("학교 목록 이동 연결", () => {
     expect(router.state.location.searchStr).toBe("")
   })
 
-  it("학교 수정 버튼을 누르면 검색 쿼리 없이 해당 학교 상세로 이동한다", async () => {
+  it("학교 카드를 누르면 검색 쿼리 없이 해당 학교 상세로 이동한다", async () => {
     const router = await renderAt(`${SCHOOLS_PATH}?q=숙명`, [
       { role: "HQ_LEAD" },
     ])
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "숙명여자대학교 수정" }),
-    )
+    fireEvent.click(await screen.findByRole("link", { name: /숙명여자대학교/ }))
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`${SCHOOLS_PATH}/101`)
     })
