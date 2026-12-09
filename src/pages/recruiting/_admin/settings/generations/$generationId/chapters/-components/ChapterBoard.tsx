@@ -185,8 +185,8 @@ export function ChapterBoard({
   }
 
   const boardContent = (
-    /* Figma 1714:353764 참여 학교 패널(280) + 간격 8 + 지부 카드 목록 */
-    <div className="flex items-start gap-(--umc-spacing-gap-8)">
+    /* Figma 1705:348288 참여 학교 패널(280) + 간격 16 + 지부 카드 목록 */
+    <div className="flex items-start gap-(--umc-spacing-gap-16)">
       <SchoolPoolPanel
         assignedChapterKeyBySchoolId={assignedChapterKeyBySchoolId}
         assignedSchools={assignedSchools}

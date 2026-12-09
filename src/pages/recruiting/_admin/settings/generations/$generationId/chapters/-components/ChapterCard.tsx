@@ -105,9 +105,10 @@ export function ChapterCard({
                 초기화
               </TextButton>
             )}
-            {/* Figma 1705:350727 Icon Button: Neutral Weak Sm (24x24, radius 6, icon 20) */}
+            {/* Figma 1705:350727 Icon Button: Neutral Weak Sm (24x24, radius 6, icon 20), Figma 랜딩 인스턴스 값: 배경 없음, 아이콘 Icon/Neutral/Weak-400 */}
             <IconButton
               aria-label={`${accessibleName} 삭제`}
+              className="[--umc-icon-button-bg:transparent] [--umc-icon-button-fg:var(--umc-color-icon-neutral-weak-400)]"
               color="neutral"
               disabled={!canEdit}
               icon={<TrashIcon />}
