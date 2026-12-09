@@ -30,3 +30,12 @@ export interface RecruitingQuotaV2Response {
   editableSchoolIds: string[]
   autoAssignableChapterIds: string[]
 }
+
+export interface SchoolQuotaEntry extends Record<QuotaTrack, number> {
+  schoolId: number
+}
+
+export interface RecruitingQuotaSaveV2Request {
+  revision: string | null
+  schools: SchoolQuotaEntry[]
+}

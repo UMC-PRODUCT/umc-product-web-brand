@@ -1,7 +1,10 @@
 import { api } from "./client"
 import { ENDPOINTS } from "./endpoints"
-import { createMockQuotaOverview } from "./quota.mock"
-import { type RecruitingQuotaV2Response } from "./quota.types"
+import { createMockQuotaOverview, saveMockQuotas } from "./quota.mock"
+import {
+  type RecruitingQuotaSaveV2Request,
+  type RecruitingQuotaV2Response,
+} from "./quota.types"
 import { type ApiResponse } from "./response"
 
 export const quotaApi = {
@@ -12,5 +15,16 @@ export const quotaApi = {
       ENDPOINTS.quota.list(gisuId),
     )
     return data.result
+  },
+
+  saveQuotas: async (
+    gisuId: string,
+    request: RecruitingQuotaSaveV2Request,
+  ): Promise<void> => {
+    if (import.meta.env.VITE_API_MOCK === "true") {
+      saveMockQuotas(request)
+      return
+    }
+    await api.patch(ENDPOINTS.quota.save(gisuId), request)
   },
 }
