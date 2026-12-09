@@ -47,7 +47,11 @@ describe("toViewer", () => {
     ["CENTRAL_VICE_PRESIDENT", "CENTRAL", { role: "HQ_LEAD" }],
     ["CENTRAL_OPERATING_TEAM_MEMBER", "CENTRAL", { role: "HQ_ADMIN" }],
     ["CENTRAL_EDUCATION_TEAM_MEMBER", "CENTRAL", { role: "HQ_ADMIN" }],
-    ["CHAPTER_PRESIDENT", "CHAPTER", { role: "CHAPTER_ADMIN", chapterId: "7" }],
+    [
+      "CHAPTER_PRESIDENT",
+      "CHAPTER",
+      { role: "CHAPTER_ADMIN", chapterId: "7", schoolId: "10" },
+    ],
     ["SCHOOL_PRESIDENT", "SCHOOL", { role: "SCHOOL_ADMIN", schoolId: "7" }],
     [
       "SCHOOL_VICE_PRESIDENT",
@@ -61,6 +65,20 @@ describe("toViewer", () => {
     )
 
     expect(viewer.assignments).toEqual([expected])
+  })
+
+  it("소속 학교가 없으면 지부장 역할에 학교를 붙이지 않는다", () => {
+    const viewer = toViewer(
+      myInfo({
+        schoolId: null,
+        challengerRoles: [role("CHAPTER_PRESIDENT", "CHAPTER", "3")],
+      }),
+    )
+
+    expect(viewer.assignments[0]).toStrictEqual({
+      role: "CHAPTER_ADMIN",
+      chapterId: "3",
+    })
   })
 
   it("교내 파트장은 역할이 정해질 때까지 권한을 주지 않는다", () => {
@@ -92,7 +110,7 @@ describe("toViewer", () => {
 
     expect(viewer.assignments).toEqual([
       { role: "SUPER_ADMIN" },
-      { role: "CHAPTER_ADMIN", chapterId: "3" },
+      { role: "CHAPTER_ADMIN", chapterId: "3", schoolId: "10" },
       { role: "SCHOOL_ADMIN", schoolId: "10" },
     ])
   })

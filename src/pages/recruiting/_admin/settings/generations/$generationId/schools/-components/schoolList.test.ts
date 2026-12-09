@@ -89,6 +89,26 @@ describe("extractChapters", () => {
       { chapterId: "c3", chapterName: "쿼카" },
     ])
   })
+
+  it("지부가 없는 신규 학교는 지부 탭에서 제외한다", () => {
+    const withUnassigned: readonly SchoolSummary[] = [
+      ...SAMPLE_SCHOOLS,
+      {
+        schoolId: "5",
+        schoolName: "신규대학교",
+        chapterId: null,
+        chapterName: null,
+        memberCount: 0,
+        logoUrl: null,
+      },
+    ]
+
+    expect(extractChapters(withUnassigned)).toEqual([
+      { chapterId: "c1", chapterName: "수달" },
+      { chapterId: "c2", chapterName: "캥거루" },
+      { chapterId: "c3", chapterName: "쿼카" },
+    ])
+  })
 })
 
 describe("filterSchools", () => {
@@ -142,6 +162,38 @@ describe("sortSchools", () => {
       "수달:중앙대학교",
       "캥거루:가천대학교",
       "쿼카:한양대학교 ERICA",
+    ])
+  })
+
+  it("지부 순 정렬에서 지부가 없는 학교는 뒤로 보내고 학교 이름 순으로 정렬한다", () => {
+    const withUnassigned: readonly SchoolSummary[] = [
+      {
+        schoolId: "6",
+        schoolName: "하늘대학교",
+        chapterId: null,
+        chapterName: null,
+        memberCount: 0,
+        logoUrl: null,
+      },
+      ...SAMPLE_SCHOOLS,
+      {
+        schoolId: "5",
+        schoolName: "가나다대학교",
+        chapterId: null,
+        chapterName: null,
+        memberCount: 0,
+        logoUrl: null,
+      },
+    ]
+
+    const sorted = sortSchools(withUnassigned, "chapter")
+    expect(sorted.map((school) => school.schoolName)).toEqual([
+      "숙명여자대학교",
+      "중앙대학교",
+      "가천대학교",
+      "한양대학교 ERICA",
+      "가나다대학교",
+      "하늘대학교",
     ])
   })
 

@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest"
+
+import { type SchoolDetail } from "@/api/school.types"
+
+import {
+  EMPTY_SCHOOL_FORM,
+  isSchoolFormDirty,
+  SCHOOL_ERROR,
+  type SchoolFormValues,
+  toSchoolFormValues,
+  toSchoolInput,
+  validateSchoolForm,
+} from "./schoolForm"
+
+const VALID: SchoolFormValues = {
+  schoolName: "한국공학대학교",
+  shortName: "한공대",
+  logoUrl: "https://example.com/logo.png",
+  instagramUrl: "https://instagram.com/umc_tuk",
+  youtubeUrl: "https://youtube.com/@umc_tuk",
+  kakaoUrl: "https://open.kakao.com/o/umc_tuk",
+  memo: "11기 신규 참여",
+}
+
+describe("validateSchoolForm", () => {
+  it("필수 항목이 모두 채워져 있으면 오류가 없다", () => {
+    expect(validateSchoolForm(VALID)).toEqual({})
+  })
+
+  it("선택 항목인 외부 링크와 메모는 비어 있거나 임의 문자열이어도 오류가 없다", () => {
+    expect(
+      validateSchoolForm({
+        ...VALID,
+        instagramUrl: "",
+        youtubeUrl: "",
+        kakaoUrl: "",
+        memo: "",
+      }),
+    ).toEqual({})
+    expect(
+      validateSchoolForm({
+        ...VALID,
+        instagramUrl: "@umc_tuk",
+        youtubeUrl: "형식 무관",
+        kakaoUrl: "오픈채팅",
+        memo: "메모",
+      }),
+    ).toEqual({})
+  })
+
+  it("공식 이름과 약칭은 비어 있거나 공백만 있으면 필수 오류다", () => {
+    expect(validateSchoolForm({ ...VALID, schoolName: "" })).toEqual({
+      schoolName: SCHOOL_ERROR.required,
+    })
+    expect(validateSchoolForm({ ...VALID, schoolName: "   " })).toEqual({
+      schoolName: SCHOOL_ERROR.required,
+    })
+    expect(validateSchoolForm({ ...VALID, shortName: "" })).toEqual({
+      shortName: SCHOOL_ERROR.required,
+    })
+    expect(validateSchoolForm({ ...VALID, shortName: "\t \n" })).toEqual({
+      shortName: SCHOOL_ERROR.required,
+    })
+  })
+
+  it("로고가 비어 있으면 필수 오류다", () => {
+    expect(validateSchoolForm({ ...VALID, logoUrl: null })).toEqual({
+      logoUrl: SCHOOL_ERROR.required,
+    })
+    expect(validateSchoolForm({ ...VALID, logoUrl: "" })).toEqual({
+      logoUrl: SCHOOL_ERROR.required,
+    })
+  })
+
+  it("필수 항목이 모두 비어 있으면 세 칸에만 오류를 반환하고 선택 항목은 오류로 치지 않는다", () => {
+    expect(validateSchoolForm(EMPTY_SCHOOL_FORM)).toEqual({
+      schoolName: SCHOOL_ERROR.required,
+      shortName: SCHOOL_ERROR.required,
+      logoUrl: SCHOOL_ERROR.required,
+    })
+  })
+})
+
+describe("toSchoolInput", () => {
+  it("모든 문자열 필드의 앞뒤 공백을 제거하고 logoUrl은 그대로 유지한다", () => {
+    expect(
+      toSchoolInput({
+        schoolName: "  한국공학대학교  ",
+        shortName: " 한공대\t",
+        logoUrl: "blob:https://example.com/1234",
+        instagramUrl: "  https://instagram.com/umc_tuk  ",
+        youtubeUrl: "\nhttps://youtube.com/@umc_tuk ",
+        kakaoUrl: "  https://open.kakao.com/o/umc_tuk",
+        memo: "  비고 사항  ",
+      }),
+    ).toEqual({
+      schoolName: "한국공학대학교",
+      shortName: "한공대",
+      logoUrl: "blob:https://example.com/1234",
+      instagramUrl: "https://instagram.com/umc_tuk",
+      youtubeUrl: "https://youtube.com/@umc_tuk",
+      kakaoUrl: "https://open.kakao.com/o/umc_tuk",
+      memo: "비고 사항",
+    })
+  })
+
+  it("logoUrl이 null이면 null을 유지한다", () => {
+    expect(
+      toSchoolInput({ ...EMPTY_SCHOOL_FORM, schoolName: " 가천대 " }),
+    ).toEqual({
+      ...EMPTY_SCHOOL_FORM,
+      schoolName: "가천대",
+      logoUrl: null,
+    })
+  })
+})
+
+describe("toSchoolFormValues", () => {
+  it("상세 응답에서 schoolId, 지부, 인원수 등 입력 외 필드를 제외한다", () => {
+    const detail: SchoolDetail = {
+      schoolId: "school-1",
+      chapterId: "chapter-1",
+      chapterName: "Leo",
+      memberCount: 24,
+      ...VALID,
+    }
+
+    const result = toSchoolFormValues(detail)
+    expect(result).toEqual(VALID)
+    expect("schoolId" in result).toBe(false)
+    expect("chapterId" in result).toBe(false)
+    expect("chapterName" in result).toBe(false)
+    expect("memberCount" in result).toBe(false)
+  })
+})
+
+describe("isSchoolFormDirty", () => {
+  it("모든 필드가 같으면 false다", () => {
+    expect(isSchoolFormDirty(EMPTY_SCHOOL_FORM, { ...EMPTY_SCHOOL_FORM })).toBe(
+      false,
+    )
+    expect(isSchoolFormDirty(VALID, { ...VALID })).toBe(false)
+  })
+
+  it("어느 한 필드라도 바뀌면 true다", () => {
+    const cases: SchoolFormValues[] = [
+      { ...VALID, schoolName: "가천대학교" },
+      { ...VALID, shortName: "가천대" },
+      { ...VALID, logoUrl: null },
+      { ...VALID, logoUrl: "https://example.com/other.svg" },
+      { ...VALID, instagramUrl: "" },
+      { ...VALID, youtubeUrl: "https://youtube.com/@other" },
+      { ...VALID, kakaoUrl: "https://open.kakao.com/o/other" },
+      { ...VALID, memo: "수정된 메모" },
+    ]
+    for (const current of cases) {
+      expect(isSchoolFormDirty(VALID, current)).toBe(true)
+    }
+  })
+
+  it("앞뒤 공백 변경도 trim하지 않고 변경으로 판단한다", () => {
+    expect(
+      isSchoolFormDirty(VALID, {
+        ...VALID,
+        schoolName: `${VALID.schoolName} `,
+      }),
+    ).toBe(true)
+  })
+})

@@ -1,7 +1,7 @@
-import { type SchoolSummary } from "./school.types"
+import { type SchoolDetail, type SchoolSummary } from "./school.types"
 
 // 서버 v2 학교 목록 API가 준비되기 전까지 쓰는 기수별 학교 목록 mock 데이터 (5개 지부, 38개 학교)
-export const MOCK_SCHOOLS: readonly SchoolSummary[] = [
+const MOCK_SCHOOL_SUMMARIES: readonly SchoolSummary[] = [
   // 수달 (8)
   {
     schoolId: "101",
@@ -316,3 +316,15 @@ export const MOCK_SCHOOLS: readonly SchoolSummary[] = [
     logoUrl: null,
   },
 ]
+
+// 상세·수정 화면에서 쓰는 필드는 목록 mock에서 파생해 기본값을 채운다
+export const MOCK_SCHOOLS: readonly SchoolDetail[] = MOCK_SCHOOL_SUMMARIES.map(
+  (school) => ({
+    ...school,
+    shortName: school.schoolName.replace("대학교", "대"),
+    instagramUrl: "",
+    youtubeUrl: "",
+    kakaoUrl: "",
+    memo: "",
+  }),
+)

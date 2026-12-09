@@ -32,11 +32,10 @@ function SchoolsPage() {
     navigate({ search: next, replace: true, resetScroll: false })
 
   const handleCreateSchool = () => {
-    // TODO: 학교 등록 화면 연결
-  }
-
-  const handleEditSchool = () => {
-    // TODO: 학교 수정 화면 연결
+    void navigate({
+      to: "/recruiting/settings/generations/$generationId/schools/new",
+      params: { generationId },
+    })
   }
 
   return (
@@ -52,10 +51,10 @@ function SchoolsPage() {
         title="학교 관리"
       />
       <SchoolListSection
+        generationId={generationId}
         isError={isError}
         isPending={isPending}
         onCreateSchool={handleCreateSchool}
-        onEditSchool={handleEditSchool}
         onSearchChange={changeSearch}
         schools={schools}
         search={search}

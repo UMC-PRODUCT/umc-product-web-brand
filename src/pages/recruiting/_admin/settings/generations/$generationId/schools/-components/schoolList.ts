@@ -35,8 +35,11 @@ export function extractChapters(
 ): SchoolChapter[] {
   const seen = new Set<string>()
   const chapters: SchoolChapter[] = []
+  // 지부가 아직 없는 신규 학교는 별도 탭을 만들지 않고 "전체" 탭에만 노출한다 (추후 정책이 바뀔 수 있음)
   for (const { chapterId, chapterName } of schools) {
-    if (seen.has(chapterId)) continue
+    if (chapterId === null || chapterName === null || seen.has(chapterId)) {
+      continue
+    }
     seen.add(chapterId)
     chapters.push({ chapterId, chapterName })
   }
@@ -74,9 +77,17 @@ const SCHOOL_COMPARATORS: Record<
   (a: SchoolSummary, b: SchoolSummary) => number
 > = {
   name: (a, b) => compareKorean(a.schoolName, b.schoolName),
-  chapter: (a, b) =>
-    compareKorean(a.chapterName, b.chapterName) ||
-    compareKorean(a.schoolName, b.schoolName),
+  chapter: (a, b) => {
+    if (a.chapterName === null && b.chapterName === null) {
+      return compareKorean(a.schoolName, b.schoolName)
+    }
+    if (a.chapterName === null) return 1
+    if (b.chapterName === null) return -1
+    return (
+      compareKorean(a.chapterName, b.chapterName) ||
+      compareKorean(a.schoolName, b.schoolName)
+    )
+  },
   members: (a, b) =>
     b.memberCount - a.memberCount || compareKorean(a.schoolName, b.schoolName),
 }
