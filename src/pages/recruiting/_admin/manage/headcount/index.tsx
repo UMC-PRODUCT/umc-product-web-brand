@@ -12,7 +12,6 @@ import { withTopicParticle } from "@/utils/topicParticle"
 
 import { headcountOverviewQuery } from "./-api/headcount.queries"
 import { type HeadcountOverview } from "./-api/headcountOverview"
-import { toQuotaSaveRequest } from "./-api/quotaSaveRequest"
 import { useSaveQuotas } from "./-api/useSaveQuotas"
 import { ApplicantSummaryCard } from "./-components/ApplicantSummaryCard"
 import { AutoAssignDialog } from "./-components/AutoAssignDialog"
@@ -157,8 +156,8 @@ function HeadcountEditor({
   const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
   const limitToastIdRef = useRef<string | null>(null)
-  const saveQuotas = useSaveQuotas(gisuId, () => {
-    draft.markSaved()
+  const saveQuotas = useSaveQuotas(gisuId, (savedChapters) => {
+    draft.markSaved(savedChapters)
     toast.show({ message: QUOTA_SAVED_MESSAGE })
   })
 
@@ -246,9 +245,10 @@ function HeadcountEditor({
   }
 
   const save = () => {
-    saveQuotas.mutate(toQuotaSaveRequest(chapters, draft.base), {
-      onError: showSaveFailedToast,
-    })
+    saveQuotas.mutate(
+      { chapters, base: draft.base },
+      { onError: showSaveFailedToast },
+    )
   }
 
   return (

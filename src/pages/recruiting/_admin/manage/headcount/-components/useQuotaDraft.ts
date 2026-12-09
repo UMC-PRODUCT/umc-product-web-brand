@@ -69,10 +69,12 @@ export function useQuotaDraft(server: QuotaSnapshot) {
     setHasUnsavedChanges(true)
   }
 
-  const markSaved = () => {
+  const markSaved = (savedChapters: readonly ChapterQuota[]) => {
+    setIsAwaitingSavedResponse(true)
+    const isEditedWhileSaving = chapters !== savedChapters
+    if (isEditedWhileSaving) return
     setEditedCellIds(new Set())
     setHasUnsavedChanges(false)
-    setIsAwaitingSavedResponse(true)
   }
 
   const isCellInvalid = (chapterId: string, cell: QuotaCellKey) => {

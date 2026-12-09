@@ -4,20 +4,50 @@ import { type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { quotaApi } from "@/api/quota.api"
-import { type RecruitingQuotaSaveV2Request } from "@/api/quota.types"
 
+import {
+  type ChapterQuota,
+  type QuotaSnapshot,
+  type SchoolQuotaRow,
+} from "../-components/headcountTypes"
 import { useSaveQuotas } from "./useSaveQuotas"
 
 vi.mock("@/api/quota.api", () => ({
   quotaApi: { getQuotas: vi.fn(), saveQuotas: vi.fn() },
 }))
 
-const REQUEST: RecruitingQuotaSaveV2Request = {
-  revision: "rev-1",
-  schools: [{ schoolId: 101, plan: 1, design: 1, webPe: 2, mobilePe: 3 }],
+const HA: SchoolQuotaRow = {
+  schoolId: "101",
+  schoolName: "하국대",
+  hasApplicants: true,
+  quotaByPart: { plan: 0, design: 0, webPe: 0, mobilePe: 0 },
 }
 
-function renderSaveQuotas(onSaved: () => void) {
+const OTTER: ChapterQuota = {
+  chapterId: "42",
+  chapterName: "수달",
+  status: "manual",
+  updatedAt: new Date(2026, 11, 1),
+  parts: [{ partId: "plan", label: "PM", applicantCount: 10 }],
+  rows: [HA],
+}
+
+const BASE: QuotaSnapshot = { chapters: [OTTER], revision: "rev-1" }
+
+const EDITED_CHAPTERS: readonly ChapterQuota[] = [
+  {
+    ...OTTER,
+    rows: [
+      { ...HA, quotaByPart: { plan: 1, design: 1, webPe: 2, mobilePe: 3 } },
+    ],
+  },
+]
+
+const DRAFT = { chapters: EDITED_CHAPTERS, base: BASE }
+
+function renderSaveQuotas(
+  onSaved: (savedChapters: readonly ChapterQuota[]) => void,
+) {
   const queryClient = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -31,19 +61,26 @@ describe("useSaveQuotas", () => {
     vi.clearAllMocks()
   })
 
-  it("저장에 성공하면 저장 처리를 먼저 하고 그 기수의 TO를 다시 조회한다", async () => {
+  it("저장에 성공하면 보낸 표로 저장 처리를 먼저 하고 그 기수의 TO를 다시 조회한다", async () => {
     vi.mocked(quotaApi.saveQuotas).mockResolvedValue()
     const calls: string[] = []
-    const { result, queryClient } = renderSaveQuotas(() => calls.push("saved"))
+    const onSaved = vi.fn(() => {
+      calls.push("saved")
+    })
+    const { result, queryClient } = renderSaveQuotas(onSaved)
     const invalidate = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(async () => {
         calls.push("refetch")
       })
 
-    await act(() => result.current.mutateAsync(REQUEST))
+    await act(() => result.current.mutateAsync(DRAFT))
 
-    expect(quotaApi.saveQuotas).toHaveBeenCalledWith("7", REQUEST)
+    expect(quotaApi.saveQuotas).toHaveBeenCalledWith("7", {
+      revision: "rev-1",
+      schools: [{ schoolId: 101, plan: 1, design: 1, webPe: 2, mobilePe: 3 }],
+    })
+    expect(onSaved).toHaveBeenCalledWith(EDITED_CHAPTERS)
     expect(calls).toEqual(["saved", "refetch"])
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["headcount", "7"] })
   })
@@ -59,7 +96,7 @@ describe("useSaveQuotas", () => {
         }),
     )
 
-    act(() => result.current.mutate(REQUEST))
+    act(() => result.current.mutate(DRAFT))
     await waitFor(() =>
       expect(queryClient.invalidateQueries).toHaveBeenCalled(),
     )
@@ -76,7 +113,7 @@ describe("useSaveQuotas", () => {
     const invalidate = vi.spyOn(queryClient, "invalidateQueries")
 
     await act(async () => {
-      await result.current.mutateAsync(REQUEST).catch(() => undefined)
+      await result.current.mutateAsync(DRAFT).catch(() => undefined)
     })
 
     await waitFor(() => expect(result.current.isError).toBe(true))

@@ -38,6 +38,17 @@ const REFETCHED_RESPONSE: QuotaSnapshot = {
 }
 const LATER_RESPONSE: QuotaSnapshot = { chapters: [OTTER], revision: "rev-3" }
 
+const SAVED_OTTER: ChapterQuota = {
+  ...OTTER,
+  rows: OTTER.rows.map((row) =>
+    row.schoolId === "ha" ? { ...row, quotaByPart: { pm: 4 } } : row,
+  ),
+}
+const SAVED_RESPONSE: QuotaSnapshot = {
+  chapters: [SAVED_OTTER, AXOLOTL],
+  revision: "rev-2",
+}
+
 const HA_PM = { schoolId: "ha", partId: "pm" }
 const PA_PM = { schoolId: "pa", partId: "pm" }
 
@@ -100,7 +111,7 @@ describe("useQuotaDraft", () => {
 
     act(() => result.current.changeQuota("otter", HA_PM, 6))
     act(() => result.current.changeQuota("otter", PA_PM, 4))
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
     expect(result.current.canSave).toBe(false)
 
     act(() => result.current.changeQuota("otter", PA_PM, 5))
@@ -133,7 +144,7 @@ describe("useQuotaDraft 저장 버튼", () => {
     const { result } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
 
     expect(result.current.canSave).toBe(false)
   })
@@ -164,7 +175,7 @@ describe("useQuotaDraft 다시 불러온 응답", () => {
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
     rerender({ server: REFETCHED_RESPONSE })
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
 
     expect(result.current.chapters).toHaveLength(2)
     expect(result.current.chapters[0]?.rows[0]?.quotaByPart).toEqual({ pm: 4 })
@@ -174,7 +185,7 @@ describe("useQuotaDraft 다시 불러온 응답", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
     rerender({ server: REFETCHED_RESPONSE })
 
     expect(result.current.chapters).toBe(REFETCHED_RESPONSE.chapters)
@@ -209,7 +220,7 @@ describe("useQuotaDraft 기준 응답", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
     act(() => result.current.changeQuota("otter", PA_PM, 3))
     rerender({ server: REFETCHED_RESPONSE })
 
@@ -221,7 +232,7 @@ describe("useQuotaDraft 기준 응답", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
     rerender({ server: REFETCHED_RESPONSE })
     act(() => result.current.changeQuota("axolotl", HA_PM, 2))
     rerender({ server: LATER_RESPONSE })
@@ -233,11 +244,40 @@ describe("useQuotaDraft 기준 응답", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markSaved())
+    act(() => result.current.markSaved(result.current.chapters))
     rerender({ server: { ...FIRST_RESPONSE } })
     act(() => result.current.changeQuota("otter", PA_PM, 3))
     rerender({ server: REFETCHED_RESPONSE })
 
     expect(result.current.base).toBe(REFETCHED_RESPONSE)
+  })
+})
+
+describe("useQuotaDraft 저장 요청 중에 고친 값", () => {
+  it("저장 뒤 받은 응답을 기준으로 삼되 표는 덮지 않고 다시 저장할 수 있다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    const savedChapters = result.current.chapters
+    act(() => result.current.changeQuota("otter", PA_PM, 3))
+    act(() => result.current.markSaved(savedChapters))
+    rerender({ server: SAVED_RESPONSE })
+
+    expect(result.current.base).toBe(SAVED_RESPONSE)
+    expect(
+      result.current.chapters[0]?.rows.map(({ quotaByPart }) => quotaByPart),
+    ).toEqual([{ pm: 4 }, { pm: 3 }])
+    expect(result.current.canSave).toBe(true)
+  })
+
+  it("저장 요청 중에 고친 칸은 저장 뒤에도 오류 표시 대상으로 남는다", () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    const savedChapters = result.current.chapters
+    act(() => result.current.changeQuota("otter", PA_PM, 7))
+    act(() => result.current.markSaved(savedChapters))
+
+    expect(result.current.isCellInvalid("otter", PA_PM)).toBe(true)
   })
 })
