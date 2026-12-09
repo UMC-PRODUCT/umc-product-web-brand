@@ -11,12 +11,18 @@ function toEditedCellId(chapterId: string, { schoolId, partId }: QuotaCellKey) {
   return `${chapterId}/${schoolId}/${partId}`
 }
 
-export function useQuotaDraft(initialChapters: readonly ChapterQuota[]) {
-  const [chapters, setChapters] = useState(initialChapters)
+export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
+  const [chapters, setChapters] = useState(serverChapters)
+  const [receivedChapters, setReceivedChapters] = useState(serverChapters)
   const [editedCellIds, setEditedCellIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   )
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+
+  if (receivedChapters !== serverChapters) {
+    setReceivedChapters(serverChapters)
+    if (!hasUnsavedChanges) setChapters(serverChapters)
+  }
 
   const changeQuota = (
     chapterId: string,

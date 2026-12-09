@@ -28,11 +28,16 @@ const OTTER: ChapterQuota = {
 
 const AXOLOTL: ChapterQuota = { ...OTTER, chapterId: "axolotl" }
 
+const FIRST_RESPONSE: readonly ChapterQuota[] = [OTTER, AXOLOTL]
+const REFETCHED_RESPONSE: readonly ChapterQuota[] = [AXOLOTL]
+
 const HA_PM = { schoolId: "ha", partId: "pm" }
 const PA_PM = { schoolId: "pa", partId: "pm" }
 
 function renderDraft() {
-  return renderHook(() => useQuotaDraft([OTTER, AXOLOTL]))
+  return renderHook(({ serverChapters }) => useQuotaDraft(serverChapters), {
+    initialProps: { serverChapters: FIRST_RESPONSE },
+  })
 }
 
 describe("useQuotaDraft", () => {
@@ -95,5 +100,47 @@ describe("useQuotaDraft", () => {
 
     expect(result.current.isCellInvalid("otter", PA_PM)).toBe(true)
     expect(result.current.isCellInvalid("otter", HA_PM)).toBe(false)
+  })
+})
+
+describe("useQuotaDraft 다시 불러온 응답", () => {
+  it("고치기 전에 새 응답을 받으면 표를 새 응답으로 바꾼다", () => {
+    const { result, rerender } = renderDraft()
+
+    rerender({ serverChapters: REFETCHED_RESPONSE })
+
+    expect(result.current.chapters).toBe(REFETCHED_RESPONSE)
+  })
+
+  it("고치는 중에 새 응답을 받으면 고친 값을 지킨다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    rerender({ serverChapters: REFETCHED_RESPONSE })
+
+    expect(result.current.chapters).toHaveLength(2)
+    expect(result.current.chapters[0]?.rows[0]?.quotaByPart).toEqual({ pm: 4 })
+    expect(result.current.canSave).toBe(true)
+  })
+
+  it("고치는 중에 받은 응답으로 저장 뒤에 표를 되돌리지 않는다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    rerender({ serverChapters: REFETCHED_RESPONSE })
+    act(() => result.current.markSaved())
+
+    expect(result.current.chapters).toHaveLength(2)
+    expect(result.current.chapters[0]?.rows[0]?.quotaByPart).toEqual({ pm: 4 })
+  })
+
+  it("저장한 뒤 새 응답을 받으면 표를 새 응답으로 바꾼다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.markSaved())
+    rerender({ serverChapters: REFETCHED_RESPONSE })
+
+    expect(result.current.chapters).toBe(REFETCHED_RESPONSE)
   })
 })
