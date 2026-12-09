@@ -34,8 +34,8 @@ export const SCHOOL_LOGO_REJECT_MESSAGE: Record<"type" | "size", string> = {
   size: "5MB 이하 파일만 올릴 수 있어요.",
 }
 
-// Figma 시안에 글자 수 제한이 0/0으로 되어 있어 디자이너 확정 전까지 임시로 둔다. 확정 시 이 상수만 바꾼다
-export const SCHOOL_MEMO_MAX_LENGTH = 500
+// 기획 결정으로 메모는 최대 200자까지 입력할 수 있다
+export const SCHOOL_MEMO_MAX_LENGTH = 200
 
 // 상세 응답에서 폼 입력 필드만 추려 수정 화면 초깃값으로 쓴다
 export function toSchoolFormValues(detail: SchoolDetail): SchoolFormValues {
