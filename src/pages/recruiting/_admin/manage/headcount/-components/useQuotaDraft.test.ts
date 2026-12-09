@@ -82,7 +82,7 @@ describe("useQuotaDraft", () => {
     expect(result.current.canSave).toBe(true)
   })
 
-  it("자동 배정은 고른 지부의 상태만 바꾸고 저장할 수 있게 한다", () => {
+  it("자동 배정은 고른 지부의 상태만 바꾸고 고친 값은 그대로 저장할 수 있다", () => {
     const { result } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
@@ -107,6 +107,35 @@ describe("useQuotaDraft", () => {
 
     expect(result.current.isCellInvalid("otter", PA_PM)).toBe(true)
     expect(result.current.isCellInvalid("otter", HA_PM)).toBe(false)
+  })
+})
+
+describe("useQuotaDraft 저장 버튼", () => {
+  it("고쳤다가 원래 값으로 되돌리면 저장할 수 없다", () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.changeQuota("otter", HA_PM, 5))
+
+    expect(result.current.canSave).toBe(false)
+  })
+
+  it("자동 배정으로 상태만 바뀌면 저장할 수 없다", () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.markAutoAssigned(["otter"]))
+
+    expect(result.current.chapters[0]?.status).toBe("auto")
+    expect(result.current.canSave).toBe(false)
+  })
+
+  it("저장한 뒤 다음 응답을 받기 전에는 같은 값을 다시 저장할 수 없다", () => {
+    const { result } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.markSaved())
+
+    expect(result.current.canSave).toBe(false)
   })
 })
 

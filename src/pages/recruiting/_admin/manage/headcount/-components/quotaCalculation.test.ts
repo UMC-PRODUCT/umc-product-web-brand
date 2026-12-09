@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { type ChapterQuota, type SchoolQuotaRow } from "./headcountTypes"
 import {
+  findChangedRows,
   getAssignableQuota,
   getNewlyExceededLimit,
   hasOverAssignedPart,
@@ -146,5 +147,40 @@ describe("withCellQuota", () => {
     expect(next.rows[1]?.quotaByPart).toEqual({ pm: 3, web: 1 })
     expect(next.rows[0]).toBe(GA)
     expect(QUOKKA.rows[1]?.quotaByPart).toEqual({ pm: 3, web: 10 })
+  })
+})
+
+describe("findChangedRows", () => {
+  it("기준 응답과 파트 값이 하나라도 다른 학교만 돌려준다", () => {
+    const edited = withCellQuota(QUOKKA, { schoolId: "na", partId: "web" }, 11)
+
+    expect(findChangedRows([edited], [QUOKKA])).toEqual([edited.rows[1]])
+  })
+
+  it("고쳤다가 원래 값으로 되돌린 학교는 돌려주지 않는다", () => {
+    const edited = withCellQuota(QUOKKA, { schoolId: "na", partId: "web" }, 11)
+    const reverted = withCellQuota(
+      edited,
+      { schoolId: "na", partId: "web" },
+      10,
+    )
+
+    expect(findChangedRows([reverted], [QUOKKA])).toEqual([])
+  })
+
+  it("값이 없는 파트는 0명으로 보고 비교한다", () => {
+    const base = { ...QUOKKA, rows: [{ ...GA, quotaByPart: { pm: 4 } }] }
+    const draft = {
+      ...QUOKKA,
+      rows: [{ ...GA, quotaByPart: { pm: 4, web: 0 } }],
+    }
+
+    expect(findChangedRows([draft], [base])).toEqual([])
+  })
+
+  it("기준 응답에 없는 학교는 달라진 학교로 본다", () => {
+    const base = { ...QUOKKA, rows: [GA, NA] }
+
+    expect(findChangedRows([QUOKKA], [base])).toEqual([DA_WITHOUT_APPLICANTS])
   })
 })

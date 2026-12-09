@@ -6,6 +6,7 @@ import {
   type QuotaSnapshot,
 } from "./headcountTypes"
 import {
+  findChangedRows,
   hasOverAssignedPart,
   isPartOverAssigned,
   withCellQuota,
@@ -80,7 +81,9 @@ export function useQuotaDraft(server: QuotaSnapshot) {
     return chapter !== undefined && isPartOverAssigned(chapter, cell.partId)
   }
 
-  const canSave = hasUnsavedChanges && !chapters.some(hasOverAssignedPart)
+  const hasQuotaChanges = findChangedRows(chapters, base.chapters).length > 0
+  const canSave =
+    hasUnsavedChanges && hasQuotaChanges && !chapters.some(hasOverAssignedPart)
 
   return {
     chapters,
