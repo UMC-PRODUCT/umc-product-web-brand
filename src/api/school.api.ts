@@ -1,3 +1,4 @@
+import { type ChapterAssignment } from "./chapter.types"
 import { MOCK_SCHOOLS } from "./school.mock"
 import {
   type SchoolDetail,
@@ -120,4 +121,31 @@ export const schoolApi = {
     )
     mockSchools = [...mockSchools, ...restored]
   },
+}
+
+// 지부 관리 mock 저장 시 학교 목록의 지부 탭과 소속 지부 표시가 함께 바뀌도록 동기화한다
+export function applyChapterAssignments(
+  assignments: readonly ChapterAssignment[],
+): void {
+  const chapterBySchoolId = new Map<
+    string,
+    { chapterId: string; chapterName: string }
+  >()
+  for (const chapter of assignments) {
+    for (const schoolId of chapter.schoolIds) {
+      chapterBySchoolId.set(schoolId, {
+        chapterId: chapter.chapterId,
+        chapterName: chapter.chapterName,
+      })
+    }
+  }
+
+  mockSchools = mockSchools.map((school) => {
+    const assigned = chapterBySchoolId.get(school.schoolId)
+    return {
+      ...school,
+      chapterId: assigned?.chapterId ?? null,
+      chapterName: assigned?.chapterName ?? null,
+    }
+  })
 }
