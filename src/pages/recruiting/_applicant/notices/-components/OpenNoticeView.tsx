@@ -1,9 +1,11 @@
+import { useLocation, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon, WarningIcon } from "@umc-product/icons"
 import { Button, Dialog, useToast } from "@umc-product/react"
 import { useState } from "react"
 
 import { getApplyStatus } from "@/api/notice.api"
 import { type RecruitmentNotice } from "@/api/notice.types"
+import { hasStoredSsoToken } from "@/auth/sso-client"
 
 import { NoticeDetailCard } from "./NoticeDetailCard"
 
@@ -12,11 +14,27 @@ export const APPLY_CLOSED_TOAST_MESSAGE = "모집이 마감되어 지원할 수 
 export const APPLY_CHECK_FAILED_TOAST_MESSAGE =
   "지원 가능 여부를 확인하지 못했어요. 다시 시도해 주세요."
 
+function readHasStoredSsoToken(): boolean {
+  try {
+    return hasStoredSsoToken()
+  } catch {
+    // 등록되지 않은 origin에서는 SSO 클라이언트를 만들 수 없으므로 비로그인으로 본다
+    return false
+  }
+}
+
 interface OpenNoticeViewProps {
   notice: RecruitmentNotice
 }
 
 export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
+  const navigate = useNavigate()
+  const { pathname, searchStr } = useLocation({
+    select: (location) => ({
+      pathname: location.pathname,
+      searchStr: location.searchStr,
+    }),
+  })
   const toast = useToast()
   const [isCheckingApply, setIsCheckingApply] = useState(false)
   const [isAlreadyAppliedDialogOpen, setIsAlreadyAppliedDialogOpen] =
@@ -24,6 +42,14 @@ export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
 
   const handleApply = async () => {
     if (isCheckingApply) return
+    if (!readHasStoredSsoToken()) {
+      void navigate({
+        to: "/login",
+        search: { redirect: `${pathname}${searchStr}` },
+      })
+      return
+    }
+
     setIsCheckingApply(true)
     try {
       const status = await getApplyStatus(notice.noticeId)
@@ -39,7 +65,10 @@ export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
         })
         return
       }
-      // TODO: 지원서 작성 화면 라우트가 생기면 해당 공고 지원서 작성 페이지로 이동한다
+      void navigate({
+        to: "/recruiting/notices/$noticeId/apply",
+        params: { noticeId: notice.noticeId },
+      })
     } catch {
       toast.show({
         message: APPLY_CHECK_FAILED_TOAST_MESSAGE,

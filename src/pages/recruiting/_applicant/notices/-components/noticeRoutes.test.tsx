@@ -21,6 +21,7 @@ import {
   getOpenNotices,
 } from "@/api/notice.api"
 import { type ApplyStatus, type RecruitmentNotice } from "@/api/notice.types"
+import { hasStoredSsoToken } from "@/auth/sso-client"
 import { routeTree } from "@/routeTree.gen"
 
 import { APPLY_CLOSED_TOAST_MESSAGE } from "./OpenNoticeView"
@@ -31,9 +32,26 @@ vi.mock("@/api/notice.api", () => ({
   getApplyStatus: vi.fn(),
 }))
 
+vi.mock("@/api/member.api", () => ({
+  memberApi: {
+    getMe: vi.fn().mockRejectedValue(new Error("unauthenticated")),
+  },
+}))
+
+vi.mock("@/auth/sso-client", () => ({
+  hasStoredSsoToken: vi.fn(() => false),
+  getSsoClient: vi.fn(() => ({
+    config: { loginMode: "direct" },
+    hasSsoSession: vi.fn().mockResolvedValue(false),
+    startLogin: vi.fn(),
+    logout: vi.fn(),
+  })),
+}))
+
 const mockedGetOpenNotices = vi.mocked(getOpenNotices)
 const mockedGetClosedNotices = vi.mocked(getClosedNotices)
 const mockedGetApplyStatus = vi.mocked(getApplyStatus)
+const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoToken)
 
 function makeNotice(
   overrides: Partial<RecruitmentNotice> = {},
@@ -98,6 +116,7 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+  mockedHasStoredSsoToken.mockReturnValue(false)
 })
 
 describe("지원자 라우트와 레이아웃", () => {
@@ -179,7 +198,55 @@ describe("진행 중인 공고 화면", () => {
     expect(screen.getByRole("button", { name: "지원하기" })).toBeInTheDocument()
   })
 
+  it("비로그인 상태에서 지원하기를 누르면 API를 부르지 않고 로그인 화면으로 이동한다", async () => {
+    mockedHasStoredSsoToken.mockReturnValue(false)
+    mockedGetOpenNotices.mockResolvedValue([makeNotice()])
+
+    const router = await renderAt("/recruiting/notices/open")
+
+    fireEvent.click(await screen.findByRole("button", { name: "지원하기" }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login")
+    })
+    expect(router.state.location.search).toEqual({
+      redirect: "/recruiting/notices/open",
+    })
+    expect(mockedGetApplyStatus).not.toHaveBeenCalled()
+  })
+
+  it("로그인 상태에서 지원 가능이면 지원서 작성 화면으로 이동한다", async () => {
+    mockedHasStoredSsoToken.mockReturnValue(true)
+    mockedGetOpenNotices.mockResolvedValue([
+      makeNotice({ noticeId: "notice-42" }),
+    ])
+    mockedGetApplyStatus.mockResolvedValue("available")
+
+    const router = await renderAt("/recruiting/notices/open")
+
+    fireEvent.click(await screen.findByRole("button", { name: "지원하기" }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(
+        "/recruiting/notices/notice-42/apply",
+      )
+    })
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "지원하기" }),
+    ).toBeInTheDocument()
+    expect(getBreadcrumbLabels()).toEqual([
+      "모집 공고",
+      "진행 중인 공고",
+      "지원하기",
+    ])
+    const breadcrumbNav = screen.getByRole("navigation", { name: "브레드크럼" })
+    expect(
+      within(breadcrumbNav).getByRole("link", { name: "진행 중인 공고" }),
+    ).toHaveAttribute("href", "/recruiting/notices/open")
+  })
+
   it("이미 지원한 상태이면 안내 다이얼로그를 띄우고 확인 시 닫는다", async () => {
+    mockedHasStoredSsoToken.mockReturnValue(true)
     mockedGetOpenNotices.mockResolvedValue([makeNotice()])
     mockedGetApplyStatus.mockResolvedValue("already-applied")
 
@@ -204,6 +271,7 @@ describe("진행 중인 공고 화면", () => {
   })
 
   it("마감된 상태이면 오류 토스트를 띄운다", async () => {
+    mockedHasStoredSsoToken.mockReturnValue(true)
     mockedGetOpenNotices.mockResolvedValue([makeNotice()])
     mockedGetApplyStatus.mockResolvedValue("closed")
 
@@ -220,6 +288,7 @@ describe("진행 중인 공고 화면", () => {
 
   it("지원 가능 여부 확인 중에는 버튼에 로딩 상태를 표시한다", async () => {
     let resolveStatus: ((status: ApplyStatus) => void) | undefined
+    mockedHasStoredSsoToken.mockReturnValue(true)
     mockedGetOpenNotices.mockResolvedValue([makeNotice()])
     mockedGetApplyStatus.mockImplementation(
       () =>
@@ -228,7 +297,7 @@ describe("진행 중인 공고 화면", () => {
         }),
     )
 
-    await renderAt("/recruiting/notices/open")
+    const router = await renderAt("/recruiting/notices/open")
 
     const applyButton = await screen.findByRole("button", { name: "지원하기" })
     fireEvent.click(applyButton)
@@ -242,14 +311,10 @@ describe("진행 중인 공고 화면", () => {
     })
 
     await waitFor(() => {
-      expect(applyButton).not.toHaveAttribute("data-loading")
+      expect(router.state.location.pathname).toBe(
+        "/recruiting/notices/notice-1/apply",
+      )
     })
-    expect(
-      screen.queryByText("이미 제출한 지원서가 있어요."),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByText(APPLY_CLOSED_TOAST_MESSAGE),
-    ).not.toBeInTheDocument()
   })
 })
 
