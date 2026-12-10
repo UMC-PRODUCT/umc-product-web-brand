@@ -1,0 +1,27 @@
+import { PeoplePictogram } from "@umc-product/icons"
+import { type SideNavigationItem } from "@umc-product/react"
+
+// 지원자 기수 API가 없어 임시 값
+export const APPLICANT_GENERATION = 11
+
+// 시안의 사이드바 아이콘은 모두 Pictogram/People 20px
+function MenuIcon() {
+  return <PeoplePictogram size={20} />
+}
+
+// 지원자 사이드바. 시안에는 내 지원서도 있지만 아직 라우트가 없어 생략한다. 라우트가 생기면 여기에 추가한다
+export const APPLICANT_NAVIGATION: SideNavigationItem[] = [
+  {
+    label: "지원 방법",
+    href: "/recruiting/guide",
+    icon: <MenuIcon />,
+  },
+  {
+    label: "모집 공고",
+    icon: <MenuIcon />,
+    children: [
+      { label: "진행 중인 공고", href: "/recruiting/notices/open" },
+      { label: "마감된 공고", href: "/recruiting/notices/closed" },
+    ],
+  },
+]
