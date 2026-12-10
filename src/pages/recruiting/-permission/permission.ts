@@ -21,7 +21,7 @@ const SETTINGS_ACCESS: Record<
   schools: {
     SUPER_ADMIN: "edit",
     HQ_LEAD: "edit",
-    HQ_ADMIN: "read",
+    HQ_ADMIN: "edit",
     CHAPTER_ADMIN: "read",
     SCHOOL_ADMIN: "read",
     SCHOOL_STAFF: "read",

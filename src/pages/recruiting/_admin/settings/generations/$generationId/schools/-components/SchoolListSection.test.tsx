@@ -108,7 +108,7 @@ describe("SchoolListSection 권한별 노출", () => {
   it.each([
     ["SUPER_ADMIN", viewerOf({ role: "SUPER_ADMIN" }), true],
     ["HQ_LEAD", viewerOf({ role: "HQ_LEAD" }), true],
-    ["HQ_ADMIN", viewerOf({ role: "HQ_ADMIN" }), false],
+    ["HQ_ADMIN", viewerOf({ role: "HQ_ADMIN" }), true],
     [
       "CHAPTER_ADMIN",
       viewerOf({ role: "CHAPTER_ADMIN", chapterId: "1" }),

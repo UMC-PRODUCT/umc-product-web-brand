@@ -87,7 +87,7 @@ describe("학교 등록 화면", () => {
   })
 
   it.each<[string, RoleAssignment[]]>([
-    ["HQ_ADMIN", [{ role: "HQ_ADMIN" }]],
+    ["CHAPTER_ADMIN", [{ role: "CHAPTER_ADMIN", chapterId: "1" }]],
     ["SCHOOL_ADMIN", [{ role: "SCHOOL_ADMIN", schoolId: "101" }]],
   ])(
     "등록 권한이 없는 %s로 URL에 들어오면 학교 목록으로 돌려보낸다",
@@ -106,8 +106,11 @@ describe("학교 등록 화면", () => {
 })
 
 describe("학교 상세 화면", () => {
-  it("중앙 운영진 편집 권한이면 학교 등록 폼과 학교 삭제 버튼을 보여 준다", async () => {
-    await renderAt(`${SCHOOLS_PATH}/101`, [{ role: "HQ_LEAD" }])
+  it.each<[string, RoleAssignment[]]>([
+    ["HQ_LEAD", [{ role: "HQ_LEAD" }]],
+    ["HQ_ADMIN", [{ role: "HQ_ADMIN" }]],
+  ])("%s는 학교 등록 폼과 학교 삭제 버튼을 본다", async (_, assignments) => {
+    await renderAt(`${SCHOOLS_PATH}/101`, assignments)
 
     expect(
       await screen.findByRole("heading", { name: "학교 등록" }),
@@ -122,7 +125,10 @@ describe("학교 상세 화면", () => {
   })
 
   it.each<[string, RoleAssignment[]]>([
-    ["HQ_ADMIN", [{ role: "HQ_ADMIN" }]],
+    [
+      "본인 학교 CHAPTER_ADMIN",
+      [{ role: "CHAPTER_ADMIN", chapterId: "1", schoolId: "101" }],
+    ],
     ["본인 학교 SCHOOL_ADMIN", [{ role: "SCHOOL_ADMIN", schoolId: "101" }]],
   ])(
     "%s는 학교 수정 폼은 볼 수 있지만 학교 삭제 버튼은 보지 못한다",
