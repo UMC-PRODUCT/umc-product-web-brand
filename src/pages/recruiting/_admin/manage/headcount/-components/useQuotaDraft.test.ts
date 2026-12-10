@@ -262,11 +262,15 @@ describe("useQuotaDraft 기준 응답", () => {
     const { result, rerender } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
-    act(() => result.current.markSaved(result.current.chapters))
+    const savedChapters = result.current.chapters
+    act(() => result.current.markSaved(savedChapters))
     act(() => result.current.changeQuota("otter", PA_PM, 3))
     rerender({ server: SAVED_WITH_OTHER_RESPONSE })
 
-    expect(result.current.base).toBe(FIRST_RESPONSE)
+    expect(result.current.base).toEqual({
+      chapters: savedChapters,
+      revision: "rev-1",
+    })
     expect(result.current.chapters[0]?.rows[1]?.quotaByPart).toEqual({ pm: 3 })
   })
 
@@ -321,10 +325,27 @@ describe("useQuotaDraft 저장 요청 중에 고친 값", () => {
     act(() => result.current.markSaved(savedChapters))
     rerender({ server: SAVED_WITH_OTHER_RESPONSE })
 
-    expect(result.current.base).toBe(FIRST_RESPONSE)
+    expect(result.current.base).toEqual({
+      chapters: savedChapters,
+      revision: "rev-1",
+    })
     expect(
       result.current.chapters[0]?.rows.map(({ quotaByPart }) => quotaByPart),
     ).toEqual([{ pm: 4 }, { pm: 3 }])
+    expect(result.current.canSave).toBe(true)
+  })
+
+  it("저장 요청 중에 원래 값으로 되돌린 칸은 다른 사람 저장이 섞인 응답을 받은 뒤에도 저장할 수 있다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    const savedChapters = result.current.chapters
+    act(() => result.current.changeQuota("otter", HA_PM, 5))
+    act(() => result.current.markSaved(savedChapters))
+    rerender({ server: SAVED_WITH_OTHER_RESPONSE })
+
+    expect(result.current.base.revision).toBe("rev-1")
+    expect(result.current.chapters[0]?.rows[0]?.quotaByPart).toEqual({ pm: 5 })
     expect(result.current.canSave).toBe(true)
   })
 

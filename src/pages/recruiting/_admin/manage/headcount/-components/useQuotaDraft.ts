@@ -85,6 +85,7 @@ export function useQuotaDraft(server: QuotaSnapshot) {
 
   const markSaved = (savedChapters: readonly ChapterQuota[]) => {
     setChaptersAwaitingResponse(savedChapters)
+    setBase({ chapters: savedChapters, revision: base.revision })
     const isEditedWhileSaving = chapters !== savedChapters
     if (isEditedWhileSaving) return
     setEditedCellIds(new Set())
