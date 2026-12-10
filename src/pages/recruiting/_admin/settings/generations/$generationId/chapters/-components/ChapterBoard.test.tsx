@@ -259,12 +259,19 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     if (!firstInput) return
 
     fireEvent.change(firstInput, { target: { value: "수달 개편" } })
+    expect(
+      screen.getByRole("button", { name: "수달 개편 초기화" }),
+    ).toBeInTheDocument()
     const saveButton = screen.getByRole("button", { name: "저장하기" })
     expect(saveButton).toBeEnabled()
 
     fireEvent.click(saveButton)
 
     await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: "수달 개편 초기화" }),
+      ).not.toBeInTheDocument()
+      expect(saveButton).not.toHaveAttribute("aria-busy")
       expect(saveButton).toBeDisabled()
     })
 
