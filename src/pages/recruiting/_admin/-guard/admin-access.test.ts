@@ -45,6 +45,7 @@ describe("checkAdminAccess", () => {
         ...baseInfo,
         challengerRoles: [
           {
+            id: "301",
             roleType: "SCHOOL_PRESIDENT",
             organizationType: "SCHOOL",
             organizationId: "10",

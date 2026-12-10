@@ -18,6 +18,7 @@ export type OrganizationType = "CENTRAL" | "CHAPTER" | "SCHOOL"
 
 // 활성 기수의 운영진 직책 하나 (ChallengerRoleInfo)
 export interface ChallengerRole {
+  id: string
   roleType: ChallengerRoleType
   organizationType: OrganizationType
   // CENTRAL은 기수 ID, CHAPTER는 지부 ID, SCHOOL은 학교 ID
