@@ -1,7 +1,12 @@
 import { useState } from "react"
 
-import { type ChapterQuota, type QuotaCellKey } from "./headcountTypes"
 import {
+  type ChapterQuota,
+  type QuotaCellKey,
+  type QuotaSnapshot,
+} from "./headcountTypes"
+import {
+  findChangedRows,
   hasOverAssignedPart,
   isPartOverAssigned,
   withCellQuota,
@@ -11,17 +16,40 @@ function toEditedCellId(chapterId: string, { schoolId, partId }: QuotaCellKey) {
   return `${chapterId}/${schoolId}/${partId}`
 }
 
-export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
-  const [chapters, setChapters] = useState(serverChapters)
-  const [receivedChapters, setReceivedChapters] = useState(serverChapters)
+function isSameSnapshot(left: QuotaSnapshot, right: QuotaSnapshot) {
+  return left.chapters === right.chapters && left.revision === right.revision
+}
+
+function hasSameQuotas(
+  chapters: readonly ChapterQuota[],
+  otherChapters: readonly ChapterQuota[],
+) {
+  return (
+    findChangedRows(chapters, otherChapters).length === 0 &&
+    findChangedRows(otherChapters, chapters).length === 0
+  )
+}
+
+export function useQuotaDraft(server: QuotaSnapshot) {
+  const [chapters, setChapters] = useState(server.chapters)
+  const [base, setBase] = useState(server)
+  const [received, setReceived] = useState(server)
   const [editedCellIds, setEditedCellIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   )
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [chaptersAwaitingResponse, setChaptersAwaitingResponse] = useState<
+    readonly ChapterQuota[] | null
+  >(null)
 
-  if (receivedChapters !== serverChapters) {
-    setReceivedChapters(serverChapters)
-    if (!hasUnsavedChanges) setChapters(serverChapters)
+  if (!isSameSnapshot(received, server)) {
+    const isResponseToSave =
+      chaptersAwaitingResponse !== null &&
+      hasSameQuotas(server.chapters, chaptersAwaitingResponse)
+    setReceived(server)
+    setChaptersAwaitingResponse(null)
+    if (!hasUnsavedChanges) setChapters(server.chapters)
+    if (!hasUnsavedChanges || isResponseToSave) setBase(server)
   }
 
   const changeQuota = (
@@ -55,7 +83,11 @@ export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
     setHasUnsavedChanges(true)
   }
 
-  const markSaved = () => {
+  const markSaved = (savedChapters: readonly ChapterQuota[]) => {
+    setChaptersAwaitingResponse(savedChapters)
+    setBase({ chapters: savedChapters, revision: base.revision })
+    const isEditedWhileSaving = chapters !== savedChapters
+    if (isEditedWhileSaving) return
     setEditedCellIds(new Set())
     setHasUnsavedChanges(false)
   }
@@ -66,10 +98,13 @@ export function useQuotaDraft(serverChapters: readonly ChapterQuota[]) {
     return chapter !== undefined && isPartOverAssigned(chapter, cell.partId)
   }
 
-  const canSave = hasUnsavedChanges && !chapters.some(hasOverAssignedPart)
+  const hasQuotaChanges = findChangedRows(chapters, base.chapters).length > 0
+  const canSave =
+    hasUnsavedChanges && hasQuotaChanges && !chapters.some(hasOverAssignedPart)
 
   return {
     chapters,
+    base,
     canSave,
     changeQuota,
     markAutoAssigned,

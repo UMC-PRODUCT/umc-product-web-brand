@@ -1,12 +1,22 @@
 import {
   type ChapterQuotaResponse,
+  type RecruitingQuotaSaveV2Request,
   type RecruitingQuotaV2Response,
+  type SchoolQuotaEntry,
   type SchoolQuotaResponse,
   type TrackCounts,
 } from "./quota.types"
 
 const MOCK_QUOTA_MODIFIED_AT = "2026-11-25T17:30:00Z"
 const MOCK_APPLICANTS_AGGREGATED_AT = "2026-07-03T17:48:00Z"
+
+interface MockSavedQuota {
+  entry: SchoolQuotaEntry
+  savedAt: string
+}
+
+const mockSavedQuotas = new Map<string, MockSavedQuota>()
+let mockSaveCount = 0
 
 type MockCounts = readonly [number, number, number, number]
 
@@ -114,13 +124,39 @@ function createMockChapters(): ChapterQuotaResponse[] {
   ]
 }
 
+function withSavedQuota(school: SchoolQuotaResponse): SchoolQuotaResponse {
+  const saved = mockSavedQuotas.get(school.schoolId)
+  if (!saved) return school
+  const { plan, design, webPe, mobilePe } = saved.entry
+  return {
+    ...savedSchool(school.schoolId, school.schoolName, [
+      plan,
+      design,
+      webPe,
+      mobilePe,
+    ]),
+    lastModifiedAt: saved.savedAt,
+  }
+}
+
+export function saveMockQuotas({ schools }: RecruitingQuotaSaveV2Request) {
+  const savedAt = new Date().toISOString()
+  for (const entry of schools) {
+    mockSavedQuotas.set(String(entry.schoolId), { entry, savedAt })
+  }
+  mockSaveCount += 1
+}
+
 export function createMockQuotaOverview(): RecruitingQuotaV2Response {
-  const chapters = createMockChapters()
+  const chapters = createMockChapters().map((chapter) => ({
+    ...chapter,
+    schools: chapter.schools.map(withSavedQuota),
+  }))
   return {
     totalApplicantCount: trackCounts([82, 100, 365, 1254]),
     aggregatedAt: MOCK_APPLICANTS_AGGREGATED_AT,
     chapters,
-    revision: "mock-revision",
+    revision: `mock-revision-${mockSaveCount}`,
     editableSchoolIds: chapters.flatMap(({ schools }) =>
       schools.map(({ schoolId }) => schoolId),
     ),

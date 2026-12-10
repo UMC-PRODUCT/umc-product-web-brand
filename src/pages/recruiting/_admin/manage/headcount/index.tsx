@@ -12,6 +12,7 @@ import { withTopicParticle } from "@/utils/topicParticle"
 
 import { headcountOverviewQuery } from "./-api/headcount.queries"
 import { type HeadcountOverview } from "./-api/headcountOverview"
+import { useSaveQuotas } from "./-api/useSaveQuotas"
 import { ApplicantSummaryCard } from "./-components/ApplicantSummaryCard"
 import { AutoAssignDialog } from "./-components/AutoAssignDialog"
 import { ChapterQuotaList } from "./-components/ChapterQuotaList"
@@ -27,6 +28,7 @@ import { useQuotaDraft } from "./-components/useQuotaDraft"
 
 const ALL_CHAPTERS_TAB = "all"
 const QUOTA_SAVED_MESSAGE = "변경한 TO가 저장되었어요."
+const QUOTA_SAVE_FAILED_MESSAGE = "TO를 저장하지 못했어요. 다시 시도해 주세요."
 const QUOTA_DESCRIPTION =
   "자유롭게 논의 후 TO를 수정하고, 저장 버튼을 눌러 저장하세요."
 const NO_CURRENT_GENERATION_MESSAGE = "현재 기수 정보를 찾지 못했어요."
@@ -82,7 +84,13 @@ function HeadcountContent({ gisuId, generationTitle }: HeadcountContentProps) {
   )
 
   if (data) {
-    return <HeadcountEditor generationTitle={generationTitle} overview={data} />
+    return (
+      <HeadcountEditor
+        generationTitle={generationTitle}
+        gisuId={gisuId}
+        overview={data}
+      />
+    )
   }
   if (error) {
     return (
@@ -131,18 +139,36 @@ function LoadErrorCard({ message, isRetrying, onRetry }: LoadErrorCardProps) {
 }
 
 interface HeadcountEditorProps {
+  gisuId: string
   overview: HeadcountOverview
   generationTitle: string
 }
 
-function HeadcountEditor({ overview, generationTitle }: HeadcountEditorProps) {
+function HeadcountEditor({
+  gisuId,
+  overview,
+  generationTitle,
+}: HeadcountEditorProps) {
   const toast = useToast()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const draft = useQuotaDraft(overview.chapters)
+  const draft = useQuotaDraft(overview)
   const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
   const limitToastIdRef = useRef<string | null>(null)
+  const saveQuotas = useSaveQuotas(gisuId, {
+    onSaved: (savedChapters) => {
+      draft.markSaved(savedChapters)
+      toast.show({ message: QUOTA_SAVED_MESSAGE })
+    },
+    onFailed: (error) => {
+      toast.show({
+        message: getServerErrorMessage(error) ?? QUOTA_SAVE_FAILED_MESSAGE,
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+      })
+    },
+  })
 
   const selectedChapter = chapters.find(
     ({ chapterId }) => chapterId === search.chapter,
@@ -220,8 +246,7 @@ function HeadcountEditor({ overview, generationTitle }: HeadcountEditorProps) {
   }
 
   const save = () => {
-    draft.markSaved()
-    toast.show({ message: QUOTA_SAVED_MESSAGE })
+    saveQuotas.mutate({ chapters, base: draft.base })
   }
 
   return (
@@ -247,6 +272,7 @@ function HeadcountEditor({ overview, generationTitle }: HeadcountEditorProps) {
               <QuotaActions
                 canAutoAssign={canAutoAssign}
                 canSave={draft.canSave}
+                isSaving={saveQuotas.isPending}
                 onAutoAssign={requestAutoAssign}
                 onSave={save}
               />

@@ -31,3 +31,8 @@ export interface ChapterQuota {
   parts: readonly PartApplicantCount[]
   rows: readonly SchoolQuotaRow[]
 }
+
+export interface QuotaSnapshot {
+  chapters: readonly ChapterQuota[]
+  revision: string | null
+}

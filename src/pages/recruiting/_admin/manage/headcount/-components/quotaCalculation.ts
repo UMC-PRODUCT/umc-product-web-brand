@@ -110,3 +110,31 @@ export function withCellQuota(
     ),
   }
 }
+
+function hasSameQuota(
+  row: SchoolQuotaRow,
+  baseRow: SchoolQuotaRow,
+  parts: readonly PartApplicantCount[],
+) {
+  return parts.every(
+    ({ partId }) =>
+      (row.quotaByPart[partId] ?? 0) === (baseRow.quotaByPart[partId] ?? 0),
+  )
+}
+
+export function findChangedRows(
+  chapters: readonly ChapterQuota[],
+  baseChapters: readonly ChapterQuota[],
+): SchoolQuotaRow[] {
+  const baseRowBySchoolId = new Map(
+    baseChapters.flatMap(({ rows }) =>
+      rows.map((row) => [row.schoolId, row] as const),
+    ),
+  )
+  return chapters.flatMap(({ parts, rows }) =>
+    rows.filter((row) => {
+      const baseRow = baseRowBySchoolId.get(row.schoolId)
+      return baseRow === undefined || !hasSameQuota(row, baseRow, parts)
+    }),
+  )
+}
