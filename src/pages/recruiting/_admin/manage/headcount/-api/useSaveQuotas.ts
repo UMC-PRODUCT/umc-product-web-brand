@@ -14,9 +14,14 @@ interface QuotaDraftToSave {
   base: QuotaSnapshot
 }
 
+interface SaveQuotasCallbacks {
+  onSaved: (savedChapters: readonly ChapterQuota[]) => void
+  onFailed: (error: unknown) => void
+}
+
 export function useSaveQuotas(
   gisuId: string,
-  onSaved: (savedChapters: readonly ChapterQuota[]) => void,
+  { onSaved, onFailed }: SaveQuotasCallbacks,
 ) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -28,5 +33,6 @@ export function useSaveQuotas(
         queryKey: headcountKeys.overview(gisuId),
       })
     },
+    onError: (error) => onFailed(error),
   })
 }

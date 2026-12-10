@@ -45,14 +45,20 @@ const EDITED_CHAPTERS: readonly ChapterQuota[] = [
 
 const DRAFT = { chapters: EDITED_CHAPTERS, base: BASE }
 
-function renderSaveQuotas(
-  onSaved: (savedChapters: readonly ChapterQuota[]) => void,
-) {
+function renderSaveQuotas({
+  onSaved = vi.fn(),
+  onFailed = vi.fn(),
+}: {
+  onSaved?: (savedChapters: readonly ChapterQuota[]) => void
+  onFailed?: (error: unknown) => void
+} = {}) {
   const queryClient = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  const view = renderHook(() => useSaveQuotas("7", onSaved), { wrapper })
+  const view = renderHook(() => useSaveQuotas("7", { onSaved, onFailed }), {
+    wrapper,
+  })
   return { ...view, queryClient }
 }
 
@@ -67,7 +73,7 @@ describe("useSaveQuotas", () => {
     const onSaved = vi.fn(() => {
       calls.push("saved")
     })
-    const { result, queryClient } = renderSaveQuotas(onSaved)
+    const { result, queryClient } = renderSaveQuotas({ onSaved })
     const invalidate = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(async () => {
@@ -87,7 +93,7 @@ describe("useSaveQuotas", () => {
 
   it("다시 조회가 끝날 때까지 저장 중으로 남는다", async () => {
     vi.mocked(quotaApi.saveQuotas).mockResolvedValue()
-    const { result, queryClient } = renderSaveQuotas(vi.fn())
+    const { result, queryClient } = renderSaveQuotas()
     let finishRefetch = () => {}
     vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
       () =>
@@ -106,10 +112,12 @@ describe("useSaveQuotas", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
   })
 
-  it("저장에 실패하면 저장 처리도 다시 조회도 하지 않는다", async () => {
-    vi.mocked(quotaApi.saveQuotas).mockRejectedValue(new Error("conflict"))
+  it("저장에 실패하면 실패를 알리고 저장 처리도 다시 조회도 하지 않는다", async () => {
+    const conflict = new Error("conflict")
+    vi.mocked(quotaApi.saveQuotas).mockRejectedValue(conflict)
     const onSaved = vi.fn()
-    const { result, queryClient } = renderSaveQuotas(onSaved)
+    const onFailed = vi.fn()
+    const { result, queryClient } = renderSaveQuotas({ onSaved, onFailed })
     const invalidate = vi.spyOn(queryClient, "invalidateQueries")
 
     await act(async () => {
@@ -117,7 +125,29 @@ describe("useSaveQuotas", () => {
     })
 
     await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(onFailed).toHaveBeenCalledWith(conflict)
     expect(onSaved).not.toHaveBeenCalled()
     expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it("저장 요청 중에 화면을 떠나도 실패를 알린다", async () => {
+    let failSave: (error: Error) => void = () => {}
+    vi.mocked(quotaApi.saveQuotas).mockImplementation(
+      () =>
+        new Promise<void>((_, reject) => {
+          failSave = reject
+        }),
+    )
+    const onFailed = vi.fn()
+    const { result, unmount, queryClient } = renderSaveQuotas({ onFailed })
+
+    act(() => result.current.mutate(DRAFT))
+    await waitFor(() => expect(quotaApi.saveQuotas).toHaveBeenCalled())
+    unmount()
+    const conflict = new Error("conflict")
+    failSave(conflict)
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0))
+    expect(onFailed).toHaveBeenCalledWith(conflict)
   })
 })

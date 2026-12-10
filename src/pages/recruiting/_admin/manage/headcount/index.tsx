@@ -156,9 +156,18 @@ function HeadcountEditor({
   const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
   const limitToastIdRef = useRef<string | null>(null)
-  const saveQuotas = useSaveQuotas(gisuId, (savedChapters) => {
-    draft.markSaved(savedChapters)
-    toast.show({ message: QUOTA_SAVED_MESSAGE })
+  const saveQuotas = useSaveQuotas(gisuId, {
+    onSaved: (savedChapters) => {
+      draft.markSaved(savedChapters)
+      toast.show({ message: QUOTA_SAVED_MESSAGE })
+    },
+    onFailed: (error) => {
+      toast.show({
+        message: getServerErrorMessage(error) ?? QUOTA_SAVE_FAILED_MESSAGE,
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+      })
+    },
   })
 
   const selectedChapter = chapters.find(
@@ -236,19 +245,8 @@ function HeadcountEditor({
     applyAutoAssign()
   }
 
-  const showSaveFailedToast = (error: unknown) => {
-    toast.show({
-      message: getServerErrorMessage(error) ?? QUOTA_SAVE_FAILED_MESSAGE,
-      color: "error",
-      icon: <WarningIcon weight="fill" />,
-    })
-  }
-
   const save = () => {
-    saveQuotas.mutate(
-      { chapters, base: draft.base },
-      { onError: showSaveFailedToast },
-    )
+    saveQuotas.mutate({ chapters, base: draft.base })
   }
 
   return (
