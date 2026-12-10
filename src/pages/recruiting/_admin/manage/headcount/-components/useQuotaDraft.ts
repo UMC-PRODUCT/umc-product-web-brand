@@ -20,6 +20,16 @@ function isSameSnapshot(left: QuotaSnapshot, right: QuotaSnapshot) {
   return left.chapters === right.chapters && left.revision === right.revision
 }
 
+function hasSameQuotas(
+  chapters: readonly ChapterQuota[],
+  otherChapters: readonly ChapterQuota[],
+) {
+  return (
+    findChangedRows(chapters, otherChapters).length === 0 &&
+    findChangedRows(otherChapters, chapters).length === 0
+  )
+}
+
 export function useQuotaDraft(server: QuotaSnapshot) {
   const [chapters, setChapters] = useState(server.chapters)
   const [base, setBase] = useState(server)
@@ -28,14 +38,18 @@ export function useQuotaDraft(server: QuotaSnapshot) {
     () => new Set(),
   )
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
-  const [isAwaitingSavedResponse, setIsAwaitingSavedResponse] = useState(false)
+  const [chaptersAwaitingResponse, setChaptersAwaitingResponse] = useState<
+    readonly ChapterQuota[] | null
+  >(null)
 
   if (!isSameSnapshot(received, server)) {
-    const isResponseAfterSave = isAwaitingSavedResponse
+    const isResponseToSave =
+      chaptersAwaitingResponse !== null &&
+      hasSameQuotas(server.chapters, chaptersAwaitingResponse)
     setReceived(server)
-    setIsAwaitingSavedResponse(false)
+    setChaptersAwaitingResponse(null)
     if (!hasUnsavedChanges) setChapters(server.chapters)
-    if (!hasUnsavedChanges || isResponseAfterSave) setBase(server)
+    if (!hasUnsavedChanges || isResponseToSave) setBase(server)
   }
 
   const changeQuota = (
@@ -70,7 +84,7 @@ export function useQuotaDraft(server: QuotaSnapshot) {
   }
 
   const markSaved = (savedChapters: readonly ChapterQuota[]) => {
-    setIsAwaitingSavedResponse(true)
+    setChaptersAwaitingResponse(savedChapters)
     const isEditedWhileSaving = chapters !== savedChapters
     if (isEditedWhileSaving) return
     setEditedCellIds(new Set())

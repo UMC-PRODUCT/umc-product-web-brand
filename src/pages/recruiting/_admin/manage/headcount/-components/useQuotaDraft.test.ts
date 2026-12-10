@@ -26,7 +26,25 @@ const OTTER: ChapterQuota = {
   ],
 }
 
-const AXOLOTL: ChapterQuota = { ...OTTER, chapterId: "axolotl" }
+const AXOLOTL: ChapterQuota = {
+  ...OTTER,
+  chapterId: "axolotl",
+  chapterName: "우파루파",
+  rows: [
+    {
+      schoolId: "ka",
+      schoolName: "카국대",
+      hasApplicants: true,
+      quotaByPart: { pm: 5 },
+    },
+    {
+      schoolId: "ta",
+      schoolName: "타국대",
+      hasApplicants: true,
+      quotaByPart: { pm: 5 },
+    },
+  ],
+}
 
 const FIRST_RESPONSE: QuotaSnapshot = {
   chapters: [OTTER, AXOLOTL],
@@ -49,8 +67,20 @@ const SAVED_RESPONSE: QuotaSnapshot = {
   revision: "rev-2",
 }
 
+const AXOLOTL_SAVED_BY_OTHER: ChapterQuota = {
+  ...AXOLOTL,
+  rows: AXOLOTL.rows.map((row) =>
+    row.schoolId === "ka" ? { ...row, quotaByPart: { pm: 2 } } : row,
+  ),
+}
+const SAVED_WITH_OTHER_RESPONSE: QuotaSnapshot = {
+  chapters: [SAVED_OTTER, AXOLOTL_SAVED_BY_OTHER],
+  revision: "rev-3",
+}
+
 const HA_PM = { schoolId: "ha", partId: "pm" }
 const PA_PM = { schoolId: "pa", partId: "pm" }
+const KA_PM = { schoolId: "ka", partId: "pm" }
 
 function renderDraft() {
   return renderHook(({ server }) => useQuotaDraft(server), {
@@ -79,7 +109,7 @@ describe("useQuotaDraft", () => {
 
     expect(result.current.isCellInvalid("otter", HA_PM)).toBe(true)
     expect(result.current.isCellInvalid("otter", PA_PM)).toBe(false)
-    expect(result.current.isCellInvalid("axolotl", HA_PM)).toBe(false)
+    expect(result.current.isCellInvalid("axolotl", KA_PM)).toBe(false)
     expect(result.current.canSave).toBe(false)
   })
 
@@ -222,9 +252,21 @@ describe("useQuotaDraft 기준 응답", () => {
     act(() => result.current.changeQuota("otter", HA_PM, 4))
     act(() => result.current.markSaved(result.current.chapters))
     act(() => result.current.changeQuota("otter", PA_PM, 3))
-    rerender({ server: REFETCHED_RESPONSE })
+    rerender({ server: SAVED_RESPONSE })
 
-    expect(result.current.base).toBe(REFETCHED_RESPONSE)
+    expect(result.current.base).toBe(SAVED_RESPONSE)
+    expect(result.current.chapters[0]?.rows[1]?.quotaByPart).toEqual({ pm: 3 })
+  })
+
+  it("저장 뒤 다시 고치는 중에 받은 응답에 다른 사람이 저장한 값이 섞여 있으면 기준으로 삼지 않는다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    act(() => result.current.markSaved(result.current.chapters))
+    act(() => result.current.changeQuota("otter", PA_PM, 3))
+    rerender({ server: SAVED_WITH_OTHER_RESPONSE })
+
+    expect(result.current.base).toBe(FIRST_RESPONSE)
     expect(result.current.chapters[0]?.rows[1]?.quotaByPart).toEqual({ pm: 3 })
   })
 
@@ -234,7 +276,7 @@ describe("useQuotaDraft 기준 응답", () => {
     act(() => result.current.changeQuota("otter", HA_PM, 4))
     act(() => result.current.markSaved(result.current.chapters))
     rerender({ server: REFETCHED_RESPONSE })
-    act(() => result.current.changeQuota("axolotl", HA_PM, 2))
+    act(() => result.current.changeQuota("axolotl", KA_PM, 2))
     rerender({ server: LATER_RESPONSE })
 
     expect(result.current.base).toBe(REFETCHED_RESPONSE)
@@ -247,9 +289,9 @@ describe("useQuotaDraft 기준 응답", () => {
     act(() => result.current.markSaved(result.current.chapters))
     rerender({ server: { ...FIRST_RESPONSE } })
     act(() => result.current.changeQuota("otter", PA_PM, 3))
-    rerender({ server: REFETCHED_RESPONSE })
+    rerender({ server: SAVED_RESPONSE })
 
-    expect(result.current.base).toBe(REFETCHED_RESPONSE)
+    expect(result.current.base).toBe(SAVED_RESPONSE)
   })
 })
 
@@ -264,6 +306,22 @@ describe("useQuotaDraft 저장 요청 중에 고친 값", () => {
     rerender({ server: SAVED_RESPONSE })
 
     expect(result.current.base).toBe(SAVED_RESPONSE)
+    expect(
+      result.current.chapters[0]?.rows.map(({ quotaByPart }) => quotaByPart),
+    ).toEqual([{ pm: 4 }, { pm: 3 }])
+    expect(result.current.canSave).toBe(true)
+  })
+
+  it("저장 뒤 받은 응답에 다른 사람이 저장한 값이 섞여 있으면 기준으로 삼지 않는다", () => {
+    const { result, rerender } = renderDraft()
+
+    act(() => result.current.changeQuota("otter", HA_PM, 4))
+    const savedChapters = result.current.chapters
+    act(() => result.current.changeQuota("otter", PA_PM, 3))
+    act(() => result.current.markSaved(savedChapters))
+    rerender({ server: SAVED_WITH_OTHER_RESPONSE })
+
+    expect(result.current.base).toBe(FIRST_RESPONSE)
     expect(
       result.current.chapters[0]?.rows.map(({ quotaByPart }) => quotaByPart),
     ).toEqual([{ pm: 4 }, { pm: 3 }])
