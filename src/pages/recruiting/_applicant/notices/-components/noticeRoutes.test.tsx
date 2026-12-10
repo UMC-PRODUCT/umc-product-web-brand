@@ -198,6 +198,25 @@ describe("진행 중인 공고 화면", () => {
     expect(screen.getByRole("button", { name: "지원하기" })).toBeInTheDocument()
   })
 
+  it("일정의 각 dt는 바로 위 div를 거쳐 dl 안에 놓인다", async () => {
+    mockedGetOpenNotices.mockResolvedValue([makeNotice()])
+
+    await renderAt("/recruiting/notices/open")
+
+    const labels = [
+      "서류 모집 기간",
+      "서류 결과 발표",
+      "면접 진행 기간",
+      "면접 결과 발표",
+    ]
+    for (const label of labels) {
+      const dt = await screen.findByText(label)
+      expect(dt.tagName).toBe("DT")
+      expect(dt.parentElement?.tagName).toBe("DIV")
+      expect(dt.parentElement?.parentElement?.tagName).toBe("DL")
+    }
+  })
+
   it("비로그인 상태에서 지원하기를 누르면 API를 부르지 않고 로그인 화면으로 이동한다", async () => {
     mockedHasStoredSsoToken.mockReturnValue(false)
     mockedGetOpenNotices.mockResolvedValue([makeNotice()])

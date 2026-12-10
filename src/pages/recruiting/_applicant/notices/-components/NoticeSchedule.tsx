@@ -17,24 +17,24 @@ export function NoticeSchedule({ schedule }: NoticeScheduleProps) {
 
   return (
     <div className="px-(--umc-spacing-padding-12)">
-      <dl className="flex flex-col gap-(--umc-spacing-gap-24) rounded-(--umc-radius-20) bg-fill-neutral-weak-75 px-(--umc-spacing-padding-32) py-(--umc-spacing-padding-24)">
-        <div className="flex flex-col gap-(--umc-spacing-gap-16)">
+      <div className="flex flex-col gap-(--umc-spacing-gap-24) rounded-(--umc-radius-20) bg-fill-neutral-weak-75 px-(--umc-spacing-padding-32) py-(--umc-spacing-padding-24)">
+        <dl className="flex flex-col gap-(--umc-spacing-gap-16)">
           <ScheduleRangeRow
             end={documentEnd}
             label="서류 모집 기간"
             start={documentStart}
           />
           <ScheduleSingleRow label="서류 결과 발표" value={documentResult} />
-        </div>
-        <div className="flex flex-col gap-(--umc-spacing-gap-16)">
+        </dl>
+        <dl className="flex flex-col gap-(--umc-spacing-gap-16)">
           <ScheduleRangeRow
             end={interviewEnd}
             label="면접 진행 기간"
             start={interviewStart}
           />
           <ScheduleSingleRow label="면접 결과 발표" value={interviewResult} />
-        </div>
-      </dl>
+        </dl>
+      </div>
     </div>
   )
 }
