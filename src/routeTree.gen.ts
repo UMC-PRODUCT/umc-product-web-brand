@@ -30,6 +30,7 @@ import { Route as RecruitingApplicantNoticesClosedIndexRouteImport } from './pag
 import { Route as RecruitingAdminSettingsGenerationsIndexRouteImport } from './pages/recruiting/_admin/settings/generations/index'
 import { Route as RecruitingAdminManageHeadcountIndexRouteImport } from './pages/recruiting/_admin/manage/headcount/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdRouteRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/route'
+import { Route as RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport } from './pages/recruiting/_applicant/notices/$noticeId/apply/index'
 import { Route as RecruitingAdminSettingsGenerationsNewIndexRouteImport } from './pages/recruiting/_admin/settings/generations/new/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/schools/index'
@@ -151,6 +152,12 @@ const RecruitingAdminSettingsGenerationsGenerationIdRouteRoute =
     path: '/settings/generations/$generationId',
     getParentRoute: () => RecruitingAdminRouteRoute,
   } as any)
+const RecruitingApplicantNoticesNoticeIdApplyIndexRoute =
+  RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport.update({
+    id: '/notices/$noticeId/apply/',
+    path: '/notices/$noticeId/apply/',
+    getParentRoute: () => RecruitingApplicantRouteRoute,
+  } as any)
 const RecruitingAdminSettingsGenerationsNewIndexRoute =
   RecruitingAdminSettingsGenerationsNewIndexRouteImport.update({
     id: '/settings/generations/new/',
@@ -230,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/recruiting/notices/open/': typeof RecruitingApplicantNoticesOpenIndexRoute
   '/recruiting/settings/generations/$generationId/': typeof RecruitingAdminSettingsGenerationsGenerationIdIndexRoute
   '/recruiting/settings/generations/new/': typeof RecruitingAdminSettingsGenerationsNewIndexRoute
+  '/recruiting/notices/$noticeId/apply/': typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   '/recruiting/settings/generations/$generationId/chapters/': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   '/recruiting/settings/generations/$generationId/curriculum/': typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   '/recruiting/settings/generations/$generationId/schools/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
@@ -255,6 +263,7 @@ export interface FileRoutesByTo {
   '/recruiting/notices/open': typeof RecruitingApplicantNoticesOpenIndexRoute
   '/recruiting/settings/generations/$generationId': typeof RecruitingAdminSettingsGenerationsGenerationIdIndexRoute
   '/recruiting/settings/generations/new': typeof RecruitingAdminSettingsGenerationsNewIndexRoute
+  '/recruiting/notices/$noticeId/apply': typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   '/recruiting/settings/generations/$generationId/chapters': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   '/recruiting/settings/generations/$generationId/curriculum': typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   '/recruiting/settings/generations/$generationId/schools': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
@@ -286,6 +295,7 @@ export interface FileRoutesById {
   '/recruiting/_applicant/notices/open/': typeof RecruitingApplicantNoticesOpenIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/': typeof RecruitingAdminSettingsGenerationsGenerationIdIndexRoute
   '/recruiting/_admin/settings/generations/new/': typeof RecruitingAdminSettingsGenerationsNewIndexRoute
+  '/recruiting/_applicant/notices/$noticeId/apply/': typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/chapters/': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/curriculum/': typeof RecruitingAdminSettingsGenerationsGenerationIdCurriculumIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/schools/': typeof RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRoute
@@ -316,6 +326,7 @@ export interface FileRouteTypes {
     | '/recruiting/notices/open/'
     | '/recruiting/settings/generations/$generationId/'
     | '/recruiting/settings/generations/new/'
+    | '/recruiting/notices/$noticeId/apply/'
     | '/recruiting/settings/generations/$generationId/chapters/'
     | '/recruiting/settings/generations/$generationId/curriculum/'
     | '/recruiting/settings/generations/$generationId/schools/'
@@ -341,6 +352,7 @@ export interface FileRouteTypes {
     | '/recruiting/notices/open'
     | '/recruiting/settings/generations/$generationId'
     | '/recruiting/settings/generations/new'
+    | '/recruiting/notices/$noticeId/apply'
     | '/recruiting/settings/generations/$generationId/chapters'
     | '/recruiting/settings/generations/$generationId/curriculum'
     | '/recruiting/settings/generations/$generationId/schools'
@@ -371,6 +383,7 @@ export interface FileRouteTypes {
     | '/recruiting/_applicant/notices/open/'
     | '/recruiting/_admin/settings/generations/$generationId/'
     | '/recruiting/_admin/settings/generations/new/'
+    | '/recruiting/_applicant/notices/$noticeId/apply/'
     | '/recruiting/_admin/settings/generations/$generationId/chapters/'
     | '/recruiting/_admin/settings/generations/$generationId/curriculum/'
     | '/recruiting/_admin/settings/generations/$generationId/schools/'
@@ -539,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRouteImport
       parentRoute: typeof RecruitingAdminRouteRoute
     }
+    '/recruiting/_applicant/notices/$noticeId/apply/': {
+      id: '/recruiting/_applicant/notices/$noticeId/apply/'
+      path: '/notices/$noticeId/apply'
+      fullPath: '/recruiting/notices/$noticeId/apply/'
+      preLoaderRoute: typeof RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport
+      parentRoute: typeof RecruitingApplicantRouteRoute
+    }
     '/recruiting/_admin/settings/generations/new/': {
       id: '/recruiting/_admin/settings/generations/new/'
       path: '/settings/generations/new'
@@ -663,6 +683,7 @@ interface RecruitingApplicantRouteRouteChildren {
   RecruitingApplicantNoticesIndexRoute: typeof RecruitingApplicantNoticesIndexRoute
   RecruitingApplicantNoticesClosedIndexRoute: typeof RecruitingApplicantNoticesClosedIndexRoute
   RecruitingApplicantNoticesOpenIndexRoute: typeof RecruitingApplicantNoticesOpenIndexRoute
+  RecruitingApplicantNoticesNoticeIdApplyIndexRoute: typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
 }
 
 const RecruitingApplicantRouteRouteChildren: RecruitingApplicantRouteRouteChildren =
@@ -673,6 +694,8 @@ const RecruitingApplicantRouteRouteChildren: RecruitingApplicantRouteRouteChildr
       RecruitingApplicantNoticesClosedIndexRoute,
     RecruitingApplicantNoticesOpenIndexRoute:
       RecruitingApplicantNoticesOpenIndexRoute,
+    RecruitingApplicantNoticesNoticeIdApplyIndexRoute:
+      RecruitingApplicantNoticesNoticeIdApplyIndexRoute,
   }
 
 const RecruitingApplicantRouteRouteWithChildren =
