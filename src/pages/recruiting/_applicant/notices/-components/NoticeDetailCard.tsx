@@ -22,7 +22,14 @@ export function NoticeDetailCard({ notice }: NoticeDetailCardProps) {
     >
       <header className="flex flex-col gap-(--umc-spacing-gap-6)">
         <div className="flex flex-wrap items-center gap-(--umc-spacing-gap-12)">
-          <SectionHeader level={2} size="lg" title={notice.title} />
+          {/* 랜딩 인스턴스 값: 제목 색 Brand/Strong-800 (Figma 2188:285881) */}
+          <SectionHeader
+            level={2}
+            size="lg"
+            title={
+              <span className="text-brand-strong-800">{notice.title}</span>
+            }
+          />
           <div className="flex flex-wrap items-center gap-(--umc-spacing-gap-4)">
             {notice.parts.map((part) => (
               <PartTag key={part} part={part} size="sm" variant="filled" />
