@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
+import { takeLoginReturnTo } from "@/auth/return-to"
 import { getSsoClient } from "@/auth/sso-client"
 import { AuthBusyPage, AuthErrorPage } from "@/components/auth/AuthStatusPage"
 
@@ -14,6 +15,8 @@ function CallbackPage() {
   const router = useRouter()
   const navigate = useNavigate()
   const [failed, setFailed] = useState(false)
+  // Strict Mode에서도 값이 유지되도록 첫 렌더링 초기화 함수에서 한 번만 꺼낸다
+  const [redirect] = useState(() => takeLoginReturnTo())
 
   useEffect(() => {
     let cancelled = false
@@ -41,7 +44,13 @@ function CallbackPage() {
     return (
       <AuthErrorPage
         body="다시 시도해 주세요"
-        onRetry={() => navigate({ to: "/login", replace: true })}
+        onRetry={() =>
+          navigate({
+            to: "/login",
+            search: redirect ? { redirect } : {},
+            replace: true,
+          })
+        }
         title="로그인에 실패했어요"
       />
     )
