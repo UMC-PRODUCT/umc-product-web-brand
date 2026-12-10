@@ -28,6 +28,9 @@ export function ApplicantHeader() {
   const currentPathWithSearch = `${pathname}${searchStr}`
 
   const hasStoredToken = hasStoredSsoTokenSafely()
+  // 내 정보 조회 오류(me가 undefined)도 비로그인과 같이 로그인 버튼을 보여 준다.
+  // 시안(Actions-Desktop)에 오류 상태가 없고, SSO 세션이 살아 있으면 로그인 버튼이
+  // 인증 앱을 거쳐 비밀번호 입력 없이 돌아오므로 다시 시도 역할을 한다
   const { data: me, isPending } = useQuery(optionalMyInfoQuery())
   // 저장된 토큰이 있고 세션 확인이 끝나기 전에는 로그인 버튼이 잠깐 보이지 않게 프로필 자리만 비워 둔다
   const isCheckingSession = hasStoredToken && isPending
