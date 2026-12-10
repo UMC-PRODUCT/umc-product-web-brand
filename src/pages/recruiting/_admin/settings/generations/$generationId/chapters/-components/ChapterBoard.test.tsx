@@ -180,12 +180,15 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     })
     expect(screen.getAllByLabelText("지부명")).toHaveLength(4)
 
-    expect(
-      await screen.findByText(CHAPTER_DELETED_MESSAGE, {
-        selector: ".umc-toast__message",
-      }),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "되돌리기" }))
+    const deletedMessage = await screen.findByText(CHAPTER_DELETED_MESSAGE, {
+      selector: ".umc-toast__message",
+    })
+    // Figma 지부 삭제 토스트는 Type=Error
+    const deletedToast = deletedMessage.closest<HTMLElement>(".umc-toast")
+    expect(deletedToast).toHaveAttribute("data-color", "error")
+    if (!deletedToast) return
+    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 버튼을 찾는다
+    fireEvent.click(within(deletedToast).getByText("되돌리기"))
 
     await waitFor(() => {
       expect(screen.getAllByLabelText("지부명")).toHaveLength(5)

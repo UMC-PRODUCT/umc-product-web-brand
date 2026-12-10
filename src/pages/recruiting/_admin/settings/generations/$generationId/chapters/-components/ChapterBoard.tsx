@@ -8,7 +8,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core"
-import { WarningTriangleIcon } from "@umc-product/icons"
+import { CheckCircleIcon, WarningTriangleIcon } from "@umc-product/icons"
 import { Dialog, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
@@ -174,8 +174,11 @@ export function ChapterBoard({
     setDeletingChapterKey(null)
     if (!snapshot) return
 
+    // Figma 1714:354829 지부 삭제 토스트: Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
     toast.show({
       message: CHAPTER_DELETED_MESSAGE,
+      color: "error",
+      icon: <CheckCircleIcon weight="fill" />,
       width: CHAPTER_TOAST_WIDTH,
       action: {
         label: "되돌리기",
