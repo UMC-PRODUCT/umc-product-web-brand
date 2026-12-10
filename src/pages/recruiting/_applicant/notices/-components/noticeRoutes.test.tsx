@@ -21,7 +21,7 @@ import {
   getOpenNotices,
 } from "@/api/notice.api"
 import { type ApplyStatus, type RecruitmentNotice } from "@/api/notice.types"
-import { hasStoredSsoToken } from "@/auth/sso-client"
+import { hasStoredSsoTokenSafely } from "@/auth/sso-client"
 import { routeTree } from "@/routeTree.gen"
 
 import { APPLY_CLOSED_TOAST_MESSAGE } from "./OpenNoticeView"
@@ -34,12 +34,12 @@ vi.mock("@/api/notice.api", () => ({
 
 vi.mock("@/api/member.api", () => ({
   memberApi: {
-    getMe: vi.fn().mockRejectedValue(new Error("unauthenticated")),
+    getMeIfSignedIn: vi.fn().mockResolvedValue(null),
   },
 }))
 
 vi.mock("@/auth/sso-client", () => ({
-  hasStoredSsoToken: vi.fn(() => false),
+  hasStoredSsoTokenSafely: vi.fn(() => false),
   getSsoClient: vi.fn(() => ({
     config: { loginMode: "direct" },
     hasSsoSession: vi.fn().mockResolvedValue(false),
@@ -51,7 +51,7 @@ vi.mock("@/auth/sso-client", () => ({
 const mockedGetOpenNotices = vi.mocked(getOpenNotices)
 const mockedGetClosedNotices = vi.mocked(getClosedNotices)
 const mockedGetApplyStatus = vi.mocked(getApplyStatus)
-const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoToken)
+const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoTokenSafely)
 
 function makeNotice(
   overrides: Partial<RecruitmentNotice> = {},

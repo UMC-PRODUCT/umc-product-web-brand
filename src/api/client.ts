@@ -12,7 +12,7 @@ const DEFAULT_TIMEOUT_MS = 15_000
 
 type ApiAuth = Pick<
   AuthClient,
-  "config" | "getAccessToken" | "recoverFromUnauthorized"
+  "config" | "getAccessToken" | "recoverFromUnauthorized" | "renewAccessToken"
 >
 
 // 리크루팅 API는 모두 v2로 개발된다. baseURL을 /api/v2로 고정하고, 경로 표(endpoints.ts)에는
@@ -64,9 +64,12 @@ export function createApiClient(getAuth: () => ApiAuth): AxiosInstance {
       if (!config || !shouldRecover(config)) throw error
 
       config._retry = true
+      const auth = getAuth()
       // 새로고침 뒤에는 액세스 토큰이 메모리에 없어 첫 요청이 401이 된다.
-      // 패키지가 리프레시 토큰으로 갱신하고, 실패하면 로그인으로 보낸다
-      const token = await getAuth().recoverFromUnauthorized()
+      // optionalAuth 요청은 토큰 갱신만 시도하고 실패해도 로그인으로 보내지 않는다
+      const token = config.optionalAuth
+        ? await auth.renewAccessToken()
+        : await auth.recoverFromUnauthorized()
       config.headers.set("Authorization", `Bearer ${token}`)
       return instance.request(config)
     },

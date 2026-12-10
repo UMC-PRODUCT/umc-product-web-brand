@@ -26,6 +26,10 @@ function setup(replies: Reply[], apiBaseUrl = "https://api.example.com") {
       accessToken = "new-token"
       return accessToken
     }),
+    renewAccessToken: vi.fn(async () => {
+      accessToken = "new-token"
+      return accessToken
+    }),
   }
   const adapter: AxiosAdapter = async (config) => {
     requests.push({ ...config, headers: new AxiosHeaders(config.headers) })
@@ -164,6 +168,34 @@ describe("api 클라이언트", () => {
     )
 
     await expect(ctx.api.get("/member/me")).rejects.toBeInstanceOf(ApiError)
+    expect(ctx.requests).toHaveLength(1)
+  })
+
+  it("optionalAuth 요청에서 갱신에 성공하면 한 번 다시 보낸다", async () => {
+    ctx = setup([{ status: 401 }, ok("me")])
+
+    const { data } = await ctx.api.get("/member/me", { optionalAuth: true })
+
+    expect(data.result).toBe("me")
+    expect(ctx.auth.renewAccessToken).toHaveBeenCalledTimes(1)
+    expect(ctx.auth.recoverFromUnauthorized).not.toHaveBeenCalled()
+    expect(ctx.requests).toHaveLength(2)
+    expect(ctx.requests[1]?.headers.get("Authorization")).toBe(
+      "Bearer new-token",
+    )
+  })
+
+  it("optionalAuth 요청에서 갱신에 실패하면 로그인으로 보내지 않고 그대로 실패한다", async () => {
+    ctx = setup([{ status: 401 }])
+    ctx.auth.renewAccessToken.mockRejectedValue(
+      new ApiError("refresh token이 없습니다.", 401),
+    )
+
+    await expect(
+      ctx.api.get("/member/me", { optionalAuth: true }),
+    ).rejects.toBeInstanceOf(ApiError)
+    expect(ctx.auth.renewAccessToken).toHaveBeenCalledTimes(1)
+    expect(ctx.auth.recoverFromUnauthorized).not.toHaveBeenCalled()
     expect(ctx.requests).toHaveLength(1)
   })
 

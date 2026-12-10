@@ -74,3 +74,12 @@ export function hasStoredSsoToken(): boolean {
   const sso = getSsoClient()
   return sso.getAccessToken() !== null || sso.getRefreshToken() !== null
 }
+
+// 등록되지 않은 origin에서는 비로그인으로 본다
+export function hasStoredSsoTokenSafely(): boolean {
+  try {
+    return hasStoredSsoToken()
+  } catch {
+    return false
+  }
+}

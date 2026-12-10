@@ -9,18 +9,9 @@ import {
   type HeaderProfileMenuGeneration,
 } from "@umc-product/react"
 
-import { myInfoQuery } from "@/api/member.queries"
+import { optionalMyInfoQuery } from "@/api/member.queries"
 import { type MyInfo } from "@/api/member.types"
-import { getSsoClient, hasStoredSsoToken } from "@/auth/sso-client"
-
-function readHasStoredSsoToken(): boolean {
-  try {
-    return hasStoredSsoToken()
-  } catch {
-    // 등록되지 않은 origin(예: vite preview)에서는 SSO 클라이언트를 만들 수 없으므로 비로그인으로 본다
-    return false
-  }
-}
+import { getSsoClient } from "@/auth/sso-client"
 
 // Figma 지원자 화면 Web/Header/Desktop (Mode=Light): 상단 내비게이션 탭(리크루팅/설정)은 두지 않는다.
 // Figma .primitive/Web/Header/Actions-Desktop (Light):
@@ -36,12 +27,7 @@ export function ApplicantHeader() {
   })
   const currentPathWithSearch = `${pathname}${searchStr}`
 
-  const hasToken = readHasStoredSsoToken()
-  const { data: me } = useQuery({
-    ...myInfoQuery(),
-    enabled: hasToken,
-  })
-  const isLoggedIn = hasToken && Boolean(me)
+  const { data: me } = useQuery(optionalMyInfoQuery())
 
   const handleLogin = () => {
     void navigate({
@@ -63,7 +49,7 @@ export function ApplicantHeader() {
         <>
           {/* 문의사항 이동 경로 미정 */}
           <HeaderActionButton disabled>문의사항</HeaderActionButton>
-          {isLoggedIn && me ? (
+          {me ? (
             <ApplicantProfileMenu me={me} onLogout={handleLogout} />
           ) : (
             // Figma .primitive/Web/Header/Actions-Desktop (Light, Logged Out):

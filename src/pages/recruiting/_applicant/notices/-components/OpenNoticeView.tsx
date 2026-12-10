@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import { getApplyStatus } from "@/api/notice.api"
 import { type RecruitmentNotice } from "@/api/notice.types"
-import { hasStoredSsoToken } from "@/auth/sso-client"
+import { hasStoredSsoTokenSafely } from "@/auth/sso-client"
 
 import { NoticeDetailCard } from "./NoticeDetailCard"
 
@@ -13,15 +13,6 @@ import { NoticeDetailCard } from "./NoticeDetailCard"
 export const APPLY_CLOSED_TOAST_MESSAGE = "모집이 마감되어 지원할 수 없어요."
 export const APPLY_CHECK_FAILED_TOAST_MESSAGE =
   "지원 가능 여부를 확인하지 못했어요. 다시 시도해 주세요."
-
-function readHasStoredSsoToken(): boolean {
-  try {
-    return hasStoredSsoToken()
-  } catch {
-    // 등록되지 않은 origin에서는 SSO 클라이언트를 만들 수 없으므로 비로그인으로 본다
-    return false
-  }
-}
 
 interface OpenNoticeViewProps {
   notice: RecruitmentNotice
@@ -42,7 +33,7 @@ export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
 
   const handleApply = async () => {
     if (isCheckingApply) return
-    if (!readHasStoredSsoToken()) {
+    if (!hasStoredSsoTokenSafely()) {
       void navigate({
         to: "/login",
         search: { redirect: `${pathname}${searchStr}` },

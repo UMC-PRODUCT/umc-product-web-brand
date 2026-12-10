@@ -13,25 +13,23 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { memberApi } from "@/api/member.api"
 import { type MyInfo } from "@/api/member.types"
-import { getSsoClient, hasStoredSsoToken } from "@/auth/sso-client"
+import { getSsoClient } from "@/auth/sso-client"
 
 import { ApplicantHeader } from "./ApplicantHeader"
 import { RouterLink } from "./RouterLink"
 
 vi.mock("@/auth/sso-client", () => ({
-  hasStoredSsoToken: vi.fn(),
   getSsoClient: vi.fn(),
 }))
 
 vi.mock("@/api/member.api", () => ({
   memberApi: {
-    getMe: vi.fn(),
+    getMeIfSignedIn: vi.fn(),
   },
 }))
 
-const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoToken)
 const mockedGetSsoClient = vi.mocked(getSsoClient)
-const mockedGetMe = vi.mocked(memberApi.getMe)
+const mockedGetMeIfSignedIn = vi.mocked(memberApi.getMeIfSignedIn)
 
 const SAMPLE_ME: MyInfo = {
   id: "1",
@@ -94,18 +92,20 @@ afterEach(() => {
 })
 
 describe("ApplicantHeader", () => {
-  it("비로그인 상태에서는 비활성 문의사항 버튼과 로그인 버튼을 보여 주고 내 정보 API를 부르지 않는다", async () => {
-    mockedHasStoredSsoToken.mockReturnValue(false)
+  it("비로그인 상태(null)에서는 비활성 문의사항 버튼과 로그인 버튼을 보여 준다", async () => {
+    mockedGetMeIfSignedIn.mockResolvedValue(null)
 
     await renderHeader()
 
+    await waitFor(() => {
+      expect(mockedGetMeIfSignedIn).toHaveBeenCalledTimes(1)
+    })
     expect(screen.getByRole("button", { name: "문의사항" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "로그인" })).toBeInTheDocument()
-    expect(mockedGetMe).not.toHaveBeenCalled()
   })
 
   it("로그인 버튼을 누르면 현재 경로와 쿼리를 redirect로 담아 /login으로 이동한다", async () => {
-    mockedHasStoredSsoToken.mockReturnValue(false)
+    mockedGetMeIfSignedIn.mockResolvedValue(null)
     const router = await renderHeader("/recruiting/notices/open?tab=detail")
 
     fireEvent.click(screen.getByRole("button", { name: "로그인" }))
@@ -120,8 +120,7 @@ describe("ApplicantHeader", () => {
 
   it("로그인 상태이고 내 정보 조회가 성공하면 프로필 메뉴를 보여 주고 로그아웃 시 현재 경로로 돌아오게 한다", async () => {
     const logout = vi.fn().mockResolvedValue(undefined)
-    mockedHasStoredSsoToken.mockReturnValue(true)
-    mockedGetMe.mockResolvedValue(SAMPLE_ME)
+    mockedGetMeIfSignedIn.mockResolvedValue(SAMPLE_ME)
     mockedGetSsoClient.mockReturnValue({
       logout,
     } as unknown as ReturnType<typeof getSsoClient>)
@@ -152,14 +151,13 @@ describe("ApplicantHeader", () => {
     })
   })
 
-  it("토큰이 있어도 내 정보 조회에 실패하면 비로그인 액션을 보여 준다", async () => {
-    mockedHasStoredSsoToken.mockReturnValue(true)
-    mockedGetMe.mockRejectedValue(new Error("unauthorized"))
+  it("내 정보 조회에 실패하면 비로그인 액션을 보여 준다", async () => {
+    mockedGetMeIfSignedIn.mockRejectedValue(new Error("server error"))
 
     await renderHeader()
 
     await waitFor(() => {
-      expect(mockedGetMe).toHaveBeenCalledTimes(1)
+      expect(mockedGetMeIfSignedIn).toHaveBeenCalledTimes(1)
     })
     expect(screen.getByRole("button", { name: "문의사항" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "로그인" })).toBeInTheDocument()
