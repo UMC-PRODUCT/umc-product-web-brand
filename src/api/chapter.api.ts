@@ -72,3 +72,13 @@ export const chapterApi = {
     return nextChapters.map(cloneChapter)
   },
 }
+
+// adoptViewerSchool이 mock 학교 ID를 서버 ID로 바꿨을 때 지부 배정도 같은 학교를 가리키게 한다
+export function renameChapterSchoolId(fromId: string, toId: string): void {
+  mockChapters = mockChapters.map((chapter) => ({
+    ...chapter,
+    schoolIds: chapter.schoolIds.map((schoolId) =>
+      schoolId === fromId ? toId : schoolId,
+    ),
+  }))
+}
