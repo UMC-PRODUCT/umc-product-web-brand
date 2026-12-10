@@ -9,8 +9,14 @@ import {
   APPLICANT_NAVIGATION,
 } from "@/components/recruiting/applicantNavigation"
 
-// 지원자 화면은 로그인 없이 진입하므로 인증 가드를 두지 않는다
+// 지원자 화면은 로그인 없이 진입하므로 가드는 두지 않고,
+// 새로고침 직후 저장된 세션만 먼저 복원한다(Activity 루트 beforeLoad와 같은 방식)
 export const Route = createFileRoute("/recruiting/_applicant")({
+  // beforeLoad는 코드 분할되지 않는다. SSO 패키지가 랜딩 첫 번들에 들어가지 않게 여기서 불러온다
+  beforeLoad: async () => {
+    const { restoreSsoSession } = await import("@/auth/sso-client")
+    await restoreSsoSession()
+  },
   component: ApplicantLayout,
 })
 

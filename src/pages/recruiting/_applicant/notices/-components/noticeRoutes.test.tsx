@@ -40,6 +40,7 @@ vi.mock("@/api/member.api", () => ({
 
 vi.mock("@/auth/sso-client", () => ({
   hasStoredSsoTokenSafely: vi.fn(() => false),
+  restoreSsoSession: vi.fn().mockResolvedValue(undefined),
   getSsoClient: vi.fn(() => ({
     config: { loginMode: "direct" },
     hasSsoSession: vi.fn().mockResolvedValue(false),
