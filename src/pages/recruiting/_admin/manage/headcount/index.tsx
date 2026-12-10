@@ -201,8 +201,10 @@ function HeadcountEditor({
       overview.autoAssignableChapterIds.includes(chapterId),
     )
 
+  const isAutoAssigning = autoAssignQuotas.isPending
+
   const isSchoolEditable = (_chapterId: string, schoolId: string) =>
-    overview.editableSchoolIds.includes(schoolId)
+    !isAutoAssigning && overview.editableSchoolIds.includes(schoolId)
 
   const chapterTabs = [
     { value: ALL_CHAPTERS_TAB, label: "전체" },
@@ -285,7 +287,7 @@ function HeadcountEditor({
               <QuotaActions
                 canAutoAssign={canAutoAssign}
                 canSave={draft.canSave}
-                isAutoAssigning={autoAssignQuotas.isPending}
+                isAutoAssigning={isAutoAssigning}
                 isSaving={saveQuotas.isPending}
                 onAutoAssign={requestAutoAssign}
                 onSave={save}
