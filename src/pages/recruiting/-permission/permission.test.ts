@@ -26,20 +26,18 @@ const schoolStaff = viewerOf({ role: "SCHOOL_STAFF", schoolId: OWN_SCHOOL })
 const nobody = viewerOf()
 
 describe("getSettingsAccess", () => {
-  it.each<[string, Viewer, PageAccess, PageAccess, PageAccess]>([
-    ["SUPER_ADMIN", superAdmin, "edit", "edit", "edit"],
-    ["HQ_LEAD", hqLead, "edit", "edit", "edit"],
-    ["HQ_ADMIN", hqAdmin, "read", "read", "edit"],
-    ["CHAPTER_ADMIN", chapterAdmin, "read", "none", "read"],
-    ["SCHOOL_ADMIN", schoolAdmin, "read", "none", "read"],
-    ["SCHOOL_STAFF", schoolStaff, "read", "none", "read"],
+  it.each<[string, Viewer, PageAccess, PageAccess, PageAccess, PageAccess]>([
+    ["SUPER_ADMIN", superAdmin, "edit", "edit", "edit", "edit"],
+    ["HQ_LEAD", hqLead, "edit", "edit", "edit", "edit"],
+    ["HQ_ADMIN", hqAdmin, "read", "edit", "edit", "edit"],
+    ["CHAPTER_ADMIN", chapterAdmin, "read", "read", "read", "read"],
+    ["SCHOOL_ADMIN", schoolAdmin, "read", "read", "none", "read"],
+    ["SCHOOL_STAFF", schoolStaff, "read", "read", "none", "read"],
   ])(
-    "%s는 기수·학교 관리가 %s, 지부 관리가 %s, 커리큘럼이 %s다",
-    (_, viewer, generationsAndSchools, chapters, curriculum) => {
-      expect(getSettingsAccess(viewer, "generations")).toBe(
-        generationsAndSchools,
-      )
-      expect(getSettingsAccess(viewer, "schools")).toBe(generationsAndSchools)
+    "%s는 기수 관리가 %s, 학교 관리가 %s, 지부 관리가 %s, 커리큘럼이 %s다",
+    (_, viewer, generations, schools, chapters, curriculum) => {
+      expect(getSettingsAccess(viewer, "generations")).toBe(generations)
+      expect(getSettingsAccess(viewer, "schools")).toBe(schools)
       expect(getSettingsAccess(viewer, "chapters")).toBe(chapters)
       expect(getSettingsAccess(viewer, "curriculum")).toBe(curriculum)
     },
@@ -51,7 +49,7 @@ describe("getSettingsAccess", () => {
       { role: "HQ_ADMIN" },
     )
 
-    expect(getSettingsAccess(viewer, "chapters")).toBe("read")
+    expect(getSettingsAccess(viewer, "chapters")).toBe("edit")
     expect(getSettingsAccess(viewer, "curriculum")).toBe("edit")
   })
 
@@ -154,9 +152,10 @@ describe("canViewPage", () => {
     expect(canViewPage(schoolStaff, "chapters")).toBe(false)
   })
 
-  it("HQ_ADMIN은 설정 페이지를 모두 볼 수 있다", () => {
+  it("HQ_ADMIN과 CHAPTER_ADMIN은 설정 페이지를 모두 볼 수 있다", () => {
     expect(canViewPage(hqAdmin, "generations")).toBe(true)
     expect(canViewPage(hqAdmin, "chapters")).toBe(true)
+    expect(canViewPage(chapterAdmin, "chapters")).toBe(true)
   })
 
   it("역할이 없으면 어떤 페이지도 볼 수 없다", () => {

@@ -1,3 +1,4 @@
+import { type ChapterAssignment } from "./chapter.types"
 import { MOCK_SCHOOLS } from "./school.mock"
 import {
   type SchoolDetail,
@@ -120,4 +121,73 @@ export const schoolApi = {
     )
     mockSchools = [...mockSchools, ...restored]
   },
+}
+
+// 지부 관리 mock 저장 시 학교 목록의 지부 탭과 소속 지부 표시가 함께 바뀌도록 동기화한다
+export function applyChapterAssignments(
+  assignments: readonly ChapterAssignment[],
+): void {
+  const chapterBySchoolId = new Map<
+    string,
+    { chapterId: string; chapterName: string }
+  >()
+  for (const chapter of assignments) {
+    for (const schoolId of chapter.schoolIds) {
+      chapterBySchoolId.set(schoolId, {
+        chapterId: chapter.chapterId,
+        chapterName: chapter.chapterName,
+      })
+    }
+  }
+
+  mockSchools = mockSchools.map((school) => {
+    const assigned = chapterBySchoolId.get(school.schoolId)
+    return {
+      ...school,
+      chapterId: assigned?.chapterId ?? null,
+      chapterName: assigned?.chapterName ?? null,
+    }
+  })
+}
+
+// 로그인한 운영진의 소속 학교를 mock 목록에 맞춘다. 서버가 주는 학교 ID(member/me)는 mock ID(101 등)와 달라
+// 그대로 두면 본인 학교를 찾지 못해 학교 역할도 모든 학교를 읽기 전용으로 본다.
+// 같은 이름의 mock 학교가 있으면 그 학교의 ID를 서버 ID로 바꾸고 바꾸기 전 ID를 돌려준다. 없으면 새로 넣는다.
+// 학교 API가 나오면 이 함수와 호출부(viewerSchool.mock.ts)를 지운다
+export function adoptViewerSchool(school: {
+  schoolId: string
+  schoolName: string | null
+}): string | null {
+  if (mockSchools.some(({ schoolId }) => schoolId === school.schoolId)) {
+    return null
+  }
+
+  const schoolName = school.schoolName?.trim() || null
+  const sameName = schoolName
+    ? mockSchools.find((mock) => mock.schoolName.trim() === schoolName)
+    : undefined
+  if (sameName) {
+    mockSchools = mockSchools.map((mock) =>
+      mock === sameName ? { ...mock, schoolId: school.schoolId } : mock,
+    )
+    return sameName.schoolId
+  }
+
+  mockSchools = [
+    ...mockSchools,
+    {
+      schoolId: school.schoolId,
+      schoolName: schoolName ?? "소속 학교",
+      shortName: "",
+      chapterId: null,
+      chapterName: null,
+      memberCount: 0,
+      logoUrl: null,
+      instagramUrl: "",
+      youtubeUrl: "",
+      kakaoUrl: "",
+      memo: "",
+    },
+  ]
+  return null
 }

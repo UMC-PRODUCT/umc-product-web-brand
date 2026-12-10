@@ -1,6 +1,7 @@
 import { type QueryClient } from "@tanstack/react-query"
 
 import { myInfoQuery } from "@/api/member.queries"
+import { syncViewerSchoolsIntoMock } from "@/api/viewerSchool.mock"
 import { hasStoredSsoToken } from "@/auth/sso-client"
 
 import { checkAdminAccess } from "./admin-access"
@@ -12,6 +13,11 @@ export function loadAdminAccess(queryClient: QueryClient) {
     hasStoredToken: hasStoredSsoToken,
     // fetchQuery: staleTime(기본 30초) 안에는 캐시를 쓰고, 지나면 다시 받은 뒤 판단한다.
     // ensureQueryData는 만료된 캐시도 그대로 돌려줘 역할이 바뀌어도 새로고침 전까지 반영되지 않는다
-    loadMyInfo: () => queryClient.fetchQuery(myInfoQuery()),
+    loadMyInfo: async () => {
+      const info = await queryClient.fetchQuery(myInfoQuery())
+      // 학교 API가 mock인 동안 본인 학교를 mock 목록에 넣어 소속 학교 편집 권한이 보이게 한다
+      syncViewerSchoolsIntoMock(info)
+      return info
+    },
   })
 }

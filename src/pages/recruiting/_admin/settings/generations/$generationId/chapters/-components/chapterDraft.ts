@@ -1,0 +1,326 @@
+import { type ChapterAssignment, type ChapterInput } from "@/api/chapter.types"
+import { type SchoolSummary } from "@/api/school.types"
+
+export interface DraftChapter {
+  key: string
+  chapterId: string | null
+  chapterName: string
+  schoolIds: string[]
+}
+
+export interface RemovedChapterSnapshot {
+  chapter: DraftChapter
+  index: number
+}
+
+export interface ChapterDraftState {
+  saved: DraftChapter[]
+  draft: DraftChapter[]
+  nextClientKey: number
+}
+
+function cloneDraftChapter(chapter: DraftChapter): DraftChapter {
+  return {
+    key: chapter.key,
+    chapterId: chapter.chapterId,
+    chapterName: chapter.chapterName,
+    schoolIds: [...chapter.schoolIds],
+  }
+}
+
+function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false
+  return a.every((item, index) => item === b[index])
+}
+
+// 서버에서 받은 지부 목록을 편집용 배열로 바꾼다. 학교 목록에 없는 id나 중복 배정은 걸러낸다
+export function toDraftChapters(
+  assignments: readonly ChapterAssignment[],
+  validSchoolIds?: ReadonlySet<string>,
+): DraftChapter[] {
+  const claimed = new Set<string>()
+  return assignments.map((assignment) => {
+    const schoolIds: string[] = []
+    for (const schoolId of assignment.schoolIds) {
+      if (validSchoolIds && !validSchoolIds.has(schoolId)) continue
+      if (claimed.has(schoolId)) continue
+      claimed.add(schoolId)
+      schoolIds.push(schoolId)
+    }
+    return {
+      key: assignment.chapterId,
+      chapterId: assignment.chapterId,
+      chapterName: assignment.chapterName,
+      schoolIds,
+    }
+  })
+}
+
+export function createChapterDraftState(
+  assignments: readonly ChapterAssignment[],
+  validSchoolIds?: ReadonlySet<string>,
+): ChapterDraftState {
+  const initial = toDraftChapters(assignments, validSchoolIds)
+  return {
+    saved: initial.map(cloneDraftChapter),
+    draft: initial.map(cloneDraftChapter),
+    nextClientKey: 1,
+  }
+}
+
+export function syncSavedChapters(
+  state: ChapterDraftState,
+  assignments: readonly ChapterAssignment[],
+  validSchoolIds?: ReadonlySet<string>,
+): ChapterDraftState {
+  const next = toDraftChapters(assignments, validSchoolIds)
+  return {
+    saved: next.map(cloneDraftChapter),
+    draft: next.map(cloneDraftChapter),
+    nextClientKey: state.nextClientKey,
+  }
+}
+
+export function addChapter(state: ChapterDraftState): {
+  state: ChapterDraftState
+  addedKey: string
+} {
+  const addedKey = `draft-chapter-${state.nextClientKey}`
+  const created: DraftChapter = {
+    key: addedKey,
+    chapterId: null,
+    chapterName: "",
+    schoolIds: [],
+  }
+  return {
+    addedKey,
+    state: {
+      ...state,
+      draft: [...state.draft, created],
+      nextClientKey: state.nextClientKey + 1,
+    },
+  }
+}
+
+export function renameChapter(
+  state: ChapterDraftState,
+  key: string,
+  chapterName: string,
+): ChapterDraftState {
+  let changed = false
+  const nextDraft = state.draft.map((chapter) => {
+    if (chapter.key !== key) return chapter
+    if (chapter.chapterName === chapterName) return chapter
+    changed = true
+    return { ...chapter, chapterName }
+  })
+  return changed ? { ...state, draft: nextDraft } : state
+}
+
+// 학교를 다른 지부(toKey) 또는 배정 대기(null)로 옮긴다. 한 학교는 동시에 한 지부에만 속한다
+export function moveSchool(
+  state: ChapterDraftState,
+  schoolId: string,
+  toKey: string | null,
+  validSchoolIds: ReadonlySet<string>,
+): ChapterDraftState {
+  if (!validSchoolIds.has(schoolId)) return state
+  if (toKey !== null && !state.draft.some((chapter) => chapter.key === toKey)) {
+    return state
+  }
+
+  const currentChapter = state.draft.find((chapter) =>
+    chapter.schoolIds.includes(schoolId),
+  )
+  const currentKey = currentChapter?.key ?? null
+  if (currentKey === toKey) return state
+
+  const nextDraft = state.draft.map((chapter) => {
+    const withoutSchool = chapter.schoolIds.filter((id) => id !== schoolId)
+    if (chapter.key === toKey) {
+      return { ...chapter, schoolIds: [...withoutSchool, schoolId] }
+    }
+    if (withoutSchool.length === chapter.schoolIds.length) return chapter
+    return { ...chapter, schoolIds: withoutSchool }
+  })
+
+  return { ...state, draft: nextDraft }
+}
+
+export function removeChapter(
+  state: ChapterDraftState,
+  key: string,
+): { state: ChapterDraftState; removed: RemovedChapterSnapshot | null } {
+  const index = state.draft.findIndex((chapter) => chapter.key === key)
+  if (index === -1) return { state, removed: null }
+
+  const target = state.draft[index]
+  if (!target) return { state, removed: null }
+
+  const nextDraft = state.draft.filter((chapter) => chapter.key !== key)
+  return {
+    state: { ...state, draft: nextDraft },
+    removed: {
+      chapter: cloneDraftChapter(target),
+      index,
+    },
+  }
+}
+
+export function restoreChapter(
+  state: ChapterDraftState,
+  snapshot: RemovedChapterSnapshot,
+): ChapterDraftState {
+  // 이미 같은 key가 복원되어 있으면 중복 삽입하지 않는다
+  if (state.draft.some((chapter) => chapter.key === snapshot.chapter.key)) {
+    return state
+  }
+
+  const restoredSchoolIds = new Set(snapshot.chapter.schoolIds)
+  // 삭제 뒤 다른 지부로 옮겨진 학교가 있다면 원래 지부 복원 시 중복 배정이 생기지 않게 뺀다
+  const cleanedDraft = state.draft.map((chapter) => {
+    const filtered = chapter.schoolIds.filter(
+      (id) => !restoredSchoolIds.has(id),
+    )
+    return filtered.length === chapter.schoolIds.length
+      ? chapter
+      : { ...chapter, schoolIds: filtered }
+  })
+
+  const insertIndex = Math.min(Math.max(0, snapshot.index), cleanedDraft.length)
+  const nextDraft = [
+    ...cleanedDraft.slice(0, insertIndex),
+    cloneDraftChapter(snapshot.chapter),
+    ...cleanedDraft.slice(insertIndex),
+  ]
+
+  return { ...state, draft: nextDraft }
+}
+
+// 카드별 초기화: 저장된 지부는 마지막 저장 상태로 되돌리고(다른 카드로 간 원래 학교도 회수), 새 카드는 이름과 학교를 비운다
+export function resetChapter(
+  state: ChapterDraftState,
+  key: string,
+): ChapterDraftState {
+  const targetExists = state.draft.some((chapter) => chapter.key === key)
+  if (!targetExists) return state
+
+  const savedChapter = state.saved.find((chapter) => chapter.key === key)
+  if (!savedChapter) {
+    const nextDraft = state.draft.map((chapter) =>
+      chapter.key === key
+        ? { ...chapter, chapterName: "", schoolIds: [] }
+        : chapter,
+    )
+    return { ...state, draft: nextDraft }
+  }
+
+  const reclaimedSchoolIds = new Set(savedChapter.schoolIds)
+  const nextDraft = state.draft.map((chapter) => {
+    if (chapter.key === key) {
+      return {
+        ...chapter,
+        chapterName: savedChapter.chapterName,
+        schoolIds: [...savedChapter.schoolIds],
+      }
+    }
+    const remaining = chapter.schoolIds.filter(
+      (id) => !reclaimedSchoolIds.has(id),
+    )
+    return remaining.length === chapter.schoolIds.length
+      ? chapter
+      : { ...chapter, schoolIds: remaining }
+  })
+
+  return { ...state, draft: nextDraft }
+}
+
+export function resetAll(state: ChapterDraftState): ChapterDraftState {
+  return {
+    ...state,
+    draft: state.saved.map(cloneDraftChapter),
+  }
+}
+
+export function isChapterDirty(state: ChapterDraftState, key: string): boolean {
+  const current = state.draft.find((chapter) => chapter.key === key)
+  if (!current) return false
+
+  const saved = state.saved.find((chapter) => chapter.key === key)
+  if (!saved) {
+    return current.chapterName !== "" || current.schoolIds.length > 0
+  }
+
+  return (
+    current.chapterName !== saved.chapterName ||
+    !sameStringArray(current.schoolIds, saved.schoolIds)
+  )
+}
+
+export function isDirty(state: ChapterDraftState): boolean {
+  if (state.draft.length !== state.saved.length) return true
+  return state.draft.some((chapter, index) => {
+    const saved = state.saved[index]
+    if (!saved) return true
+    return (
+      chapter.key !== saved.key ||
+      chapter.chapterId !== saved.chapterId ||
+      chapter.chapterName !== saved.chapterName ||
+      !sameStringArray(chapter.schoolIds, saved.schoolIds)
+    )
+  })
+}
+
+export function hasEmptyName(draft: readonly DraftChapter[]): boolean {
+  return draft.some((chapter) => chapter.chapterName.trim().length === 0)
+}
+
+export function findDuplicateName(
+  draft: readonly DraftChapter[],
+): string | null {
+  const seen = new Set<string>()
+  for (const chapter of draft) {
+    const normalized = chapter.chapterName.trim()
+    if (!normalized) continue
+    if (seen.has(normalized)) return normalized
+    seen.add(normalized)
+  }
+  return null
+}
+
+export function partitionSchools(
+  schools: readonly SchoolSummary[],
+  draft: readonly DraftChapter[],
+): { unassigned: SchoolSummary[]; assigned: SchoolSummary[] } {
+  const assignedIds = new Set<string>()
+  for (const chapter of draft) {
+    for (const schoolId of chapter.schoolIds) {
+      assignedIds.add(schoolId)
+    }
+  }
+
+  const unassigned: SchoolSummary[] = []
+  const assigned: SchoolSummary[] = []
+  for (const school of schools) {
+    if (assignedIds.has(school.schoolId)) {
+      assigned.push(school)
+    } else {
+      unassigned.push(school)
+    }
+  }
+
+  return { unassigned, assigned }
+}
+
+export function toChapterInputs(
+  draft: readonly DraftChapter[],
+  validSchoolIds?: ReadonlySet<string>,
+): ChapterInput[] {
+  return draft.map((chapter) => ({
+    chapterId: chapter.chapterId,
+    chapterName: chapter.chapterName.trim(),
+    schoolIds: validSchoolIds
+      ? chapter.schoolIds.filter((id) => validSchoolIds.has(id))
+      : [...chapter.schoolIds],
+  }))
+}

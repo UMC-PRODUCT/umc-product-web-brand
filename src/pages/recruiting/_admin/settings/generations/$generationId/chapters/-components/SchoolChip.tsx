@@ -1,0 +1,107 @@
+import { useDraggable } from "@dnd-kit/core"
+import { DraggableChip, type DraggableChipColor } from "@umc-product/react"
+
+import { type SchoolSummary } from "@/api/school.types"
+import { cn } from "@/utils/cn"
+
+export interface SchoolDragData {
+  schoolId: string
+  schoolName: string
+  sourceChapterKey: string | null
+}
+
+interface SchoolChipProps {
+  dragId: string
+  school: SchoolSummary
+  color: DraggableChipColor
+  canEdit: boolean
+  sourceChapterKey: string | null
+}
+
+// 읽기 전용(canEdit=false)에서는 드래그 속성과 키보드 안내가 붙지 않도록 분리한다
+export function SchoolChip({
+  dragId,
+  school,
+  color,
+  canEdit,
+  sourceChapterKey,
+}: SchoolChipProps) {
+  if (!canEdit) {
+    return (
+      <DraggableChip
+        className="[&_.umc-draggable-chip__handle]:cursor-default"
+        color={color}
+        variant="weak"
+      >
+        {school.schoolName}
+      </DraggableChip>
+    )
+  }
+
+  return (
+    <DraggableSchoolChip
+      color={color}
+      dragId={dragId}
+      school={school}
+      sourceChapterKey={sourceChapterKey}
+    />
+  )
+}
+
+interface DraggableSchoolChipProps {
+  dragId: string
+  school: SchoolSummary
+  color: DraggableChipColor
+  sourceChapterKey: string | null
+}
+
+function DraggableSchoolChip({
+  dragId,
+  school,
+  color,
+  sourceChapterKey,
+}: DraggableSchoolChipProps) {
+  const data: SchoolDragData = {
+    schoolId: school.schoolId,
+    schoolName: school.schoolName,
+    sourceChapterKey,
+  }
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: dragId,
+    data,
+  })
+
+  return (
+    <DraggableChip
+      {...attributes}
+      {...listeners}
+      className={cn(
+        "cursor-grab touch-none select-none active:cursor-grabbing",
+        // Figma 1705:348947 드래그 중 원래 자리 칩은 흐리게 표시
+        isDragging && "opacity-40",
+      )}
+      color={color}
+      ref={setNodeRef}
+      variant="weak"
+    >
+      {school.schoolName}
+    </DraggableChip>
+  )
+}
+
+interface SchoolChipOverlayProps {
+  schoolName: string
+}
+
+// Figma 1705:348947 드래그 중 포인터를 따라오는 칩: brand weak 색
+export function SchoolChipOverlay({ schoolName }: SchoolChipOverlayProps) {
+  return (
+    <DraggableChip
+      className="cursor-grabbing shadow-drop-neutral-2"
+      color="brand"
+      variant="weak"
+    >
+      {schoolName}
+    </DraggableChip>
+  )
+}
