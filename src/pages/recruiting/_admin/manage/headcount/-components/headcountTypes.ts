@@ -32,6 +32,11 @@ export interface ChapterQuota {
   rows: readonly SchoolQuotaRow[]
 }
 
+export interface AutoAssignedChapter {
+  chapterId: string
+  quotaBySchoolId: ReadonlyMap<string, Readonly<Record<string, number>>>
+}
+
 export interface QuotaSnapshot {
   chapters: readonly ChapterQuota[]
   revision: string | null

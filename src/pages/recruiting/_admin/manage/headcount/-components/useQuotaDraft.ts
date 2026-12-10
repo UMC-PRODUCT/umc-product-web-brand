@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import {
+  type AutoAssignedChapter,
   type ChapterQuota,
   type QuotaCellKey,
   type QuotaSnapshot,
@@ -71,14 +72,28 @@ export function useQuotaDraft(server: QuotaSnapshot) {
     setHasUnsavedChanges(true)
   }
 
-  const markAutoAssigned = (chapterIds: readonly string[]) => {
+  const applyAutoAssignment = (
+    assignedChapters: readonly AutoAssignedChapter[],
+  ) => {
+    const quotaByChapterId = new Map(
+      assignedChapters.map(({ chapterId, quotaBySchoolId }) => [
+        chapterId,
+        quotaBySchoolId,
+      ]),
+    )
     setChapters((current) =>
-      current.map(
-        (chapter): ChapterQuota =>
-          chapterIds.includes(chapter.chapterId)
-            ? { ...chapter, status: "auto" }
-            : chapter,
-      ),
+      current.map((chapter): ChapterQuota => {
+        const quotaBySchoolId = quotaByChapterId.get(chapter.chapterId)
+        if (!quotaBySchoolId) return chapter
+        return {
+          ...chapter,
+          status: "auto",
+          rows: chapter.rows.map((row) => {
+            const quotaByPart = quotaBySchoolId.get(row.schoolId)
+            return quotaByPart ? { ...row, quotaByPart } : row
+          }),
+        }
+      }),
     )
     setHasUnsavedChanges(true)
   }
@@ -107,7 +122,7 @@ export function useQuotaDraft(server: QuotaSnapshot) {
     base,
     canSave,
     changeQuota,
-    markAutoAssigned,
+    applyAutoAssignment,
     markSaved,
     isCellInvalid,
   }

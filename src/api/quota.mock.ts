@@ -1,5 +1,7 @@
 import {
   type ChapterQuotaResponse,
+  type RecruitingQuotaPreviewV2Request,
+  type RecruitingQuotaPreviewV2Response,
   type RecruitingQuotaSaveV2Request,
   type RecruitingQuotaV2Response,
   type SchoolQuotaEntry,
@@ -161,5 +163,37 @@ export function createMockQuotaOverview(): RecruitingQuotaV2Response {
       schools.map(({ schoolId }) => schoolId),
     ),
     autoAssignableChapterIds: chapters.map(({ chapterId }) => chapterId),
+  }
+}
+
+function shareEvenly(
+  applicants: TrackCounts,
+  schoolCount: number,
+): TrackCounts {
+  const share = (count: string) => Math.floor(Number(count) / schoolCount)
+  return trackCounts([
+    share(applicants.plan),
+    share(applicants.design),
+    share(applicants.webPe),
+    share(applicants.mobilePe),
+  ])
+}
+
+export function createMockQuotaPreview({
+  chapterId,
+}: RecruitingQuotaPreviewV2Request): RecruitingQuotaPreviewV2Response {
+  const chapters = createMockQuotaOverview().chapters.filter(
+    (chapter) => chapterId === null || chapter.chapterId === String(chapterId),
+  )
+  return {
+    chapters: chapters.map((chapter) => ({
+      chapterId: chapter.chapterId,
+      chapterName: chapter.chapterName,
+      schools: chapter.schools.map(({ schoolId, schoolName }) => ({
+        schoolId,
+        schoolName,
+        ...shareEvenly(chapter.chapterApplicantCount, chapter.schools.length),
+      })),
+    })),
   }
 }
