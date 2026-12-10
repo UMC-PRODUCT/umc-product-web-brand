@@ -11,7 +11,7 @@ import {
 
 import { optionalMyInfoQuery } from "@/api/member.queries"
 import { type MyInfo } from "@/api/member.types"
-import { getSsoClient } from "@/auth/sso-client"
+import { getSsoClient, hasStoredSsoTokenSafely } from "@/auth/sso-client"
 
 // Figma 지원자 화면 Web/Header/Desktop (Mode=Light): 상단 내비게이션 탭(리크루팅/설정)은 두지 않는다.
 // Figma .primitive/Web/Header/Actions-Desktop (Light):
@@ -27,7 +27,10 @@ export function ApplicantHeader() {
   })
   const currentPathWithSearch = `${pathname}${searchStr}`
 
-  const { data: me } = useQuery(optionalMyInfoQuery())
+  const hasStoredToken = hasStoredSsoTokenSafely()
+  const { data: me, isPending } = useQuery(optionalMyInfoQuery())
+  // 저장된 토큰이 있고 세션 확인이 끝나기 전에는 로그인 버튼이 잠깐 보이지 않게 프로필 자리만 비워 둔다
+  const isCheckingSession = hasStoredToken && isPending
 
   const handleLogin = () => {
     void navigate({
@@ -49,7 +52,10 @@ export function ApplicantHeader() {
         <>
           {/* 문의사항 이동 경로 미정 */}
           <HeaderActionButton disabled>문의사항</HeaderActionButton>
-          {me ? (
+          {isCheckingSession ? (
+            // 디자인 시스템 HeaderProfileMenu 트리거(.umc-header-profile 40x40px)와 같은 크기로 자리를 유지한다
+            <span aria-hidden="true" className="size-[40px] shrink-0" />
+          ) : me ? (
             <ApplicantProfileMenu me={me} onLogout={handleLogout} />
           ) : (
             // Figma .primitive/Web/Header/Actions-Desktop (Light, Logged Out):
