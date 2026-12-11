@@ -8,6 +8,8 @@ import {
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { AdminBreadcrumbsProvider } from "@/components/recruiting/adminBreadcrumbs"
+
 import {
   CURRICULUM_DELETED_MESSAGE,
   CurriculumBoard,
@@ -210,9 +212,9 @@ describe("CurriculumBoard 편집", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
     )
-    expect(
-      screen.getByRole("heading", { name: "Design 워크북 편집" }),
-    ).toHaveFocus()
+    const heading = screen.getByRole("heading", { name: "Design 워크북 편집" })
+    expect(document.activeElement).not.toBe(document.body)
+    expect(heading.contains(document.activeElement)).toBe(true)
 
     fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
     expect(screen.getAllByPlaceholderText(MISSION_PLACEHOLDER)).toHaveLength(3)
@@ -298,5 +300,126 @@ describe("CurriculumBoard 편집", () => {
     expect(
       screen.getByRole("button", { name: "03번 커리큘럼 삭제" }),
     ).toBeInTheDocument()
+  })
+})
+
+describe("CurriculumBoard 워크북 편집 화면", () => {
+  it("소제목을 페이지 제목(h1) 바로 아래 단계인 h2로 둔다", () => {
+    renderBoard()
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Design 워크북 편집" }),
+    ).toBeInTheDocument()
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["커리큘럼 이름", "워크북"])
+  })
+
+  it("워크북 편집 중 보드가 내려가면 화면에 편집이 닫혔다고 알린다", () => {
+    const onWorkbookEditorChange = vi.fn()
+    const { unmount } = renderBoard({ onWorkbookEditorChange })
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(true)
+
+    unmount()
+
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it("워크북 편집을 열고 닫을 때 화면에 알린다", () => {
+    const onWorkbookEditorChange = vi.fn()
+    renderBoard({ onWorkbookEditorChange })
+    startEditing()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(true)
+
+    fireEvent.click(screen.getByRole("button", { name: "취소" }))
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it("브레드크럼의 커리큘럼을 누르면 취소처럼 워크북 편집을 닫고 연 버튼으로 포커스를 돌려준다", () => {
+    const onWorkbookEditorChange = vi.fn()
+    render(
+      <ToastProvider>
+        <AdminBreadcrumbsProvider
+          value={[
+            { label: "설정" },
+            {
+              label: "커리큘럼",
+              href: "/recruiting/settings/generations/6/curriculum",
+            },
+          ]}
+        >
+          <CurriculumBoard
+            canEdit
+            curriculums={CURRICULUMS}
+            onSave={vi.fn()}
+            onWorkbookEditorChange={onWorkbookEditorChange}
+            partLabel="Design"
+          />
+        </AdminBreadcrumbsProvider>
+      </ToastProvider>,
+    )
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "커리큘럼" }))
+
+    expect(
+      screen.queryByRole("heading", { name: "Design 워크북 편집" }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    ).toHaveFocus()
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it("브레드크럼 끝에 워크북 편집 화면 이름을 붙인다", () => {
+    render(
+      <ToastProvider>
+        <AdminBreadcrumbsProvider
+          value={[
+            { label: "설정" },
+            {
+              label: "커리큘럼",
+              href: "/recruiting/settings/generations/6/curriculum",
+            },
+          ]}
+        >
+          <CurriculumBoard
+            canEdit
+            curriculums={CURRICULUMS}
+            onSave={vi.fn()}
+            partLabel="Design"
+          />
+        </AdminBreadcrumbsProvider>
+      </ToastProvider>,
+    )
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+
+    const breadcrumb = screen.getByRole("navigation", { name: "브레드크럼" })
+    expect(
+      within(breadcrumb)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["설정", "커리큘럼", "Design 워크북 편집"])
   })
 })

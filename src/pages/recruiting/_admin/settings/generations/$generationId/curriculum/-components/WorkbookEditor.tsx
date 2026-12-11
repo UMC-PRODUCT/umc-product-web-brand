@@ -1,6 +1,14 @@
 import { AddIcon } from "@umc-product/icons"
-import { Button, SectionHeader, TextFieldBox } from "@umc-product/react"
+import {
+  type BreadcrumbItem,
+  Button,
+  SectionHeader,
+  TextFieldBox,
+} from "@umc-product/react"
 import { useEffect, useRef, useState } from "react"
+
+import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
+import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 
 import { createEmptyWorkbook, removeById, updateById } from "./curriculumDraft"
 import { type Curriculum } from "./curriculumTypes"
@@ -23,7 +31,29 @@ export function WorkbookEditor({
   onSave,
 }: WorkbookEditorProps) {
   const [draft, setDraft] = useState(curriculum)
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const headingRef = useRef<HTMLSpanElement>(null)
+  const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
+  const curriculumBreadcrumb = layoutBreadcrumbs.at(-1)
+  const title = `${partLabel} 워크북 편집`
+  const breadcrumbs: BreadcrumbItem[] = [
+    ...layoutBreadcrumbs.slice(0, -1),
+    ...(curriculumBreadcrumb
+      ? [
+          {
+            label: (
+              <button
+                className="cursor-pointer"
+                onClick={onCancel}
+                type="button"
+              >
+                {curriculumBreadcrumb.label}
+              </button>
+            ),
+          },
+        ]
+      : []),
+    { label: title },
+  ]
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -36,16 +66,17 @@ export function WorkbookEditor({
     }))
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2
-          className="text-heading-2-semibold text-teal-grey-900 outline-none"
-          ref={headingRef}
-          tabIndex={-1}
-        >
-          {`${partLabel} 워크북 편집`}
-        </h2>
-        <div className="flex gap-2">
+    <div className="flex flex-col gap-(--umc-spacing-gap-32)">
+      <div className="flex flex-col">
+        <RecruitingPageHeader
+          breadcrumbs={breadcrumbs}
+          title={
+            <span className="outline-none" ref={headingRef} tabIndex={-1}>
+              {title}
+            </span>
+          }
+        />
+        <div className="flex h-10 items-center justify-end gap-2">
           <Button color="white" onClick={onCancel} size="sm">
             취소
           </Button>
@@ -57,7 +88,7 @@ export function WorkbookEditor({
       <div className="flex flex-col gap-10 rounded-2xl border border-teal-grey-100 bg-white px-5 py-7 shadow-drop-neutral-2 lg:px-6">
         <div className="flex flex-col gap-4">
           <SectionHeader
-            level={3}
+            level={2}
             number="01"
             size="md"
             title="커리큘럼 이름"
@@ -78,7 +109,7 @@ export function WorkbookEditor({
         </div>
         <div className="flex flex-col gap-4">
           <SectionHeader
-            level={3}
+            level={2}
             number="02"
             size="md"
             slot={

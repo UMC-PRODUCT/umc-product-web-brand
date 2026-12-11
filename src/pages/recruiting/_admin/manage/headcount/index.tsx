@@ -8,6 +8,7 @@ import { z } from "zod"
 import { getServerErrorMessage } from "@/api/errors"
 import { myInfoQuery } from "@/api/member.queries"
 import { formatGenerationTitle } from "@/components/recruiting/adminNavigation"
+import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { withTopicParticle } from "@/utils/topicParticle"
 
 import { headcountOverviewQuery } from "./-api/headcount.queries"
@@ -35,6 +36,7 @@ const AUTO_ASSIGN_FAILED_MESSAGE =
   "자동 배정안을 계산하지 못했어요. 다시 시도해 주세요."
 const QUOTA_DESCRIPTION =
   "자유롭게 논의 후 TO를 수정하고, 저장 버튼을 눌러 저장하세요."
+const PAGE_DESCRIPTION = "지원 현황을 보며 학교별 모집 인원을 확정해요."
 const NO_CURRENT_GENERATION_MESSAGE = "현재 기수 정보를 찾지 못했어요."
 const LOADING_MESSAGE = "모집 인원을 불러오고 있어요."
 const LOAD_FAILED_MESSAGE = "모집 인원을 불러오지 못했어요."
@@ -62,17 +64,26 @@ function HeadcountPage() {
   const currentGeneration = me?.currentGisuMemberInfo
 
   return (
-    <div className="mx-auto flex max-w-[1052px] flex-col gap-7 px-4 py-12">
-      <h1 className="sr-only">모집 인원 계산</h1>
-      {currentGeneration ? (
-        <HeadcountContent
-          generationTitle={formatGenerationTitle(currentGeneration.generation)}
-          gisuId={currentGeneration.gisuId}
-          key={currentGeneration.gisuId}
+    <div className="px-(--umc-spacing-padding-32) pt-(--umc-spacing-padding-48) pb-[80px]">
+      <div className="flex max-w-[1052px] flex-col gap-(--umc-spacing-gap-32)">
+        <RecruitingPageHeader
+          description={PAGE_DESCRIPTION}
+          title="모집 인원 계산"
         />
-      ) : (
-        <StatusCard message={NO_CURRENT_GENERATION_MESSAGE} role="alert" />
-      )}
+        <div className="flex flex-col gap-7">
+          {currentGeneration ? (
+            <HeadcountContent
+              generationTitle={formatGenerationTitle(
+                currentGeneration.generation,
+              )}
+              gisuId={currentGeneration.gisuId}
+              key={currentGeneration.gisuId}
+            />
+          ) : (
+            <StatusCard message={NO_CURRENT_GENERATION_MESSAGE} role="alert" />
+          )}
+        </div>
+      </div>
     </div>
   )
 }

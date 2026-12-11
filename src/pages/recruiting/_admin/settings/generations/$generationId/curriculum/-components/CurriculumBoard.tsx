@@ -26,6 +26,7 @@ interface CurriculumBoardProps {
   isLoading?: boolean
   canEdit: boolean
   onSave: (curriculums: Curriculum[]) => void
+  onWorkbookEditorChange?: (isOpen: boolean) => void
 }
 
 export function CurriculumBoard({
@@ -34,6 +35,7 @@ export function CurriculumBoard({
   isLoading = false,
   canEdit,
   onSave,
+  onWorkbookEditorChange,
 }: CurriculumBoardProps) {
   const toast = useToast()
   const [draft, setDraft] = useState<Curriculum[] | null>(null)
@@ -53,6 +55,15 @@ export function CurriculumBoard({
       ?.focus()
   }, [workbookTargetId])
 
+  const workbookTarget = draft?.find(({ id }) => id === workbookTargetId)
+  const isWorkbookEditorOpen = workbookTarget !== undefined
+
+  useEffect(() => {
+    if (!isWorkbookEditorOpen) return
+    onWorkbookEditorChange?.(true)
+    return () => onWorkbookEditorChange?.(false)
+  }, [isWorkbookEditorOpen, onWorkbookEditorChange])
+
   const closeWorkbookEditor = () => {
     returnFocusIdRef.current = workbookTargetId
     setWorkbookTargetId(null)
@@ -70,7 +81,6 @@ export function CurriculumBoard({
     toast.show({ message: WORKBOOK_SAVED_MESSAGE })
   }
 
-  const workbookTarget = draft?.find(({ id }) => id === workbookTargetId)
   if (draft && workbookTarget) {
     return (
       <WorkbookEditor
