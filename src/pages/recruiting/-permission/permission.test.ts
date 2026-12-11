@@ -5,6 +5,7 @@ import {
   canViewPage,
   getHeadcountScope,
   getManageAccess,
+  getNoticeListScope,
   getSettingsAccess,
   type PageAccess,
 } from "./permission"
@@ -123,6 +124,30 @@ describe("겸직", () => {
     )
 
     expect(getHeadcountScope(viewer)).toEqual({ kind: "all" })
+  })
+})
+
+describe("getNoticeListScope", () => {
+  it.each([
+    ["SUPER_ADMIN", superAdmin],
+    ["HQ_LEAD", hqLead],
+    ["HQ_ADMIN", hqAdmin],
+    ["CHAPTER_ADMIN", chapterAdmin],
+  ])("%s는 모든 지부의 모집 공고를 지부 탭으로 본다", (_, viewer) => {
+    expect(getNoticeListScope(viewer)).toBe("all-chapters")
+  })
+
+  it("교내 회장단은 소속 지부 모집 공고만 본다", () => {
+    expect(getNoticeListScope(schoolAdmin)).toBe("own-chapter")
+  })
+
+  it("지부장이 교내 회장을 겸하면 모든 지부를 본다", () => {
+    const viewer = viewerOf(
+      { role: "SCHOOL_ADMIN", schoolId: OWN_SCHOOL },
+      { role: "CHAPTER_ADMIN", chapterId: OWN_CHAPTER },
+    )
+
+    expect(getNoticeListScope(viewer)).toBe("all-chapters")
   })
 })
 
