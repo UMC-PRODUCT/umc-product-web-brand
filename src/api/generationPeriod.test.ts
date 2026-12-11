@@ -8,39 +8,59 @@ import {
 } from "./generationPeriod"
 
 describe("generationPeriod", () => {
-  it("한국 자정(00:00)을 전날 15:00Z로 바꾸고 되돌린다", () => {
+  it("한국 자정(00:00) 시작을 전날 15:00:00Z로 바꾸고 되돌린다", () => {
     const iso = toKstIsoString("2026-03-01", "00:00")
 
     expect(iso).toBe("2026-02-28T15:00:00Z")
     expect(fromIsoToKst(iso)).toEqual({ date: "2026-03-01", time: "00:00" })
   })
 
-  it("23:59와 오전 09:00을 정확히 변환한다", () => {
-    expect(toKstIsoString("2026-03-01", "09:00")).toBe("2026-03-01T00:00:00Z")
-    expect(toKstIsoString("2026-08-31", "23:59")).toBe("2026-08-31T14:59:00Z")
-    expect(fromIsoToKst("2026-08-31T14:59:00Z")).toEqual({
+  it("시작은 00초(:00Z), 종료는 분의 마지막 순간(59.999Z)으로 변환한다", () => {
+    expect(toKstIsoString("2026-03-01", "09:00", "start")).toBe(
+      "2026-03-01T00:00:00Z",
+    )
+    expect(toKstIsoString("2026-08-31", "23:59", "end")).toBe(
+      "2026-08-31T14:59:59.999Z",
+    )
+    expect(fromIsoToKst("2026-08-31T14:59:59.999Z")).toEqual({
       date: "2026-08-31",
       time: "23:59",
     })
   })
 
-  it("월말과 연말을 넘어가는 경계에서도 날짜와 시간이 어긋나지 않는다", () => {
-    // 연초 자정 → 전년도 12월 31일 15:00Z
-    expect(toKstIsoString("2026-01-01", "00:00")).toBe("2025-12-31T15:00:00Z")
+  it("월말과 연말을 넘어가는 경계에서도 시작·종료 날짜와 시간이 어긋나지 않는다", () => {
+    // 연초 자정 → 전년도 12월 31일 15:00:00Z
+    expect(toKstIsoString("2026-01-01", "00:00", "start")).toBe(
+      "2025-12-31T15:00:00Z",
+    )
     expect(fromIsoToKst("2025-12-31T15:00:00Z")).toEqual({
       date: "2026-01-01",
       time: "00:00",
     })
 
+    // 연말 종료 23:59 → 14:59:59.999Z
+    expect(toKstIsoString("2026-12-31", "23:59", "end")).toBe(
+      "2026-12-31T14:59:59.999Z",
+    )
+    expect(fromIsoToKst("2026-12-31T14:59:59.999Z")).toEqual({
+      date: "2026-12-31",
+      time: "23:59",
+    })
+
     // UTC 기준 연말 밤 → 한국 다음 해 1월 1일 새벽
-    expect(fromIsoToKst("2026-12-31T23:59:00Z")).toEqual({
+    expect(fromIsoToKst("2026-12-31T23:59:59.999Z")).toEqual({
       date: "2027-01-01",
       time: "08:59",
     })
 
     // 윤년 2월 29일 → 3월 1일 경계
-    expect(toKstIsoString("2028-03-01", "08:30")).toBe("2028-02-29T23:30:00Z")
-    expect(fromIsoToKst("2028-02-29T23:30:00Z")).toEqual({
+    expect(toKstIsoString("2028-03-01", "08:30", "start")).toBe(
+      "2028-02-29T23:30:00Z",
+    )
+    expect(toKstIsoString("2028-03-01", "08:30", "end")).toBe(
+      "2028-02-29T23:30:59.999Z",
+    )
+    expect(fromIsoToKst("2028-02-29T23:30:59.999Z")).toEqual({
       date: "2028-03-01",
       time: "08:30",
     })
@@ -53,19 +73,29 @@ describe("generationPeriod", () => {
     ["2026-12-31", "23:59"],
     ["2027-01-01", "00:00"],
     ["2028-02-29", "12:34"],
-  ])("왕복 변환(%s %s)이 원래 값과 같다", (date, time) => {
-    const iso = toKstIsoString(date, time)
-    expect(fromIsoToKst(iso)).toEqual({ date, time })
+  ])("시작·종료 왕복 변환(%s %s)이 모두 원래 값과 같다", (date, time) => {
+    expect(fromIsoToKst(toKstIsoString(date, time, "start"))).toEqual({
+      date,
+      time,
+    })
+    expect(fromIsoToKst(toKstIsoString(date, time, "end"))).toEqual({
+      date,
+      time,
+    })
   })
 
-  it("오프셋이 붙은 ISO 문자열도 한국 시간으로 변환한다", () => {
+  it("서버의 마이크로초 종료 시각(59.999999Z)과 오프셋 ISO도 화면 값으로 변환한다", () => {
+    expect(fromIsoToKst("2027-02-27T14:59:59.999999Z")).toEqual({
+      date: "2027-02-27",
+      time: "23:59",
+    })
     expect(fromIsoToKst("2026-03-01T09:00:00+09:00")).toEqual({
       date: "2026-03-01",
       time: "09:00",
     })
   })
 
-  it("화면 입력을 생성 요청 본문으로 바꾼다", () => {
+  it("화면 입력을 생성 요청 본문으로 바꿀 때 시작은 00초, 종료는 59.999초로 보낸다", () => {
     expect(
       toCreateGenerationRequest({
         generation: "12",
@@ -77,7 +107,7 @@ describe("generationPeriod", () => {
     ).toEqual({
       generation: 12,
       startAt: "2026-08-31T15:00:00Z",
-      endAt: "2027-02-28T14:59:00Z",
+      endAt: "2027-02-28T14:59:59.999Z",
     })
   })
 
@@ -87,7 +117,7 @@ describe("generationPeriod", () => {
         gisuId: "12",
         generation: "12",
         startAt: "2026-08-31T15:00:00Z",
-        endAt: "2027-02-28T14:59:00Z",
+        endAt: "2027-02-28T14:59:59.999999Z",
         active: true,
       }),
     ).toEqual({

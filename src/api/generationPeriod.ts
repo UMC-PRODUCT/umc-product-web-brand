@@ -12,11 +12,20 @@ function pad2(value: number): string {
   return String(value).padStart(2, "0")
 }
 
-// 화면 값(한국 시간 YYYY-MM-DD + HH:mm) → 서버 Java Instant ISO 문자열(초는 00, UTC Z)
-export function toKstIsoString(date: string, time: string): string {
+// 화면 값(한국 시간 YYYY-MM-DD + HH:mm) → 서버 Java Instant ISO 문자열(UTC Z).
+// boundary="end"는 기존 서버 데이터의 종료 시각(분의 마지막 순간)과 맞추기 위해 59.999초로 보낸다
+export function toKstIsoString(
+  date: string,
+  time: string,
+  boundary: "start" | "end" = "start",
+): string {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number)
   const [hour = 0, minute = 0] = time.split(":").map(Number)
-  const utcMs = Date.UTC(year, month - 1, day, hour, minute, 0) - KST_OFFSET_MS
+  const second = boundary === "end" ? 59 : 0
+  const millisecond = boundary === "end" ? 999 : 0
+  const utcMs =
+    Date.UTC(year, month - 1, day, hour, minute, second, millisecond) -
+    KST_OFFSET_MS
   return new Date(utcMs).toISOString().replace(".000Z", "Z")
 }
 
@@ -33,8 +42,9 @@ export function toCreateGenerationRequest(
 ): CreateRecruitingGisuV2Request {
   return {
     generation: Number(input.generation),
-    startAt: toKstIsoString(input.startDate, input.startTime),
-    endAt: toKstIsoString(input.endDate, input.endTime),
+    startAt: toKstIsoString(input.startDate, input.startTime, "start"),
+    // 기존 서버 데이터의 종료 시각(분의 마지막 순간)과 맞춘다
+    endAt: toKstIsoString(input.endDate, input.endTime, "end"),
   }
 }
 

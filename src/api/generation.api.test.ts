@@ -16,14 +16,14 @@ const sampleResponses: RecruitingGisuV2Response[] = [
     gisuId: "10",
     generation: "10",
     startAt: "2025-08-31T15:00:00Z",
-    endAt: "2026-02-28T14:59:00Z",
+    endAt: "2026-02-28T14:59:59.999999Z",
     active: false,
   },
   {
     gisuId: "11",
     generation: "11",
     startAt: "2026-02-28T15:00:00Z",
-    endAt: "2026-08-31T14:59:00Z",
+    endAt: "2026-08-31T14:59:59.999999Z",
     active: true,
   },
 ]
@@ -89,7 +89,7 @@ describe("generationApi", () => {
           gisuId: "12",
           generation: "12",
           startAt: "2026-08-31T15:00:00Z",
-          endAt: "2027-02-28T14:59:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
           active: false,
         },
       },
@@ -102,7 +102,7 @@ describe("generationApi", () => {
       {
         generation: 12,
         startAt: "2026-08-31T15:00:00Z",
-        endAt: "2027-02-28T14:59:00Z",
+        endAt: "2027-02-28T14:59:59.999Z",
       },
       { params: { challengerRoleId: "157" } },
     )
@@ -119,7 +119,7 @@ describe("generationApi", () => {
           gisuId: "12",
           generation: "12",
           startAt: "2026-08-31T15:00:00Z",
-          endAt: "2027-02-28T14:59:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
           active: false,
         },
       },
@@ -132,7 +132,7 @@ describe("generationApi", () => {
       {
         generation: 12,
         startAt: "2026-08-31T15:00:00Z",
-        endAt: "2027-02-28T14:59:00Z",
+        endAt: "2027-02-28T14:59:59.999Z",
       },
       {},
     )
