@@ -130,6 +130,7 @@ export function GenerationPartsCard({
                   <BoxInput
                     aria-describedby={invalid ? requiredErrorId : undefined}
                     aria-label={`파트 ${number} 이름`}
+                    aria-required={readOnly ? undefined : true}
                     autoComplete="off"
                     fieldClassName="min-w-0 flex-1"
                     invalid={invalid}

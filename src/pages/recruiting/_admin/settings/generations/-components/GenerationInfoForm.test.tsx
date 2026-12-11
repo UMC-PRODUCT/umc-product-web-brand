@@ -360,13 +360,17 @@ describe("GenerationInfoForm 활동 파트", () => {
     renderCreateForm()
 
     for (const number of ["01", "02", "03", "04"]) {
-      expect(input(`파트 ${number} 이름`)).toHaveValue("")
+      const field = input(`파트 ${number} 이름`)
+      expect(field).toHaveValue("")
+      expect(field).toHaveAttribute("aria-required", "true")
+      expect(field).not.toHaveAttribute("required")
     }
 
     fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
 
     const fifth = input("파트 05 이름")
     expect(fifth).toHaveValue("")
+    expect(fifth).toHaveAttribute("aria-required", "true")
     expect(fifth).toHaveFocus()
   })
 
@@ -503,5 +507,7 @@ describe("GenerationInfoForm 활동 파트", () => {
     expect(screen.getByRole("button", { name: "파트 02 삭제" })).toBeDisabled()
     expect(input("파트 01 이름")).toHaveAttribute("readonly")
     expect(input("파트 02 이름")).toHaveAttribute("readonly")
+    expect(input("파트 01 이름")).not.toHaveAttribute("aria-required")
+    expect(input("파트 02 이름")).not.toHaveAttribute("aria-required")
   })
 })
