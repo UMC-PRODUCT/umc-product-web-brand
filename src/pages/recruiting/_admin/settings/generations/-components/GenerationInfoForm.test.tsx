@@ -7,6 +7,7 @@ import {
   GENERATION_SAVED_MESSAGE,
   GenerationInfoForm,
 } from "./GenerationInfoForm"
+import { GenerationPartsCard } from "./GenerationPartsCard"
 import { GENERATION_ERROR, type GenerationFormValues } from "./generationForm"
 
 const VALUES: GenerationFormValues = {
@@ -49,10 +50,13 @@ describe("GenerationInfoForm 권한", () => {
     expect(input("기수")).not.toHaveAttribute("readonly")
   })
 
-  it("읽기 권한이면 버튼이 없고 모든 칸이 읽기 전용이다", () => {
+  it("읽기 권한이면 하단 버튼이 없고 추가하기 버튼은 비활성이며 모든 칸이 읽기 전용이다", () => {
     renderForm({ canEdit: false })
 
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    for (const name of ["기수 삭제", "초기화", "저장"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
     for (const name of [
       "기수",
       "시작 날짜",
@@ -228,7 +232,9 @@ const EMPTY: GenerationFormValues = {
   endTime: "",
 }
 
-function renderCreateForm(onCreate = vi.fn(async () => {})) {
+function renderCreateForm(
+  onCreate = vi.fn(async (_values: GenerationFormValues) => {}),
+) {
   const onCancel = vi.fn()
   render(
     <ToastProvider>
@@ -244,12 +250,24 @@ function renderCreateForm(onCreate = vi.fn(async () => {})) {
   return { onCreate, onCancel }
 }
 
-const fillValid = () => {
+const fillValidInfo = () => {
   type("기수", "12")
   type("시작 날짜", "20260901")
   type("시작 시간", "0000")
   type("종료 날짜", "20270228")
   type("종료 시간", "2359")
+}
+
+const fillValidParts = () => {
+  type("파트 01 이름", "PM")
+  type("파트 02 이름", "Design")
+  type("파트 03 이름", "Web")
+  type("파트 04 이름", "Android")
+}
+
+const fillValid = () => {
+  fillValidInfo()
+  fillValidParts()
 }
 
 describe("GenerationInfoForm 새 기수 생성", () => {
@@ -334,5 +352,156 @@ describe("GenerationInfoForm 새 기수 생성", () => {
     )
 
     expect(screen.queryByText(/현재 마지막 기수는/)).not.toBeInTheDocument()
+  })
+})
+
+describe("GenerationInfoForm 활동 파트", () => {
+  it("생성 화면은 빈 줄 4개로 시작하고 추가하기를 누르면 5번째 줄이 생기며 포커스가 옮겨진다", () => {
+    renderCreateForm()
+
+    for (const number of ["01", "02", "03", "04"]) {
+      expect(input(`파트 ${number} 이름`)).toHaveValue("")
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+
+    const fifth = input("파트 05 이름")
+    expect(fifth).toHaveValue("")
+    expect(fifth).toHaveFocus()
+  })
+
+  it("파트명이 비어 있으면 생성 모달 대신 필수 토스트가 뜨고 모두 채우면 파트 없이 onCreate를 부른다", async () => {
+    const { onCreate } = renderCreateForm()
+
+    fillValidInfo()
+    type("파트 01 이름", "PM")
+    type("파트 02 이름", "   ")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(
+      await screen.findByText(GENERATION_ERROR.required, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeVisible()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(input("파트 01 이름")).not.toHaveAttribute("aria-invalid")
+    expect(input("파트 02 이름")).toHaveAttribute("aria-invalid", "true")
+    expect(input("파트 02 이름")).toHaveAccessibleDescription(
+      GENERATION_ERROR.required,
+    )
+
+    // 고치기 시작하면 그 칸의 오류를 지운다
+    type("파트 02 이름", "Design")
+    expect(input("파트 02 이름")).not.toHaveAttribute("aria-invalid")
+
+    type("파트 03 이름", "Web")
+    type("파트 04 이름", "Android")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith({
+        generation: "12",
+        startDate: "2026-09-01",
+        startTime: "00:00",
+        endDate: "2027-02-28",
+        endTime: "23:59",
+      }),
+    )
+    expect(Object.keys(onCreate.mock.calls[0]?.[0] ?? {})).not.toContain(
+      "parts",
+    )
+  })
+
+  it("기수 정보 빈칸과 파트 빈칸이 함께 있어도 필수 토스트는 한 번만 띄운다", async () => {
+    renderCreateForm()
+
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    const messages = await screen.findAllByText(GENERATION_ERROR.required, {
+      selector: ".umc-toast__message",
+    })
+    expect(messages).toHaveLength(1)
+  })
+
+  it("줄을 삭제하면 번호가 다시 매겨지고 포커스가 옮겨지며 마지막 한 줄의 삭제 버튼은 비활성이다", () => {
+    renderCreateForm()
+
+    type("파트 01 이름", "PM")
+    type("파트 02 이름", "Design")
+    type("파트 03 이름", "Web")
+    type("파트 04 이름", "Android")
+
+    // 2번 줄을 삭제하면 바로 위 1번 줄로 포커스가 옮겨지고 남은 줄이 01~03으로 매겨진다
+    fireEvent.click(screen.getByRole("button", { name: "파트 02 삭제" }))
+    expect(input("파트 01 이름")).toHaveValue("PM")
+    expect(input("파트 02 이름")).toHaveValue("Web")
+    expect(input("파트 03 이름")).toHaveValue("Android")
+    expect(input("파트 01 이름")).toHaveFocus()
+
+    // 1번 줄을 삭제하면 위 줄이 없으므로 새 첫 줄로 포커스가 옮겨진다
+    fireEvent.click(screen.getByRole("button", { name: "파트 01 삭제" }))
+    expect(input("파트 01 이름")).toHaveValue("Web")
+    expect(input("파트 02 이름")).toHaveValue("Android")
+    expect(input("파트 01 이름")).toHaveFocus()
+
+    // 한 줄만 남으면 삭제 버튼이 비활성이다
+    fireEvent.click(screen.getByRole("button", { name: "파트 02 삭제" }))
+    expect(input("파트 01 이름")).toHaveValue("Web")
+    expect(screen.getByRole("button", { name: "파트 01 삭제" })).toBeDisabled()
+  })
+
+  it("관리 화면은 줄 0개로 시작하고 줄을 추가하면 저장이 켜지며 초기화하면 다시 0개가 된다", async () => {
+    const { onSave } = renderForm()
+
+    expect(
+      screen.queryByRole("textbox", { name: /파트 .* 이름/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+    expect(input("파트 01 이름")).toHaveFocus()
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "초기화" })).toBeEnabled()
+
+    // 초기화하면 다시 0개로 돌아가고 저장이 꺼진다
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }))
+    expect(
+      screen.queryByRole("textbox", { name: /파트 .* 이름/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+
+    // 파트를 채워 저장하면 서버에는 기수 정보만 보내고 저장된 파트를 새 기준으로 삼는다
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+    type("파트 01 이름", "PM")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(VALUES))
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("읽기 전용에서는 추가하기와 삭제 버튼이 숨겨지지 않고 비활성이다", () => {
+    render(
+      <GenerationPartsCard
+        invalidPartKeys={new Set()}
+        onAdd={vi.fn()}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        parts={[
+          { key: "p1", name: "PM" },
+          { key: "p2", name: "Design" },
+        ]}
+        readOnly
+        requiredErrorId="required-error"
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "파트 01 삭제" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "파트 02 삭제" })).toBeDisabled()
+    expect(input("파트 01 이름")).toHaveAttribute("readonly")
+    expect(input("파트 02 이름")).toHaveAttribute("readonly")
   })
 })

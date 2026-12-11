@@ -18,6 +18,7 @@ import {
 import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
+import { GenerationPartsCard } from "./GenerationPartsCard"
 import {
   clearFieldError,
   DATE_MASK,
@@ -35,6 +36,16 @@ import {
   TIME_MASK,
   validateGenerationForm,
 } from "./generationForm"
+import {
+  appendGenerationPart,
+  createInitialGenerationParts,
+  type GenerationPart,
+  getEmptyGenerationPartKeys,
+  INITIAL_CREATE_PART_COUNT,
+  isSameGenerationParts,
+  removeGenerationPart,
+  renameGenerationPart,
+} from "./generationParts"
 
 export const GENERATION_SAVED_MESSAGE = "변경된 기수 정보가 저장되었어요."
 export const GENERATION_DELETED_MESSAGE = "기수가 삭제되었어요."
@@ -100,8 +111,16 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   }
   const [savedValues, setSavedValues] = useState(initialValues)
   const [values, setValues] = useState(initialValues)
+  // 기수별 파트 API가 아직 없어 폼 안에서만 관리하고 서버로 보내지 않는다 (#262)
+  const [savedParts, setSavedParts] = useState<GenerationPart[]>([])
+  const [parts, setParts] = useState<GenerationPart[]>(() =>
+    isCreate ? createInitialGenerationParts(INITIAL_CREATE_PART_COUNT) : [],
+  )
   // 저장을 누를 때 검사한 오류. 고치기 시작한 칸의 오류는 바로 지우고, 다시 저장할 때 검사한다
   const [errors, setErrors] = useState<GenerationFormErrors>({})
+  const [invalidPartKeys, setInvalidPartKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
   const [dialog, setDialog] = useState<"save" | "delete" | "create" | null>(
     null,
   )
@@ -120,8 +139,10 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   })
 
   const readOnly = !canEdit
-  const isDirty = !isSameForm(values, savedValues)
-  const showRequiredError = hasRequiredError(errors)
+  const isDirty =
+    !isSameForm(values, savedValues) ||
+    !isSameGenerationParts(parts, savedParts)
+  const showRequiredError = hasRequiredError(errors) || invalidPartKeys.size > 0
   // 활동 기간 칸들은 아래 문구 줄을 함께 쓴다. 날짜·시간 오류가 함께 있으면 문구마다 한 줄씩 둔다
   const dateError =
     getCaptionError(errors.startDate) ?? getCaptionError(errors.endDate)
@@ -186,12 +207,38 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     },
   })
 
+  const handleAddPart = () => {
+    setParts((current) => appendGenerationPart(current))
+  }
+
+  const handleChangePart = (key: string, name: string) => {
+    setParts((current) => renameGenerationPart(current, key, name))
+    setInvalidPartKeys((current) => {
+      if (!current.has(key)) return current
+      const next = new Set(current)
+      next.delete(key)
+      return next
+    })
+  }
+
+  const handleRemovePart = (key: string) => {
+    setParts((current) => removeGenerationPart(current, key))
+    setInvalidPartKeys((current) => {
+      if (!current.has(key)) return current
+      const next = new Set(current)
+      next.delete(key)
+      return next
+    })
+  }
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const nextErrors = validateGenerationForm(values)
+    const emptyPartKeys = getEmptyGenerationPartKeys(parts)
     setErrors(nextErrors)
-    if (hasErrors(nextErrors)) {
-      if (hasRequiredError(nextErrors)) {
+    setInvalidPartKeys(new Set(emptyPartKeys))
+    if (hasErrors(nextErrors) || emptyPartKeys.length > 0) {
+      if (hasRequiredError(nextErrors) || emptyPartKeys.length > 0) {
         // Figma 필수 항목 미입력 Toast: Toast Bottom Type=Error, Icon/warning Weight=Fill, 닫기 버튼
         toast.show({
           message: GENERATION_ERROR.required,
@@ -217,7 +264,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     try {
       await props.onSave(values)
       setSavedValues(values)
+      setSavedParts(parts)
       setErrors({})
+      setInvalidPartKeys(new Set())
       // Figma 3-1. 저장하기 버튼 클릭시_Toast: Type=Primary, 채운 체크 아이콘
       toast.show({
         message: GENERATION_SAVED_MESSAGE,
@@ -261,7 +310,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const reset = () => {
     setValues(savedValues)
+    setParts(savedParts)
     setErrors({})
+    setInvalidPartKeys(new Set())
   }
 
   return (
@@ -375,12 +426,23 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
               </p>
             </div>
           </div>
-          {showRequiredError && (
-            <p className="sr-only" id={ids.requiredError}>
-              {GENERATION_ERROR.required}
-            </p>
-          )}
         </section>
+
+        <GenerationPartsCard
+          invalidPartKeys={invalidPartKeys}
+          onAdd={handleAddPart}
+          onChange={handleChangePart}
+          onRemove={handleRemovePart}
+          parts={parts}
+          readOnly={readOnly}
+          requiredErrorId={ids.requiredError}
+        />
+
+        {showRequiredError && (
+          <p className="sr-only" id={ids.requiredError}>
+            {GENERATION_ERROR.required}
+          </p>
+        )}
 
         {isCreate && (
           // Figma 2. 새 기수 버튼 클릭시: 버튼 줄 오른쪽 정렬, 간격 12, 좌우 16
