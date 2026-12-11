@@ -26,6 +26,7 @@ interface CurriculumBoardProps {
   isLoading?: boolean
   canEdit: boolean
   onSave: (curriculums: Curriculum[]) => void
+  onWorkbookEditorChange?: (isOpen: boolean) => void
 }
 
 export function CurriculumBoard({
@@ -34,6 +35,7 @@ export function CurriculumBoard({
   isLoading = false,
   canEdit,
   onSave,
+  onWorkbookEditorChange,
 }: CurriculumBoardProps) {
   const toast = useToast()
   const [draft, setDraft] = useState<Curriculum[] | null>(null)
@@ -53,9 +55,15 @@ export function CurriculumBoard({
       ?.focus()
   }, [workbookTargetId])
 
+  const openWorkbookEditor = (id: string) => {
+    setWorkbookTargetId(id)
+    onWorkbookEditorChange?.(true)
+  }
+
   const closeWorkbookEditor = () => {
     returnFocusIdRef.current = workbookTargetId
     setWorkbookTargetId(null)
+    onWorkbookEditorChange?.(false)
   }
 
   const saveWorkbooks = (next: Curriculum) => {
@@ -169,7 +177,7 @@ export function CurriculumBoard({
         <CurriculumEditList
           curriculums={draft}
           onDelete={setDeleteTarget}
-          onOpenWorkbooks={setWorkbookTargetId}
+          onOpenWorkbooks={openWorkbookEditor}
           onReorder={setDraft}
           onTitleChange={(id, title) =>
             setDraft(

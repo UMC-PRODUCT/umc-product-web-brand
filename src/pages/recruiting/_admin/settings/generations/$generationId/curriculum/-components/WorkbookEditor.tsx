@@ -2,6 +2,9 @@ import { AddIcon } from "@umc-product/icons"
 import { Button, SectionHeader, TextFieldBox } from "@umc-product/react"
 import { useEffect, useRef, useState } from "react"
 
+import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
+import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+
 import { createEmptyWorkbook, removeById, updateById } from "./curriculumDraft"
 import { type Curriculum } from "./curriculumTypes"
 import { SortableList } from "./SortableList"
@@ -23,7 +26,9 @@ export function WorkbookEditor({
   onSave,
 }: WorkbookEditorProps) {
   const [draft, setDraft] = useState(curriculum)
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const headingRef = useRef<HTMLSpanElement>(null)
+  const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
+  const title = `${partLabel} 워크북 편집`
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -36,16 +41,17 @@ export function WorkbookEditor({
     }))
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2
-          className="text-heading-2-semibold text-teal-grey-900 outline-none"
-          ref={headingRef}
-          tabIndex={-1}
-        >
-          {`${partLabel} 워크북 편집`}
-        </h2>
-        <div className="flex gap-2">
+    <div className="flex flex-col gap-(--umc-spacing-gap-32)">
+      <div className="flex flex-col">
+        <RecruitingPageHeader
+          breadcrumbs={[...layoutBreadcrumbs, { label: title }]}
+          title={
+            <span className="outline-none" ref={headingRef} tabIndex={-1}>
+              {title}
+            </span>
+          }
+        />
+        <div className="flex h-10 items-center justify-end gap-2">
           <Button color="white" onClick={onCancel} size="sm">
             취소
           </Button>

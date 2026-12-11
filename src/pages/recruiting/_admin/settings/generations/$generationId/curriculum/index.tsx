@@ -5,6 +5,8 @@ import { useState } from "react"
 
 import { selectChallengerRoleId } from "@/api/challengerRole"
 import { myInfoQuery } from "@/api/member.queries"
+import { type MyInfo } from "@/api/member.types"
+import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 
 import {
@@ -21,6 +23,7 @@ import {
 import { type Curriculum } from "./-components/curriculumTypes"
 
 const NO_CURRICULUMS: readonly Curriculum[] = []
+const PAGE_DESCRIPTION = "파트와 트랙별 스터디 커리큘럼을 정해요."
 
 export const Route = createFileRoute(
   "/recruiting/_admin/settings/generations/$generationId/curriculum/",
@@ -35,14 +38,33 @@ function CurriculumPage() {
   const canEdit = getSettingsAccess(viewer, "curriculum") === "edit"
 
   return (
-    <div className="mx-auto flex max-w-[1132px] flex-col gap-4 px-4 py-12">
-      <h1 className="sr-only">커리큘럼</h1>
+    <div className="pt-(--umc-spacing-padding-48) pr-[60px] pb-[80px] pl-(--umc-spacing-padding-32)">
+      <CurriculumView canEdit={canEdit} gisuId={gisuId} key={gisuId} me={me} />
+    </div>
+  )
+}
+
+interface CurriculumViewProps {
+  gisuId: string
+  me: MyInfo | undefined
+  canEdit: boolean
+}
+
+function CurriculumView({ gisuId, me, canEdit }: CurriculumViewProps) {
+  const [isEditingWorkbook, setIsEditingWorkbook] = useState(false)
+
+  return (
+    <div className="flex max-w-[1132px] flex-col gap-(--umc-spacing-gap-32)">
+      {!isEditingWorkbook && (
+        <RecruitingPageHeader description={PAGE_DESCRIPTION} title="커리큘럼" />
+      )}
       {me && (
         <CurriculumContent
           canEdit={canEdit}
           challengerRoleId={selectChallengerRoleId(me, gisuId)}
           gisuId={gisuId}
-          key={gisuId}
+          isEditingWorkbook={isEditingWorkbook}
+          onWorkbookEditorChange={setIsEditingWorkbook}
         />
       )}
     </div>
@@ -53,24 +75,30 @@ interface CurriculumContentProps {
   gisuId: string
   challengerRoleId: string | null
   canEdit: boolean
+  isEditingWorkbook: boolean
+  onWorkbookEditorChange: (isOpen: boolean) => void
 }
 
 function CurriculumContent({
   gisuId,
   challengerRoleId,
   canEdit,
+  isEditingWorkbook,
+  onWorkbookEditorChange,
 }: CurriculumContentProps) {
   const [part, setPart] = useState<CurriculumPart>("pm")
   const list = useQuery(curriculumListQuery(gisuId, challengerRoleId))
 
   return (
-    <>
-      <SegmentedControl
-        aria-label="파트"
-        items={CURRICULUM_PARTS}
-        onValueChange={setPart}
-        value={part}
-      />
+    <div className="flex flex-col gap-4">
+      {!isEditingWorkbook && (
+        <SegmentedControl
+          aria-label="파트"
+          items={CURRICULUM_PARTS}
+          onValueChange={setPart}
+          value={part}
+        />
+      )}
       {list.isLoadingError ? (
         <CurriculumLoadError
           error={list.error}
@@ -88,12 +116,13 @@ function CurriculumContent({
               }
               gisuId={gisuId}
               isListLoading={list.isPending}
+              onWorkbookEditorChange={onWorkbookEditorChange}
               partLabel={label}
             />
           </div>
         ))
       )}
-    </>
+    </div>
   )
 }
 
@@ -104,6 +133,7 @@ interface PartCurriculumBoardProps {
   isListLoading: boolean
   partLabel: string
   canEdit: boolean
+  onWorkbookEditorChange: (isOpen: boolean) => void
 }
 
 function PartCurriculumBoard({
@@ -113,6 +143,7 @@ function PartCurriculumBoard({
   isListLoading,
   partLabel,
   canEdit,
+  onWorkbookEditorChange,
 }: PartCurriculumBoardProps) {
   const cards = useQuery(
     curriculumCardsQuery(gisuId, challengerRoleId, curriculumId),
@@ -136,6 +167,7 @@ function PartCurriculumBoard({
       curriculums={savedCurriculums ?? cards.data ?? NO_CURRICULUMS}
       isLoading={isListLoading || cards.isLoading}
       onSave={setSavedCurriculums}
+      onWorkbookEditorChange={onWorkbookEditorChange}
       partLabel={partLabel}
     />
   )
