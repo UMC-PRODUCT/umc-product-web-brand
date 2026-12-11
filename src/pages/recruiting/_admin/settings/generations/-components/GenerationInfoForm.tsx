@@ -15,6 +15,7 @@ import {
   useState,
 } from "react"
 
+import { getErrorStatus, getServerErrorMessage } from "@/api/errors"
 import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
@@ -53,6 +54,8 @@ export const GENERATION_DELETED_MESSAGE = "기수가 삭제되었어요."
 export const GENERATION_TOAST_WIDTH = 400
 export const GENERATION_SAVE_FAILED_MESSAGE =
   "기수 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+export const GENERATION_DELETE_FAILED_MESSAGE =
+  "기수를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요."
 // Figma (중앙) 설정-기수 관리 / 5. Toast- 새 기수 생성완료
 export const GENERATION_CREATED_MESSAGE = "새 기수가 생성되었어요."
 // Figma (중앙) 설정-기수 관리 / 5-1. Toast - 기수 생성 불가
@@ -68,8 +71,10 @@ interface GenerationInfoFormBaseProps {
 // 기수 관리: 기수 삭제, 초기화, 저장
 interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
   mode?: "edit"
-  // false면 값만 보여 주고 버튼을 두지 않는다 (Figma HQ_ADMIN 읽기 전용 시안)
+  // false면 값만 보여 주고 초기화·저장 버튼을 두지 않는다 (Figma HQ_ADMIN 읽기 전용 시안)
   canEdit: boolean
+  // 기수 삭제 버튼. 서버가 수정과 삭제 가능 여부를 따로 준다. 생략하면 canEdit을 따른다
+  canDelete?: boolean
   onSave: (values: GenerationFormValues) => Promise<void>
   onDelete: () => Promise<void>
 }
@@ -97,6 +102,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const { initialValues, lastGeneration } = props
   const isCreate = props.mode === "create"
   const canEdit = isCreate || props.canEdit
+  const canDelete = !isCreate && (props.canDelete ?? props.canEdit)
   const toast = useToast()
   const formRef = useRef<HTMLFormElement>(null)
   const ids = {
@@ -273,8 +279,13 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         icon: <CheckCircleIcon weight="fill" />,
         width: GENERATION_TOAST_WIDTH,
       })
-    } catch {
-      toast.show({ message: GENERATION_SAVE_FAILED_MESSAGE })
+    } catch (error) {
+      toast.show({
+        message: getActionErrorMessage(error, GENERATION_SAVE_FAILED_MESSAGE),
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
     } finally {
       setPending(null)
     }
@@ -461,36 +472,41 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
             </Button>
           </div>
         )}
-        {!isCreate && canEdit && (
+        {!isCreate && (canEdit || canDelete) && (
           <div className="flex items-center justify-between gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-16)">
-            <Button
-              color="red"
-              isLoading={pending === "delete"}
-              onClick={() => setDialog("delete")}
-              size="md"
-              variant="weak"
-            >
-              기수 삭제
-            </Button>
-            <div className="flex items-center gap-(--umc-spacing-gap-12)">
+            {canDelete && (
               <Button
-                color="neutral"
-                disabled={!isDirty || pending !== null}
-                onClick={reset}
+                color="red"
+                isLoading={pending === "delete"}
+                onClick={() => setDialog("delete")}
                 size="md"
                 variant="weak"
               >
-                초기화
+                기수 삭제
               </Button>
-              <Button
-                disabled={!isDirty}
-                isLoading={pending === "save"}
-                size="md"
-                type="submit"
-              >
-                저장
-              </Button>
-            </div>
+            )}
+            {canEdit && (
+              // 삭제 버튼이 없어도 오른쪽에 둔다
+              <div className="ml-auto flex items-center gap-(--umc-spacing-gap-12)">
+                <Button
+                  color="neutral"
+                  disabled={!isDirty || pending !== null}
+                  onClick={reset}
+                  size="md"
+                  variant="weak"
+                >
+                  초기화
+                </Button>
+                <Button
+                  disabled={!isDirty}
+                  isLoading={pending === "save"}
+                  size="md"
+                  type="submit"
+                >
+                  저장
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </form>
@@ -511,35 +527,47 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         />
       )}
       {!isCreate && canEdit && (
-        <>
-          <Dialog
-            cancelLabel="취소"
-            confirmLabel="저장하기"
-            description="오류나 누락된 내용이 없는지 다시 한번 확인해 주세요."
-            onConfirm={save}
-            onOpenChange={(open) => {
-              if (!open) setDialog(null)
-            }}
-            open={dialog === "save"}
-            title="변경한 기수 정보를 저장하시겠어요?"
-          />
-          <Dialog
-            cancelLabel="취소"
-            color="error"
-            confirmLabel="삭제하기"
-            description="삭제한 기수 정보는 복구할 수 없어요. 삭제하기 전에 다시 한번 확인해 주세요."
-            icon={<WarningTriangleIcon weight="fill" />}
-            onConfirm={remove}
-            onOpenChange={(open) => {
-              if (!open) setDialog(null)
-            }}
-            open={dialog === "delete"}
-            title="기수를 삭제하시겠어요?"
-          />
-        </>
+        <Dialog
+          cancelLabel="취소"
+          confirmLabel="저장하기"
+          description="오류나 누락된 내용이 없는지 다시 한번 확인해 주세요."
+          onConfirm={save}
+          onOpenChange={(open) => {
+            if (!open) setDialog(null)
+          }}
+          open={dialog === "save"}
+          title="변경한 기수 정보를 저장하시겠어요?"
+        />
+      )}
+      {canDelete && (
+        <Dialog
+          cancelLabel="취소"
+          color="error"
+          confirmLabel="삭제하기"
+          description="삭제한 기수 정보는 복구할 수 없어요. 삭제하기 전에 다시 한번 확인해 주세요."
+          icon={<WarningTriangleIcon weight="fill" />}
+          onConfirm={remove}
+          onOpenChange={(open) => {
+            if (!open) setDialog(null)
+          }}
+          open={dialog === "delete"}
+          title="기수를 삭제하시겠어요?"
+        />
       )}
     </>
   )
+}
+
+// 4xx는 서버 문구(예: "운영 중인 기수의 정보는 수정할 수 없어요.")를 그대로 보여 주고,
+// 5xx·네트워크 오류는 다시 시도를 권하는 기본 문구를 쓴다 (docs/auth-and-api.md 오류 처리)
+export function getActionErrorMessage(
+  error: unknown,
+  fallback: string,
+): string {
+  const status = getErrorStatus(error)
+  if (status !== undefined && status >= 400 && status < 500)
+    return getServerErrorMessage(error) ?? fallback
+  return fallback
 }
 
 interface InputProps {

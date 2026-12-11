@@ -4,12 +4,23 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { generationApi } from "@/api/generation.api"
-import { type Generation } from "@/api/generation.types"
+import { type Generation, type GenerationDetail } from "@/api/generation.types"
+import {
+  GENERATION_UNDO_DELETE_DELAY_MS,
+  resetGenerationDeleteQueue,
+} from "@/api/generationDeleteQueue"
 import { memberApi } from "@/api/member.api"
 import { type MyInfo } from "@/api/member.types"
 import { type RecruitingRole } from "@/pages/recruiting/-permission/roles"
@@ -38,23 +49,49 @@ vi.mock("@/api/generation.api", async (importOriginal) => {
       ...actual.generationApi,
       list: vi.fn(),
       create: vi.fn(),
+      detail: vi.fn(),
       update: vi.fn(),
+      remove: vi.fn(),
     },
   }
 })
 
 const LIST_PATH = "/recruiting/settings/generations"
 
-const SAMPLE_GENERATIONS: Generation[] = [
-  {
-    id: "11",
-    generation: "11",
-    startDate: "2026-03-01",
-    startTime: "00:00",
-    endDate: "2026-08-31",
-    endTime: "23:59",
-  },
-]
+const ELEVENTH: Generation = {
+  id: "11",
+  generation: "11",
+  startDate: "2026-03-01",
+  startTime: "00:00",
+  endDate: "2026-08-31",
+  endTime: "23:59",
+}
+
+const SAMPLE_GENERATIONS: Generation[] = [ELEVENTH]
+
+function toDetail(
+  generation: Generation,
+  overrides: Partial<GenerationDetail> = {},
+): GenerationDetail {
+  return {
+    ...generation,
+    active: false,
+    canEdit: true,
+    canDelete: true,
+    ...overrides,
+  }
+}
+
+// axios 오류 모양(isAxiosError, response.status, response.data.message)만 흉내 낸다
+function serverError(status: number, message?: string) {
+  return Object.assign(new Error(`Request failed with status ${status}`), {
+    isAxiosError: true,
+    response: { status, data: message ? { code: "TEST", message } : {} },
+  })
+}
+
+const toastText = (text: string) =>
+  screen.findByText(text, { selector: ".umc-toast__message" })
 
 function makeMyInfo(role: RecruitingRole): MyInfo {
   const isSuperAdmin = role === "SUPER_ADMIN"
@@ -90,6 +127,12 @@ async function renderAt(path: string, role: RecruitingRole) {
   viewerRole.current = role
   vi.mocked(memberApi.getMe).mockResolvedValue(makeMyInfo(role))
   vi.mocked(generationApi.list).mockResolvedValue(SAMPLE_GENERATIONS)
+  if (!vi.mocked(generationApi.detail).getMockImplementation())
+    vi.mocked(generationApi.detail).mockImplementation(async (gisuId) => {
+      const found = SAMPLE_GENERATIONS.find((item) => item.id === gisuId)
+      if (!found) throw serverError(404, "기수를 찾을 수 없어요.")
+      return toDetail(found)
+    })
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -119,7 +162,11 @@ beforeAll(() => {
 
 afterEach(() => {
   viewerRole.current = "HQ_LEAD"
-  vi.clearAllMocks()
+  // 삭제 예약은 모듈에 남으므로 테스트마다 비운다
+  act(() => resetGenerationDeleteQueue())
+  vi.useRealTimers()
+  vi.resetAllMocks()
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {})
 })
 
 describe("기수 설정 목록", () => {
@@ -175,16 +222,172 @@ describe("새 기수 생성 화면", () => {
   })
 })
 
-describe("기수 관리 화면", () => {
-  it("파트를 추가·입력하고 기수 번호를 바꿔 저장해 목록이 갱신돼도 파트 입력이 남는다", async () => {
-    let generations = [...SAMPLE_GENERATIONS]
-    vi.mocked(generationApi.update).mockImplementation(async (id, input) => {
-      const updated = { id, ...input }
-      generations = generations.map((item) => (item.id === id ? updated : item))
-    })
+describe("기수 관리 화면 조회", () => {
+  it("상세를 불러오는 동안 안내를 보여 주고, 불러오면 서버 값으로 폼을 채운다", async () => {
+    let resolveDetail: (detail: GenerationDetail) => void = () => {}
+    vi.mocked(generationApi.detail).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDetail = resolve
+        }),
+    )
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
-    // 목록 조회가 끝나 sample → saved 전환이 완료된 뒤부터 편집을 시작한다
+
+    expect(
+      await screen.findByText("기수 정보를 불러오고 있어요."),
+    ).toHaveAttribute("role", "status")
+    await act(async () =>
+      resolveDetail(toDetail({ ...ELEVENTH, startTime: "09:00" })),
+    )
+
+    expect(
+      await screen.findByRole("textbox", { name: "시작 시간" }),
+    ).toHaveValue("09:00")
+    expect(generationApi.detail).toHaveBeenCalledWith("11", "101")
+    expect(
+      screen.getByText(
+        "생성된 기수의 정보를 확인하고 수정하거나 삭제할 수 있어요.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it("슈퍼 관리자는 직책 ID 없이 상세를 조회한다", async () => {
+    await renderAt(`${LIST_PATH}/11`, "SUPER_ADMIN")
+
+    expect(
+      await screen.findByRole("button", { name: "기수 삭제" }),
+    ).toBeInTheDocument()
+    expect(generationApi.detail).toHaveBeenCalledWith("11", null)
+  })
+
+  it.each([
+    [403, "이 기수를 조회할 권한이 없어요."],
+    [404, "기수를 찾을 수 없어요."],
+  ])(
+    "%i 오류면 서버 문구와 목록으로 돌아가기 버튼을 보여 준다",
+    async (status, message) => {
+      vi.mocked(generationApi.detail).mockRejectedValue(
+        serverError(status, message),
+      )
+
+      const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+
+      const alert = await screen.findByRole("alert")
+      expect(alert).toHaveTextContent(message)
+      expect(
+        screen.queryByRole("button", { name: "다시 시도" }),
+      ).not.toBeInTheDocument()
+      fireEvent.click(
+        screen.getByRole("button", { name: "기수 목록으로 돌아가기" }),
+      )
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe(LIST_PATH),
+      )
+    },
+  )
+
+  it("5xx 오류면 기본 문구와 다시 시도 버튼을 보여 주고, 다시 시도해 성공하면 폼을 연다", async () => {
+    vi.mocked(generationApi.detail)
+      .mockRejectedValueOnce(serverError(500, "Internal Server Error"))
+      .mockResolvedValue(toDetail(ELEVENTH))
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "기수 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    )
+    expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }))
+
+    expect(await screen.findByRole("textbox", { name: "기수" })).toHaveValue(
+      "11",
+    )
+    expect(generationApi.detail).toHaveBeenCalledTimes(2)
+  })
+
+  it("직책이 없는 다른 기수는 총괄 직책 ID로 조회하고 서버가 막으면 읽기 전용으로 보여 준다", async () => {
+    const tenth: Generation = {
+      id: "10",
+      generation: "10",
+      startDate: "2025-09-01",
+      startTime: "00:00",
+      endDate: "2026-02-28",
+      endTime: "23:59",
+    }
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(tenth, { canEdit: false, canDelete: false }),
+    )
+
+    await renderAt(`${LIST_PATH}/10`, "HQ_LEAD")
+
+    expect(
+      await screen.findByRole("heading", { name: "10기" }),
+    ).toBeInTheDocument()
+    expect(generationApi.detail).toHaveBeenCalledWith("10", "101")
+    expect(screen.getByRole("textbox", { name: "기수" })).toHaveAttribute(
+      "readonly",
+    )
+    for (const name of ["기수 삭제", "초기화", "저장"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
+    expect(
+      screen.getByText("생성된 기수의 정보를 확인할 수 있어요."),
+    ).toBeInTheDocument()
+  })
+
+  it("운영 중인 기수(수정 불가, 삭제 가능)는 기수 삭제 버튼만 보여 준다", async () => {
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(ELEVENTH, {
+        active: true,
+        canEdit: false,
+        canDelete: true,
+      }),
+    )
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+
+    expect(
+      await screen.findByRole("button", { name: "기수 삭제" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "저장" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText("생성된 기수의 정보를 확인하고 삭제할 수 있어요."),
+    ).toBeInTheDocument()
+  })
+
+  it("서버가 수정·삭제를 허용해도 읽기 권한 운영진에게는 버튼을 두지 않는다", async () => {
+    await renderAt(`${LIST_PATH}/11`, "HQ_ADMIN")
+
+    expect(
+      await screen.findByRole("textbox", { name: "기수" }),
+    ).toHaveAttribute("readonly")
+    expect(
+      screen.queryByRole("button", { name: "기수 삭제" }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe("기수 관리 화면 수정", () => {
+  it("파트를 추가·입력하고 기수 번호를 바꿔 저장해 목록이 갱신돼도 파트 입력이 남는다", async () => {
+    let generations = [...SAMPLE_GENERATIONS]
+    vi.mocked(generationApi.detail).mockImplementation(async (gisuId) =>
+      toDetail(generations.find((item) => item.id === gisuId) ?? ELEVENTH),
+    )
+    vi.mocked(generationApi.update).mockImplementation(
+      async (id, _roleId, input) => {
+        const updated = { id, ...input }
+        generations = generations.map((item) =>
+          item.id === id ? updated : item,
+        )
+        return updated
+      },
+    )
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
     expect(
       await screen.findByText("현재 마지막 기수는 11기예요."),
     ).toBeInTheDocument()
@@ -204,12 +407,15 @@ describe("기수 관리 화면", () => {
     fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
 
     await waitFor(() =>
-      expect(generationApi.update).toHaveBeenCalledWith("11", {
-        ...SAMPLE_GENERATIONS[0],
+      expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
         generation: "12",
+        startDate: "2026-03-01",
+        startTime: "00:00",
+        endDate: "2026-08-31",
+        endTime: "23:59",
       }),
     )
-    // 목록이 다시 조회되어 제목의 기수 번호가 바뀌어도 폼이 다시 마운트되지 않아 파트가 유지된다
+    // 상세·목록이 다시 조회되어 제목의 기수 번호가 바뀌어도 폼이 다시 마운트되지 않아 파트가 유지된다
     expect(
       await screen.findByRole("heading", { name: "12기" }),
     ).toBeInTheDocument()
@@ -217,5 +423,84 @@ describe("기수 관리 화면", () => {
       "PM",
     )
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+})
+
+describe("기수 관리 화면 삭제", () => {
+  const TENTH: Generation = {
+    id: "10",
+    generation: "10",
+    startDate: "2025-09-01",
+    startTime: "00:00",
+    endDate: "2026-02-28",
+    endTime: "23:59",
+  }
+
+  // 삭제하기를 누르면 목록으로 이동하고, 삭제 예약 중인 11기는 목록에서 숨긴다
+  async function deleteEleventh() {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    vi.mocked(generationApi.list).mockResolvedValue([
+      ...SAMPLE_GENERATIONS,
+      TENTH,
+    ])
+
+    fireEvent.click(await screen.findByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
+    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
+    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+    expect(await toastText("기수가 삭제되었어요.")).toBeVisible()
+    return router
+  }
+
+  it("되돌리기를 누르면 삭제 요청을 보내지 않고 기수 관리 화면으로 돌아온다", async () => {
+    const router = await deleteEleventh()
+
+    const deletedToast = (await toastText("기수가 삭제되었어요.")).closest(
+      ".umc-toast",
+    ) as HTMLElement
+    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 버튼을 찾는다
+    fireEvent.click(within(deletedToast).getByText("되돌리기"))
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`${LIST_PATH}/11`),
+    )
+    await act(() =>
+      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
+    )
+    expect(generationApi.remove).not.toHaveBeenCalled()
+  })
+
+  it("되돌리지 않으면 토스트 시간이 지난 뒤 삭제 요청을 보낸다", async () => {
+    vi.mocked(generationApi.remove).mockImplementation(async () => {
+      vi.mocked(generationApi.list).mockResolvedValue([TENTH])
+    })
+    await deleteEleventh()
+
+    expect(generationApi.remove).not.toHaveBeenCalled()
+    await act(() =>
+      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
+    )
+
+    await waitFor(() =>
+      expect(generationApi.remove).toHaveBeenCalledWith("11", "101"),
+    )
+    expect(screen.getByText("UMC 10기")).toBeInTheDocument()
+    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+  })
+
+  it("삭제 요청이 거절되면 서버 문구를 토스트로 알리고 목록에 기수를 다시 보여 준다", async () => {
+    const message = "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요."
+    vi.mocked(generationApi.remove).mockRejectedValue(serverError(409, message))
+    await deleteEleventh()
+
+    await act(() =>
+      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
+    )
+
+    expect(await toastText(message)).toBeVisible()
+    expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
   })
 })

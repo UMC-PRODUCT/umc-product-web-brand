@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   GENERATION_CREATE_FAILED_MESSAGE,
+  GENERATION_SAVE_FAILED_MESSAGE,
   GENERATION_SAVED_MESSAGE,
   GenerationInfoForm,
 } from "./GenerationInfoForm"
@@ -18,8 +19,22 @@ const VALUES: GenerationFormValues = {
   endTime: "23:59",
 }
 
-function renderForm(props: { canEdit?: boolean } = {}) {
-  const onSave = vi.fn(async () => {})
+// axios 오류 모양(isAxiosError, response.status, response.data.message)만 흉내 낸다
+function serverError(status: number, message?: string) {
+  return Object.assign(new Error(`Request failed with status ${status}`), {
+    isAxiosError: true,
+    response: { status, data: message ? { code: "TEST", message } : {} },
+  })
+}
+
+function renderForm(
+  props: {
+    canEdit?: boolean
+    canDelete?: boolean
+    onSave?: () => Promise<void>
+  } = {},
+) {
+  const onSave = vi.fn(props.onSave ?? (async () => {}))
   const onDelete = vi.fn(async () => {})
   render(
     <ToastProvider>
@@ -28,8 +43,8 @@ function renderForm(props: { canEdit?: boolean } = {}) {
         initialValues={VALUES}
         lastGeneration="11"
         onDelete={onDelete}
-        onSave={onSave}
         {...props}
+        onSave={onSave}
       />
     </ToastProvider>,
   )
@@ -69,6 +84,74 @@ describe("GenerationInfoForm 권한", () => {
     }
     // 값은 그대로 읽을 수 있다
     expect(input("시작 날짜")).toHaveValue("2026-03-01")
+  })
+})
+
+describe("GenerationInfoForm 수정·삭제 권한 분리", () => {
+  it("수정은 막히고 삭제만 되면 칸은 읽기 전용이고 기수 삭제 버튼만 있다", () => {
+    renderForm({ canEdit: false, canDelete: true })
+
+    expect(screen.getByRole("button", { name: "기수 삭제" })).toBeVisible()
+    for (const name of ["초기화", "저장"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
+    expect(input("기수")).toHaveAttribute("readonly")
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
+  })
+
+  it("수정만 되고 삭제는 막히면 칸을 고칠 수 있고 초기화·저장 버튼만 있다", () => {
+    renderForm({ canEdit: true, canDelete: false })
+
+    expect(
+      screen.queryByRole("button", { name: "기수 삭제" }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "초기화" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "저장" })).toBeVisible()
+    expect(input("기수")).not.toHaveAttribute("readonly")
+  })
+})
+
+describe("GenerationInfoForm 저장 실패", () => {
+  async function saveWith(error: unknown) {
+    renderForm({
+      onSave: async () => {
+        throw error
+      },
+    })
+    type("기수", "12")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+  }
+
+  const toastText = (text: string) =>
+    screen.findByText(text, { selector: ".umc-toast__message" })
+
+  it("4xx 오류면 서버 문구를 토스트로 보여 준다", async () => {
+    await saveWith(
+      serverError(409, "운영 중인 기수의 정보는 수정할 수 없어요."),
+    )
+
+    expect(
+      await toastText("운영 중인 기수의 정보는 수정할 수 없어요."),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(GENERATION_SAVE_FAILED_MESSAGE),
+    ).not.toBeInTheDocument()
+    // 저장하지 못했으니 바꾼 값이 남아 다시 저장할 수 있다
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled()
+  })
+
+  it("4xx인데 서버 문구가 없으면 기본 문구를 보여 준다", async () => {
+    await saveWith(serverError(403))
+
+    expect(await toastText(GENERATION_SAVE_FAILED_MESSAGE)).toBeVisible()
+  })
+
+  it("5xx 오류면 서버 문구 대신 기본 문구를 보여 준다", async () => {
+    await saveWith(serverError(500, "Internal Server Error"))
+
+    expect(await toastText(GENERATION_SAVE_FAILED_MESSAGE)).toBeVisible()
+    expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument()
   })
 })
 
