@@ -335,6 +335,46 @@ describe("CurriculumBoard 워크북 편집 화면", () => {
     expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(false)
   })
 
+  it("브레드크럼의 커리큘럼을 누르면 취소처럼 워크북 편집을 닫고 연 버튼으로 포커스를 돌려준다", () => {
+    const onWorkbookEditorChange = vi.fn()
+    render(
+      <ToastProvider>
+        <AdminBreadcrumbsProvider
+          value={[
+            { label: "설정" },
+            {
+              label: "커리큘럼",
+              href: "/recruiting/settings/generations/6/curriculum",
+            },
+          ]}
+        >
+          <CurriculumBoard
+            canEdit
+            curriculums={CURRICULUMS}
+            onSave={vi.fn()}
+            onWorkbookEditorChange={onWorkbookEditorChange}
+            partLabel="Design"
+          />
+        </AdminBreadcrumbsProvider>
+      </ToastProvider>,
+    )
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "커리큘럼" }))
+
+    expect(
+      screen.queryByRole("heading", { name: "Design 워크북 편집" }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    ).toHaveFocus()
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(false)
+  })
+
   it("브레드크럼 끝에 워크북 편집 화면 이름을 붙인다", () => {
     render(
       <ToastProvider>

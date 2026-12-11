@@ -1,5 +1,10 @@
 import { AddIcon } from "@umc-product/icons"
-import { Button, SectionHeader, TextFieldBox } from "@umc-product/react"
+import {
+  type BreadcrumbItem,
+  Button,
+  SectionHeader,
+  TextFieldBox,
+} from "@umc-product/react"
 import { useEffect, useRef, useState } from "react"
 
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
@@ -28,7 +33,27 @@ export function WorkbookEditor({
   const [draft, setDraft] = useState(curriculum)
   const headingRef = useRef<HTMLSpanElement>(null)
   const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
+  const curriculumBreadcrumb = layoutBreadcrumbs.at(-1)
   const title = `${partLabel} 워크북 편집`
+  const breadcrumbs: BreadcrumbItem[] = [
+    ...layoutBreadcrumbs.slice(0, -1),
+    ...(curriculumBreadcrumb
+      ? [
+          {
+            label: (
+              <button
+                className="cursor-pointer"
+                onClick={onCancel}
+                type="button"
+              >
+                {curriculumBreadcrumb.label}
+              </button>
+            ),
+          },
+        ]
+      : []),
+    { label: title },
+  ]
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -44,7 +69,7 @@ export function WorkbookEditor({
     <div className="flex flex-col gap-(--umc-spacing-gap-32)">
       <div className="flex flex-col">
         <RecruitingPageHeader
-          breadcrumbs={[...layoutBreadcrumbs, { label: title }]}
+          breadcrumbs={breadcrumbs}
           title={
             <span className="outline-none" ref={headingRef} tabIndex={-1}>
               {title}
