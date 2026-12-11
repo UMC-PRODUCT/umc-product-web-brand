@@ -4,7 +4,14 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -464,6 +471,24 @@ describe("모집 인원 계산 화면 한도 안내", () => {
 })
 
 describe("모집 인원 계산 화면 조회", () => {
+  it("본문 위에 시안의 브레드크럼, 제목, 설명을 보여 준다", async () => {
+    givenOverview(makeOverview())
+    await renderAt(HEADCOUNT_PATH)
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "모집 인원 계산" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("지원 현황을 보며 학교별 모집 인원을 확정해요."),
+    ).toBeInTheDocument()
+    const breadcrumb = screen.getByRole("navigation", { name: "브레드크럼" })
+    expect(
+      within(breadcrumb)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["리크루팅", "모집 관리", "모집 인원 계산"])
+  })
+
   it("조회에 실패하면 서버 문구와 다시 시도를 보여 주고 다시 시도해 성공하면 표를 보여 준다", async () => {
     const message = "모집 인원을 조회할 권한이 없어요."
     mockedGetMe.mockResolvedValue(MY_INFO)
