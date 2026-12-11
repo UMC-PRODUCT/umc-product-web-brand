@@ -304,6 +304,23 @@ describe("CurriculumBoard 편집", () => {
 })
 
 describe("CurriculumBoard 워크북 편집 화면", () => {
+  it("소제목을 페이지 제목(h1) 바로 아래 단계인 h2로 둔다", () => {
+    renderBoard()
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Design 워크북 편집" }),
+    ).toBeInTheDocument()
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["커리큘럼 이름", "워크북"])
+  })
+
   it("워크북 편집을 열고 닫을 때 화면에 알린다", () => {
     const onWorkbookEditorChange = vi.fn()
     renderBoard({ onWorkbookEditorChange })

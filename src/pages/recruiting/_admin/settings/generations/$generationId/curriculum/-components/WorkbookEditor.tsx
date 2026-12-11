@@ -63,7 +63,7 @@ export function WorkbookEditor({
       <div className="flex flex-col gap-10 rounded-2xl border border-teal-grey-100 bg-white px-5 py-7 shadow-drop-neutral-2 lg:px-6">
         <div className="flex flex-col gap-4">
           <SectionHeader
-            level={3}
+            level={2}
             number="01"
             size="md"
             title="커리큘럼 이름"
@@ -84,7 +84,7 @@ export function WorkbookEditor({
         </div>
         <div className="flex flex-col gap-4">
           <SectionHeader
-            level={3}
+            level={2}
             number="02"
             size="md"
             slot={
