@@ -55,15 +55,18 @@ export function CurriculumBoard({
       ?.focus()
   }, [workbookTargetId])
 
-  const openWorkbookEditor = (id: string) => {
-    setWorkbookTargetId(id)
+  const workbookTarget = draft?.find(({ id }) => id === workbookTargetId)
+  const isWorkbookEditorOpen = workbookTarget !== undefined
+
+  useEffect(() => {
+    if (!isWorkbookEditorOpen) return
     onWorkbookEditorChange?.(true)
-  }
+    return () => onWorkbookEditorChange?.(false)
+  }, [isWorkbookEditorOpen, onWorkbookEditorChange])
 
   const closeWorkbookEditor = () => {
     returnFocusIdRef.current = workbookTargetId
     setWorkbookTargetId(null)
-    onWorkbookEditorChange?.(false)
   }
 
   const saveWorkbooks = (next: Curriculum) => {
@@ -78,7 +81,6 @@ export function CurriculumBoard({
     toast.show({ message: WORKBOOK_SAVED_MESSAGE })
   }
 
-  const workbookTarget = draft?.find(({ id }) => id === workbookTargetId)
   if (draft && workbookTarget) {
     return (
       <WorkbookEditor
@@ -177,7 +179,7 @@ export function CurriculumBoard({
         <CurriculumEditList
           curriculums={draft}
           onDelete={setDeleteTarget}
-          onOpenWorkbooks={openWorkbookEditor}
+          onOpenWorkbooks={setWorkbookTargetId}
           onReorder={setDraft}
           onTitleChange={(id, title) =>
             setDraft(

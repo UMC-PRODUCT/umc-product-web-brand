@@ -321,6 +321,20 @@ describe("CurriculumBoard 워크북 편집 화면", () => {
     ).toEqual(["커리큘럼 이름", "워크북"])
   })
 
+  it("워크북 편집 중 보드가 내려가면 화면에 편집이 닫혔다고 알린다", () => {
+    const onWorkbookEditorChange = vi.fn()
+    const { unmount } = renderBoard({ onWorkbookEditorChange })
+    startEditing()
+    fireEvent.click(
+      screen.getByRole("button", { name: /^컴포넌트 만들기 워크북 편집/ }),
+    )
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(true)
+
+    unmount()
+
+    expect(onWorkbookEditorChange).toHaveBeenLastCalledWith(false)
+  })
+
   it("워크북 편집을 열고 닫을 때 화면에 알린다", () => {
     const onWorkbookEditorChange = vi.fn()
     renderBoard({ onWorkbookEditorChange })
