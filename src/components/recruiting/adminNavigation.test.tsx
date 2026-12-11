@@ -70,13 +70,34 @@ describe("getSettingsNavigation", () => {
 })
 
 describe("getManageNavigation", () => {
-  it("운영진 역할은 모집 관리 > 모집 인원 계산을 본다", () => {
+  it("교내 기타 운영진은 모집 관리 > 모집 인원 계산만 본다", () => {
     const items = getManageNavigation(
       viewer({ role: "SCHOOL_STAFF", schoolId: "1" }),
     )
 
     expect(labels(items)).toEqual(["모집 관리", "모집 인원 계산"])
     expect(hrefs(items)).toEqual(["/recruiting/manage/headcount"])
+  })
+
+  it.each([
+    ["HQ_LEAD", viewer({ role: "HQ_LEAD" })],
+    ["HQ_ADMIN", viewer({ role: "HQ_ADMIN" })],
+    ["CHAPTER_ADMIN", viewer({ role: "CHAPTER_ADMIN", chapterId: "1" })],
+    ["SCHOOL_ADMIN", viewer({ role: "SCHOOL_ADMIN", schoolId: "1" })],
+  ])("%s는 모집 관리 메뉴 3개를 시안 순서대로 본다", (_, v) => {
+    const items = getManageNavigation(v)
+
+    expect(labels(items)).toEqual([
+      "모집 관리",
+      "모집 문항 설정",
+      "모집 목록 보기",
+      "모집 인원 계산",
+    ])
+    expect(hrefs(items)).toEqual([
+      "/recruiting/manage/questions",
+      "/recruiting/manage/notices",
+      "/recruiting/manage/headcount",
+    ])
   })
 
   it("역할이 없으면 메뉴가 없다", () => {
@@ -101,6 +122,15 @@ describe("formatGenerationTitle", () => {
 describe("getActiveNavTrail", () => {
   const hq = viewer({ role: "HQ_LEAD" })
   const settings = getSettingsNavigation(hq, "6")
+
+  it("모집 관리 메뉴는 그룹 이름을 앞에 붙인다", () => {
+    expect(
+      getActiveNavTrail(getManageNavigation(hq), "/recruiting/manage/notices"),
+    ).toEqual([
+      { label: "모집 관리" },
+      { label: "모집 목록 보기", href: "/recruiting/manage/notices" },
+    ])
+  })
 
   it("하위 경로에서는 가장 긴 경로의 메뉴 하나만 고른다", () => {
     expect(

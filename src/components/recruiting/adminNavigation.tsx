@@ -23,12 +23,30 @@ function MenuIcon() {
   return <PeoplePictogram size={20} />
 }
 
-// 리크루팅 사이드바. 시안에는 대시보드, 모집 문항 설정, 모집 목록 보기, 평가 관리, 히스토리도 있지만
+const MANAGE_MENUS = [
+  {
+    page: "questions",
+    label: "모집 문항 설정",
+    href: "/recruiting/manage/questions",
+  },
+  {
+    page: "notices",
+    label: "모집 목록 보기",
+    href: "/recruiting/manage/notices",
+  },
+  {
+    page: "headcount",
+    label: "모집 인원 계산",
+    href: "/recruiting/manage/headcount",
+  },
+] as const
+
+// 리크루팅 사이드바. 시안에는 대시보드, 평가 관리, 히스토리도 있지만
 // 아직 라우트가 없어 넣지 않는다. 라우트가 생기면 여기에 한 줄씩 추가한다
 export function getManageNavigation(viewer: Viewer): SideNavigationItem[] {
-  const children = canViewPage(viewer, "headcount")
-    ? [{ label: "모집 인원 계산", href: "/recruiting/manage/headcount" }]
-    : []
+  const children = MANAGE_MENUS.filter(({ page }) =>
+    canViewPage(viewer, page),
+  ).map(({ label, href }) => ({ label, href }))
   return children.length > 0
     ? [{ label: "모집 관리", icon: <MenuIcon />, children }]
     : []
