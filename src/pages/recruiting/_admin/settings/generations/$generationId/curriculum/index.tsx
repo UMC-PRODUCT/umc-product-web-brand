@@ -71,7 +71,7 @@ function CurriculumContent({
         onValueChange={setPart}
         value={part}
       />
-      {list.error ? (
+      {list.isLoadingError ? (
         <CurriculumLoadError
           error={list.error}
           isRetrying={list.isRefetching}
@@ -121,7 +121,7 @@ function PartCurriculumBoard({
     null,
   )
 
-  if (cards.error) {
+  if (cards.isLoadingError) {
     return (
       <CurriculumLoadError
         error={cards.error}
