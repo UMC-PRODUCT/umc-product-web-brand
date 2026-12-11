@@ -1,16 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon } from "@umc-product/icons"
 import { useToast } from "@umc-product/react"
 
 import { generationApi } from "@/api/generation.api"
-import {
-  generationKeys,
-  generationListQuery,
-  getLastGeneration,
-} from "@/api/generation.queries"
+import { generationKeys, getLastGeneration } from "@/api/generation.queries"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { useGenerationList } from "@/components/recruiting/useGenerationList"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
@@ -52,10 +49,10 @@ function NewGenerationPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const { data: generations } = useQuery(generationListQuery())
+  const { data: generations, challengerRoleId } = useGenerationList()
 
   const createGeneration = async (values: GenerationFormValues) => {
-    await generationApi.create(values)
+    await generationApi.create(challengerRoleId ?? null, values)
     await queryClient.invalidateQueries({ queryKey: generationKeys.all })
     // Figma 5. Toast- 새 기수 생성완료: 기수 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({

@@ -1,16 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon } from "@umc-product/icons"
 import { useToast } from "@umc-product/react"
 
 import { generationApi, getSampleGeneration } from "@/api/generation.api"
-import {
-  generationKeys,
-  generationListQuery,
-  getLastGeneration,
-} from "@/api/generation.queries"
+import { generationKeys, getLastGeneration } from "@/api/generation.queries"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { useGenerationList } from "@/components/recruiting/useGenerationList"
 import { useGenerationNumber } from "@/components/recruiting/useGenerationNumber"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
@@ -41,7 +38,7 @@ function GenerationPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const { data: generations } = useQuery(generationListQuery())
+  const { data: generations } = useGenerationList()
   // 목록에 없는 기수(내 정보의 현재 기수 등)는 mock 예시 값으로 보여 준다. 저장할 곳이 없어 저장하면 실패 토스트가 뜬다
   const saved = generations?.find((item) => item.id === generationId)
   const initialValues = saved ?? getSampleGeneration(generation)

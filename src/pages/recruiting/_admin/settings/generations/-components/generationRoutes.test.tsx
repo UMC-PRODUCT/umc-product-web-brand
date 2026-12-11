@@ -8,6 +8,10 @@ import { act, render, screen } from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { generationApi } from "@/api/generation.api"
+import { type Generation } from "@/api/generation.types"
+import { memberApi } from "@/api/member.api"
+import { type MyInfo } from "@/api/member.types"
 import { type RecruitingRole } from "@/pages/recruiting/-permission/roles"
 import { routeTree } from "@/routeTree.gen"
 
@@ -23,11 +27,69 @@ vi.mock("@/pages/recruiting/_admin/-guard/load-admin-access", () => ({
 vi.mock("@/components/recruiting/AdminHeader", () => ({
   AdminHeader: () => null,
 }))
+vi.mock("@/api/member.api", () => ({
+  memberApi: { getMe: vi.fn() },
+}))
+vi.mock("@/api/generation.api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/generation.api")>()
+  return {
+    ...actual,
+    generationApi: {
+      ...actual.generationApi,
+      list: vi.fn(),
+      create: vi.fn(),
+    },
+  }
+})
 
 const LIST_PATH = "/recruiting/settings/generations"
 
+const SAMPLE_GENERATIONS: Generation[] = [
+  {
+    id: "11",
+    generation: "11",
+    startDate: "2026-03-01",
+    startTime: "00:00",
+    endDate: "2026-08-31",
+    endTime: "23:59",
+  },
+]
+
+function makeMyInfo(role: RecruitingRole): MyInfo {
+  const isSuperAdmin = role === "SUPER_ADMIN"
+  return {
+    id: "1",
+    name: "테스트",
+    nickname: null,
+    schoolId: "10",
+    schoolName: null,
+    profileImageLink: null,
+    isSuperAdmin,
+    currentGisuMemberInfo: {
+      gisuId: "11",
+      generation: "11",
+      isAdmin: true,
+      roleTypes: isSuperAdmin ? [] : ["CENTRAL_PRESIDENT"],
+    },
+    challengerRoles: isSuperAdmin
+      ? []
+      : [
+          {
+            id: "101",
+            roleType: "CENTRAL_PRESIDENT",
+            organizationType: "CENTRAL",
+            organizationId: "11",
+            gisuId: "11",
+          },
+        ],
+  }
+}
+
 async function renderAt(path: string, role: RecruitingRole) {
   viewerRole.current = role
+  vi.mocked(memberApi.getMe).mockResolvedValue(makeMyInfo(role))
+  vi.mocked(generationApi.list).mockResolvedValue(SAMPLE_GENERATIONS)
+
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -56,6 +118,7 @@ beforeAll(() => {
 
 afterEach(() => {
   viewerRole.current = "HQ_LEAD"
+  vi.clearAllMocks()
 })
 
 describe("기수 설정 목록", () => {
@@ -67,6 +130,9 @@ describe("기수 설정 목록", () => {
       expect(
         await screen.findByRole("button", { name: "새 기수" }),
       ).toBeInTheDocument()
+      expect(generationApi.list).toHaveBeenCalledWith(
+        role === "SUPER_ADMIN" ? null : "101",
+      )
     },
   )
 
