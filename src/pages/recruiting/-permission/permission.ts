@@ -4,7 +4,9 @@ export type PageAccess = "edit" | "read" | "none"
 
 export type SettingsPage = "generations" | "schools" | "chapters" | "curriculum"
 
-export type RecruitingPage = SettingsPage | "headcount"
+export type ManagePage = "questions" | "notices"
+
+export type RecruitingPage = SettingsPage | ManagePage | "headcount"
 
 const SETTINGS_ACCESS: Record<
   SettingsPage,
@@ -44,16 +46,46 @@ const SETTINGS_ACCESS: Record<
   },
 }
 
+const MANAGE_ACCESS: Record<ManagePage, Record<RecruitingRole, PageAccess>> = {
+  questions: {
+    SUPER_ADMIN: "edit",
+    HQ_LEAD: "edit",
+    HQ_ADMIN: "edit",
+    CHAPTER_ADMIN: "edit",
+    SCHOOL_ADMIN: "edit",
+    SCHOOL_STAFF: "none",
+  },
+  notices: {
+    SUPER_ADMIN: "read",
+    HQ_LEAD: "read",
+    HQ_ADMIN: "read",
+    CHAPTER_ADMIN: "edit",
+    SCHOOL_ADMIN: "edit",
+    SCHOOL_STAFF: "none",
+  },
+}
+
 const ACCESS_RANK: Record<PageAccess, number> = { none: 0, read: 1, edit: 2 }
+
+function getHighestAccess(
+  viewer: Viewer,
+  accessByRole: Record<RecruitingRole, PageAccess>,
+): PageAccess {
+  return viewer.assignments.reduce<PageAccess>((highest, { role }) => {
+    const access = accessByRole[role]
+    return ACCESS_RANK[access] > ACCESS_RANK[highest] ? access : highest
+  }, "none")
+}
 
 export function getSettingsAccess(
   viewer: Viewer,
   page: SettingsPage,
 ): PageAccess {
-  return viewer.assignments.reduce<PageAccess>((highest, { role }) => {
-    const access = SETTINGS_ACCESS[page][role]
-    return ACCESS_RANK[access] > ACCESS_RANK[highest] ? access : highest
-  }, "none")
+  return getHighestAccess(viewer, SETTINGS_ACCESS[page])
+}
+
+export function getManageAccess(viewer: Viewer, page: ManagePage): PageAccess {
+  return getHighestAccess(viewer, MANAGE_ACCESS[page])
 }
 
 const HEADCOUNT_ALL_CHAPTER_VIEWERS: ReadonlySet<RecruitingRole> = new Set([
@@ -110,6 +142,13 @@ export function canEditSchool(viewer: Viewer, schoolId: string): boolean {
 }
 
 export function canViewPage(viewer: Viewer, page: RecruitingPage): boolean {
-  if (page === "headcount") return getHeadcountScope(viewer).kind !== "none"
-  return getSettingsAccess(viewer, page) !== "none"
+  switch (page) {
+    case "headcount":
+      return getHeadcountScope(viewer).kind !== "none"
+    case "questions":
+    case "notices":
+      return getManageAccess(viewer, page) !== "none"
+    default:
+      return getSettingsAccess(viewer, page) !== "none"
+  }
 }

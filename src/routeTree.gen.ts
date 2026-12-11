@@ -28,6 +28,8 @@ import { Route as RecruitingAdminManageIndexRouteImport } from './pages/recruiti
 import { Route as RecruitingApplicantNoticesOpenIndexRouteImport } from './pages/recruiting/_applicant/notices/open/index'
 import { Route as RecruitingApplicantNoticesClosedIndexRouteImport } from './pages/recruiting/_applicant/notices/closed/index'
 import { Route as RecruitingAdminSettingsGenerationsIndexRouteImport } from './pages/recruiting/_admin/settings/generations/index'
+import { Route as RecruitingAdminManageQuestionsIndexRouteImport } from './pages/recruiting/_admin/manage/questions/index'
+import { Route as RecruitingAdminManageNoticesIndexRouteImport } from './pages/recruiting/_admin/manage/notices/index'
 import { Route as RecruitingAdminManageHeadcountIndexRouteImport } from './pages/recruiting/_admin/manage/headcount/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdRouteRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/route'
 import { Route as RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport } from './pages/recruiting/_applicant/notices/$noticeId/apply/index'
@@ -140,6 +142,18 @@ const RecruitingAdminSettingsGenerationsIndexRoute =
     path: '/settings/generations/',
     getParentRoute: () => RecruitingAdminRouteRoute,
   } as any)
+const RecruitingAdminManageQuestionsIndexRoute =
+  RecruitingAdminManageQuestionsIndexRouteImport.update({
+    id: '/questions/',
+    path: '/questions/',
+    getParentRoute: () => RecruitingAdminManageRouteRoute,
+  } as any)
+const RecruitingAdminManageNoticesIndexRoute =
+  RecruitingAdminManageNoticesIndexRouteImport.update({
+    id: '/notices/',
+    path: '/notices/',
+    getParentRoute: () => RecruitingAdminManageRouteRoute,
+  } as any)
 const RecruitingAdminManageHeadcountIndexRoute =
   RecruitingAdminManageHeadcountIndexRouteImport.update({
     id: '/headcount/',
@@ -232,6 +246,8 @@ export interface FileRoutesByFullPath {
   '/recruiting/notices/': typeof RecruitingApplicantNoticesIndexRoute
   '/recruiting/settings/generations/$generationId': typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRouteWithChildren
   '/recruiting/manage/headcount/': typeof RecruitingAdminManageHeadcountIndexRoute
+  '/recruiting/manage/notices/': typeof RecruitingAdminManageNoticesIndexRoute
+  '/recruiting/manage/questions/': typeof RecruitingAdminManageQuestionsIndexRoute
   '/recruiting/settings/generations/': typeof RecruitingAdminSettingsGenerationsIndexRoute
   '/recruiting/notices/closed/': typeof RecruitingApplicantNoticesClosedIndexRoute
   '/recruiting/notices/open/': typeof RecruitingApplicantNoticesOpenIndexRoute
@@ -258,6 +274,8 @@ export interface FileRoutesByTo {
   '/recruiting/guide': typeof RecruitingApplicantGuideIndexRoute
   '/recruiting/notices': typeof RecruitingApplicantNoticesIndexRoute
   '/recruiting/manage/headcount': typeof RecruitingAdminManageHeadcountIndexRoute
+  '/recruiting/manage/notices': typeof RecruitingAdminManageNoticesIndexRoute
+  '/recruiting/manage/questions': typeof RecruitingAdminManageQuestionsIndexRoute
   '/recruiting/settings/generations': typeof RecruitingAdminSettingsGenerationsIndexRoute
   '/recruiting/notices/closed': typeof RecruitingApplicantNoticesClosedIndexRoute
   '/recruiting/notices/open': typeof RecruitingApplicantNoticesOpenIndexRoute
@@ -290,6 +308,8 @@ export interface FileRoutesById {
   '/recruiting/_applicant/notices/': typeof RecruitingApplicantNoticesIndexRoute
   '/recruiting/_admin/settings/generations/$generationId': typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRouteWithChildren
   '/recruiting/_admin/manage/headcount/': typeof RecruitingAdminManageHeadcountIndexRoute
+  '/recruiting/_admin/manage/notices/': typeof RecruitingAdminManageNoticesIndexRoute
+  '/recruiting/_admin/manage/questions/': typeof RecruitingAdminManageQuestionsIndexRoute
   '/recruiting/_admin/settings/generations/': typeof RecruitingAdminSettingsGenerationsIndexRoute
   '/recruiting/_applicant/notices/closed/': typeof RecruitingApplicantNoticesClosedIndexRoute
   '/recruiting/_applicant/notices/open/': typeof RecruitingApplicantNoticesOpenIndexRoute
@@ -321,6 +341,8 @@ export interface FileRouteTypes {
     | '/recruiting/notices/'
     | '/recruiting/settings/generations/$generationId'
     | '/recruiting/manage/headcount/'
+    | '/recruiting/manage/notices/'
+    | '/recruiting/manage/questions/'
     | '/recruiting/settings/generations/'
     | '/recruiting/notices/closed/'
     | '/recruiting/notices/open/'
@@ -347,6 +369,8 @@ export interface FileRouteTypes {
     | '/recruiting/guide'
     | '/recruiting/notices'
     | '/recruiting/manage/headcount'
+    | '/recruiting/manage/notices'
+    | '/recruiting/manage/questions'
     | '/recruiting/settings/generations'
     | '/recruiting/notices/closed'
     | '/recruiting/notices/open'
@@ -378,6 +402,8 @@ export interface FileRouteTypes {
     | '/recruiting/_applicant/notices/'
     | '/recruiting/_admin/settings/generations/$generationId'
     | '/recruiting/_admin/manage/headcount/'
+    | '/recruiting/_admin/manage/notices/'
+    | '/recruiting/_admin/manage/questions/'
     | '/recruiting/_admin/settings/generations/'
     | '/recruiting/_applicant/notices/closed/'
     | '/recruiting/_applicant/notices/open/'
@@ -538,6 +564,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecruitingAdminSettingsGenerationsIndexRouteImport
       parentRoute: typeof RecruitingAdminRouteRoute
     }
+    '/recruiting/_admin/manage/questions/': {
+      id: '/recruiting/_admin/manage/questions/'
+      path: '/questions'
+      fullPath: '/recruiting/manage/questions/'
+      preLoaderRoute: typeof RecruitingAdminManageQuestionsIndexRouteImport
+      parentRoute: typeof RecruitingAdminManageRouteRoute
+    }
+    '/recruiting/_admin/manage/notices/': {
+      id: '/recruiting/_admin/manage/notices/'
+      path: '/notices'
+      fullPath: '/recruiting/manage/notices/'
+      preLoaderRoute: typeof RecruitingAdminManageNoticesIndexRouteImport
+      parentRoute: typeof RecruitingAdminManageRouteRoute
+    }
     '/recruiting/_admin/manage/headcount/': {
       id: '/recruiting/_admin/manage/headcount/'
       path: '/headcount'
@@ -614,6 +654,8 @@ declare module '@tanstack/react-router' {
 interface RecruitingAdminManageRouteRouteChildren {
   RecruitingAdminManageIndexRoute: typeof RecruitingAdminManageIndexRoute
   RecruitingAdminManageHeadcountIndexRoute: typeof RecruitingAdminManageHeadcountIndexRoute
+  RecruitingAdminManageNoticesIndexRoute: typeof RecruitingAdminManageNoticesIndexRoute
+  RecruitingAdminManageQuestionsIndexRoute: typeof RecruitingAdminManageQuestionsIndexRoute
 }
 
 const RecruitingAdminManageRouteRouteChildren: RecruitingAdminManageRouteRouteChildren =
@@ -621,6 +663,10 @@ const RecruitingAdminManageRouteRouteChildren: RecruitingAdminManageRouteRouteCh
     RecruitingAdminManageIndexRoute: RecruitingAdminManageIndexRoute,
     RecruitingAdminManageHeadcountIndexRoute:
       RecruitingAdminManageHeadcountIndexRoute,
+    RecruitingAdminManageNoticesIndexRoute:
+      RecruitingAdminManageNoticesIndexRoute,
+    RecruitingAdminManageQuestionsIndexRoute:
+      RecruitingAdminManageQuestionsIndexRoute,
   }
 
 const RecruitingAdminManageRouteRouteWithChildren =
