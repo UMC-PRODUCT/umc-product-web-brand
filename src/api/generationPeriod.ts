@@ -1,0 +1,52 @@
+import {
+  type CreateRecruitingGisuV2Request,
+  type Generation,
+  type GenerationInput,
+  type RecruitingGisuV2Response,
+} from "./generation.types"
+
+// 한국 시간은 서머타임이 없어 고정 +9시간으로 계산한다. 실행 환경의 TZ와 무관하게 getUTC* 계열만 쓴다
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0")
+}
+
+// 화면 값(한국 시간 YYYY-MM-DD + HH:mm) → 서버 Java Instant ISO 문자열(초는 00, UTC Z)
+export function toKstIsoString(date: string, time: string): string {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number)
+  const [hour = 0, minute = 0] = time.split(":").map(Number)
+  const utcMs = Date.UTC(year, month - 1, day, hour, minute, 0) - KST_OFFSET_MS
+  return new Date(utcMs).toISOString().replace(".000Z", "Z")
+}
+
+// 서버 ISO 시각 문자열 → 한국 시간 기준 화면 날짜(YYYY-MM-DD)와 시간(HH:mm)
+export function fromIsoToKst(iso: string): { date: string; time: string } {
+  const kst = new Date(Date.parse(iso) + KST_OFFSET_MS)
+  const date = `${kst.getUTCFullYear()}-${pad2(kst.getUTCMonth() + 1)}-${pad2(kst.getUTCDate())}`
+  const time = `${pad2(kst.getUTCHours())}:${pad2(kst.getUTCMinutes())}`
+  return { date, time }
+}
+
+export function toCreateGenerationRequest(
+  input: GenerationInput,
+): CreateRecruitingGisuV2Request {
+  return {
+    generation: Number(input.generation),
+    startAt: toKstIsoString(input.startDate, input.startTime),
+    endAt: toKstIsoString(input.endDate, input.endTime),
+  }
+}
+
+export function toGeneration(response: RecruitingGisuV2Response): Generation {
+  const start = fromIsoToKst(response.startAt)
+  const end = fromIsoToKst(response.endAt)
+  return {
+    id: response.gisuId,
+    generation: response.generation,
+    startDate: start.date,
+    startTime: start.time,
+    endDate: end.date,
+    endTime: end.time,
+  }
+}
