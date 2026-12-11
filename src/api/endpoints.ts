@@ -3,6 +3,8 @@
 // 경로를 추가할 때는 dev 서버 Swagger에서 v2 경로를 확인하고 도메인별로 묶는다
 const quotasPath = (gisuId: string) =>
   `/recruiting/admin/gisus/${gisuId}/quotas`
+const curriculumsPath = (gisuId: string) =>
+  `/recruiting/admin/gisus/${gisuId}/curriculums`
 
 export const ENDPOINTS = {
   member: {
@@ -14,5 +16,10 @@ export const ENDPOINTS = {
     save: quotasPath,
     previews: (gisuId: string) =>
       `/recruiting/admin/gisus/${gisuId}/quota-previews`,
+  },
+  curriculum: {
+    list: curriculumsPath,
+    detail: (gisuId: string, curriculumId: string) =>
+      `${curriculumsPath(gisuId)}/${curriculumId}`,
   },
 } as const

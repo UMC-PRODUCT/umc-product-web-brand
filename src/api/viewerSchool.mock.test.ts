@@ -44,6 +44,7 @@ describe("syncViewerSchoolsIntoMock", () => {
         schoolName: "숙명여자대학교",
         challengerRoles: [
           {
+            id: "301",
             roleType: "SCHOOL_PRESIDENT",
             organizationType: "SCHOOL",
             organizationId: "7",
@@ -70,6 +71,7 @@ describe("syncViewerSchoolsIntoMock", () => {
       myInfo({
         challengerRoles: [
           {
+            id: "302",
             roleType: "SCHOOL_ETC_ADMIN",
             organizationType: "SCHOOL",
             organizationId: "900",
@@ -96,6 +98,7 @@ describe("syncViewerSchoolsIntoMock", () => {
         schoolName: "다른 이름",
         challengerRoles: [
           {
+            id: "201",
             roleType: "CHAPTER_PRESIDENT",
             organizationType: "CHAPTER",
             organizationId: "3",

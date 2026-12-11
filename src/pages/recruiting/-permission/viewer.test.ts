@@ -24,7 +24,7 @@ function role(
   organizationType: ChallengerRole["organizationType"],
   organizationId = "7",
 ): ChallengerRole {
-  return { roleType, organizationType, organizationId, gisuId: "6" }
+  return { id: "1", roleType, organizationType, organizationId, gisuId: "6" }
 }
 
 describe("toViewer", () => {
