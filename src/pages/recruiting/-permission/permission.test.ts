@@ -4,6 +4,7 @@ import {
   canEditSchool,
   canViewPage,
   getHeadcountScope,
+  getManageAccess,
   getSettingsAccess,
   type PageAccess,
 } from "./permission"
@@ -55,6 +56,37 @@ describe("getSettingsAccess", () => {
 
   it("역할이 없으면 어떤 설정 페이지도 볼 수 없다", () => {
     expect(getSettingsAccess(nobody, "curriculum")).toBe("none")
+  })
+})
+
+describe("getManageAccess", () => {
+  it.each<[string, Viewer, PageAccess, PageAccess]>([
+    ["SUPER_ADMIN", superAdmin, "edit", "read"],
+    ["HQ_LEAD", hqLead, "edit", "read"],
+    ["HQ_ADMIN", hqAdmin, "edit", "read"],
+    ["CHAPTER_ADMIN", chapterAdmin, "edit", "edit"],
+    ["SCHOOL_ADMIN", schoolAdmin, "edit", "edit"],
+    ["SCHOOL_STAFF", schoolStaff, "none", "none"],
+  ])(
+    "%s는 모집 문항 설정이 %s, 모집 목록 보기가 %s다",
+    (_, viewer, questions, notices) => {
+      expect(getManageAccess(viewer, "questions")).toBe(questions)
+      expect(getManageAccess(viewer, "notices")).toBe(notices)
+    },
+  )
+
+  it("중앙 운영진이 교내 회장을 겸하면 모집 목록 보기를 관리할 수 있다", () => {
+    const viewer = viewerOf(
+      { role: "HQ_ADMIN" },
+      { role: "SCHOOL_ADMIN", schoolId: OWN_SCHOOL },
+    )
+
+    expect(getManageAccess(viewer, "notices")).toBe("edit")
+  })
+
+  it("역할이 없으면 모집 관리 페이지를 볼 수 없다", () => {
+    expect(getManageAccess(nobody, "questions")).toBe("none")
+    expect(getManageAccess(nobody, "notices")).toBe("none")
   })
 })
 
@@ -144,6 +176,18 @@ describe("canEditSchool", () => {
 })
 
 describe("canViewPage", () => {
+  it("교내 기타 운영진은 모집 문항 설정과 모집 목록 보기를 볼 수 없다", () => {
+    expect(canViewPage(schoolStaff, "questions")).toBe(false)
+    expect(canViewPage(schoolStaff, "notices")).toBe(false)
+    expect(canViewPage(schoolStaff, "headcount")).toBe(true)
+  })
+
+  it("교내 회장단은 모집 관리 페이지를 모두 볼 수 있다", () => {
+    expect(canViewPage(schoolAdmin, "questions")).toBe(true)
+    expect(canViewPage(schoolAdmin, "notices")).toBe(true)
+    expect(canViewPage(schoolAdmin, "headcount")).toBe(true)
+  })
+
   it("교내 운영진은 지부 관리만 볼 수 없다", () => {
     expect(canViewPage(schoolStaff, "generations")).toBe(true)
     expect(canViewPage(schoolStaff, "schools")).toBe(true)
