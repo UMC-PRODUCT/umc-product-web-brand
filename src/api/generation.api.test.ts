@@ -1,69 +1,140 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { type GenerationInput } from "./generation.types"
+import { api } from "./client"
+import { generationApi } from "./generation.api"
+import {
+  type GenerationInput,
+  type RecruitingGisuV2Response,
+} from "./generation.types"
 
-// mock 목록은 모듈 안에 있으므로 테스트마다 새로 불러온다
-async function loadApi() {
-  vi.resetModules()
-  return import("./generation.api")
-}
+vi.mock("./client", () => ({
+  api: { get: vi.fn(), post: vi.fn() },
+}))
 
-const period = {
-  startDate: "2027-03-01",
+const sampleResponses: RecruitingGisuV2Response[] = [
+  {
+    gisuId: "10",
+    generation: "10",
+    startAt: "2025-08-31T15:00:00Z",
+    endAt: "2026-02-28T14:59:00Z",
+    active: false,
+  },
+  {
+    gisuId: "11",
+    generation: "11",
+    startAt: "2026-02-28T15:00:00Z",
+    endAt: "2026-08-31T14:59:00Z",
+    active: true,
+  },
+]
+
+const createInput: GenerationInput = {
+  generation: "12",
+  startDate: "2026-09-01",
   startTime: "00:00",
-  endDate: "2027-08-31",
+  endDate: "2027-02-28",
   endTime: "23:59",
 }
-const input = (generation: string): GenerationInput => ({
-  generation,
-  ...period,
-})
 
 describe("generationApi", () => {
-  let api: Awaited<ReturnType<typeof loadApi>>
-
-  beforeEach(async () => {
-    api = await loadApi()
+  beforeEach(() => {
+    vi.stubEnv("VITE_API_MOCK", "false")
   })
 
-  it("새 기수에는 기수 번호와 상관없는 id를 준다", async () => {
-    const { generationApi } = api
-    // 11기를 12기로 바꾼 뒤 11기를 다시 만들어도 id가 겹치지 않는다
-    await generationApi.update("11", input("12"))
-    const created = await generationApi.create(input("11"))
-
-    const list = await generationApi.list()
-    const ids = list.map((item) => item.id)
-    expect(created.id).not.toBe("11")
-    expect(new Set(ids).size).toBe(ids.length)
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.clearAllMocks()
   })
 
-  it("수정할 때 다른 기수와 번호가 겹치면 거절한다", async () => {
-    const { generationApi, GenerationUpdateError } = api
+  it("기수 목록을 역할 id 쿼리와 함께 조회하고 기수 번호 내림차순으로 변환한다", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { result: sampleResponses } })
 
-    await expect(generationApi.update("11", input("10"))).rejects.toThrow(
-      GenerationUpdateError,
+    const list = await generationApi.list("157")
+
+    expect(api.get).toHaveBeenCalledWith("/recruiting/admin/gisus", {
+      params: { challengerRoleId: "157" },
+    })
+    expect(list).toEqual([
+      {
+        id: "11",
+        generation: "11",
+        startDate: "2026-03-01",
+        startTime: "00:00",
+        endDate: "2026-08-31",
+        endTime: "23:59",
+      },
+      {
+        id: "10",
+        generation: "10",
+        startDate: "2025-09-01",
+        startTime: "00:00",
+        endDate: "2026-02-28",
+        endTime: "23:59",
+      },
+    ])
+  })
+
+  it("역할 id가 없으면 목록을 쿼리 없이 조회한다", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { result: [] } })
+
+    await generationApi.list(null)
+
+    expect(api.get).toHaveBeenCalledWith("/recruiting/admin/gisus", {})
+  })
+
+  it("기수 생성 시 숫자 generation과 ISO 시각 본문·역할 id 쿼리로 요청하고 응답을 변환한다", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:00Z",
+          active: false,
+        },
+      },
+    })
+
+    const created = await generationApi.create("157", createInput)
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus",
+      {
+        generation: 12,
+        startAt: "2026-08-31T15:00:00Z",
+        endAt: "2027-02-28T14:59:00Z",
+      },
+      { params: { challengerRoleId: "157" } },
     )
-    const list = await generationApi.list()
-    expect(list.filter((item) => item.generation === "10")).toHaveLength(1)
+    expect(created).toEqual({
+      id: "12",
+      ...createInput,
+    })
   })
 
-  it("번호를 그대로 두고 활동 기간만 바꾸는 수정은 저장한다", async () => {
-    const { generationApi } = api
+  it("역할 id가 없으면 기수 생성도 쿼리 없이 요청한다", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:00Z",
+          active: false,
+        },
+      },
+    })
 
-    await generationApi.update("11", input("11"))
+    await generationApi.create(null, createInput)
 
-    const list = await generationApi.list()
-    expect(list.find((item) => item.id === "11")).toMatchObject(input("11"))
-  })
-
-  it("목록에 없는 기수를 수정하면 실패로 돌려준다", async () => {
-    const { generationApi, GenerationUpdateError } = api
-
-    await expect(generationApi.update("999", input("30"))).rejects.toThrow(
-      GenerationUpdateError,
+    expect(api.post).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus",
+      {
+        generation: 12,
+        startAt: "2026-08-31T15:00:00Z",
+        endAt: "2027-02-28T14:59:00Z",
+      },
+      {},
     )
-    const list = await generationApi.list()
-    expect(list.some((item) => item.generation === "30")).toBe(false)
   })
 })
