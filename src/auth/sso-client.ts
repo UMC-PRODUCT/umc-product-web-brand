@@ -74,3 +74,43 @@ export function hasStoredSsoToken(): boolean {
   const sso = getSsoClient()
   return sso.getAccessToken() !== null || sso.getRefreshToken() !== null
 }
+
+// 등록되지 않은 origin에서는 비로그인으로 본다
+export function hasStoredSsoTokenSafely(): boolean {
+  try {
+    return hasStoredSsoToken()
+  } catch {
+    return false
+  }
+}
+
+type RestorableAuthClient = Pick<
+  AuthClient,
+  "getAccessToken" | "getRefreshToken" | "renewAccessToken" | "clearSession"
+>
+
+// 새로고침 직후 메모리 access token이 없고 refresh token만 있으면 화면을 그리기 전에 갱신한다.
+// 실패하면 세션을 지우고 비로그인으로 둔다(로그인 화면으로 보내지 않음). 등록되지 않은 origin 등 예외도 비로그인으로 본다
+export async function restoreSsoSession(
+  loadClient: () => RestorableAuthClient = getSsoClient,
+): Promise<void> {
+  let sso: RestorableAuthClient
+  try {
+    sso = loadClient()
+  } catch {
+    return
+  }
+
+  try {
+    if (sso.getAccessToken() !== null || sso.getRefreshToken() === null) {
+      return
+    }
+    await sso.renewAccessToken()
+  } catch {
+    try {
+      sso.clearSession()
+    } catch {
+      // 세션 정리 실패도 비로그인으로 진행할 수 있게 삼킨다
+    }
+  }
+}

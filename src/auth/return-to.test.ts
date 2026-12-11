@@ -1,6 +1,15 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
-import { DEFAULT_RETURN_TO, parseReturnTo } from "./return-to"
+import {
+  DEFAULT_RETURN_TO,
+  parseReturnTo,
+  rememberLoginReturnTo,
+  takeLoginReturnTo,
+} from "./return-to"
+
+afterEach(() => {
+  window.sessionStorage.clear()
+})
 
 describe("parseReturnTo", () => {
   it.each(["/recruiting", "/recruiting/settings/generations/11?tab=all", "/"])(
@@ -30,4 +39,24 @@ describe("DEFAULT_RETURN_TO", () => {
     expect(DEFAULT_RETURN_TO).toBe("/recruiting/manage")
     expect(parseReturnTo(DEFAULT_RETURN_TO)).toBe(DEFAULT_RETURN_TO)
   })
+})
+
+describe("rememberLoginReturnTo / takeLoginReturnTo", () => {
+  it("저장 후 꺼내면 경로를 돌려주고 두 번째 호출에는 undefined다", () => {
+    rememberLoginReturnTo("/recruiting/notices/open")
+
+    expect(takeLoginReturnTo()).toBe("/recruiting/notices/open")
+    expect(takeLoginReturnTo()).toBeUndefined()
+  })
+
+  it.each(["https://evil.example", "//evil"])(
+    "안전하지 않은 값 %s를 저장하거나 직접 넣어도 undefined를 돌려준다",
+    (unsafe) => {
+      rememberLoginReturnTo(unsafe)
+      expect(takeLoginReturnTo()).toBeUndefined()
+
+      window.sessionStorage.setItem("umc.brand.loginReturnTo", unsafe)
+      expect(takeLoginReturnTo()).toBeUndefined()
+    },
+  )
 })

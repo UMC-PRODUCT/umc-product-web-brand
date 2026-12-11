@@ -2,7 +2,12 @@ import { createFileRoute } from "@tanstack/react-router"
 import { UnregisteredOriginError } from "@umc-product/auth-client"
 import { lazy, Suspense, useEffect, useState } from "react"
 
-import { DEFAULT_RETURN_TO, parseReturnTo } from "@/auth/return-to"
+import {
+  DEFAULT_RETURN_TO,
+  parseReturnTo,
+  rememberLoginReturnTo,
+  takeLoginReturnTo,
+} from "@/auth/return-to"
 import { getSsoClient } from "@/auth/sso-client"
 import { AuthBusyPage, AuthErrorPage } from "@/components/auth/AuthStatusPage"
 
@@ -34,6 +39,15 @@ type Phase =
   | { kind: "error" }
   | { kind: "unregistered"; origin: string }
 
+// 콜백 실패 후 다시 시도할 때 복귀 경로를 유지한다. redirect가 없으면 이전 시도의 남은 값을 지운다
+function syncLoginReturnTo(redirect: string | undefined) {
+  if (redirect) {
+    rememberLoginReturnTo(redirect)
+  } else {
+    takeLoginReturnTo()
+  }
+}
+
 function LoginPage() {
   const { redirect } = Route.useSearch()
   const returnTo = redirect ?? DEFAULT_RETURN_TO
@@ -49,6 +63,7 @@ function LoginPage() {
         const client = getSsoClient()
         // 배포 환경은 항상 auth-app이다. 인증 앱으로 이동한다
         if (client.config.loginMode === "auth-app") {
+          syncLoginReturnTo(redirect)
           await client.startLogin(returnTo)
           return
         }
@@ -57,6 +72,7 @@ function LoginPage() {
         // 조회하는 동안 다른 화면으로 떠났으면 로그인으로 다시 보내지 않는다
         if (cancelled) return
         if (hasSession) {
+          syncLoginReturnTo(redirect)
           await client.startLogin(returnTo)
           return
         }
@@ -74,7 +90,7 @@ function LoginPage() {
     return () => {
       cancelled = true
     }
-  }, [returnTo, attempt])
+  }, [redirect, returnTo, attempt])
 
   if (phase.kind === "unregistered") {
     return (
@@ -102,9 +118,10 @@ function LoginPage() {
       <main className="flex min-h-dvh items-center justify-center px-6">
         <Suspense fallback={<AuthBusyPage label="로그인 화면을 불러오는 중" />}>
           <DevLoginForm
-            onSubmit={({ email, password }) =>
-              getSsoClient().devLogin(email, password, returnTo)
-            }
+            onSubmit={({ email, password }) => {
+              syncLoginReturnTo(redirect)
+              return getSsoClient().devLogin(email, password, returnTo)
+            }}
           />
         </Suspense>
       </main>
