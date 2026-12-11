@@ -89,11 +89,11 @@ function GenerationPage() {
         description={canEdit ? DESCRIPTION.edit : DESCRIPTION.read}
         title={generation ? `${generation}기` : "기수 관리"}
       />
-      {/* 기수 번호를 알게 되면 폼을 새 값으로 다시 시작한다 */}
+      {/* 다른 기수로 이동하거나 목록을 처음 받아 저장 값으로 바뀔 때만 폼을 다시 시작한다 */}
       <GenerationInfoForm
         canEdit={canEdit}
         initialValues={initialValues}
-        key={`${generation}-${saved ? "saved" : "sample"}`}
+        key={`${generationId}-${saved ? "saved" : "sample"}`}
         lastGeneration={generations ? getLastGeneration(generations) : ""}
         onDelete={removeGeneration}
         onSave={saveGeneration}

@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -38,6 +38,7 @@ vi.mock("@/api/generation.api", async (importOriginal) => {
       ...actual.generationApi,
       list: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
   }
 })
@@ -171,5 +172,50 @@ describe("새 기수 생성 화면", () => {
     expect(
       screen.queryByRole("heading", { name: "새 기수 생성" }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe("기수 관리 화면", () => {
+  it("파트를 추가·입력하고 기수 번호를 바꿔 저장해 목록이 갱신돼도 파트 입력이 남는다", async () => {
+    let generations = [...SAMPLE_GENERATIONS]
+    vi.mocked(generationApi.update).mockImplementation(async (id, input) => {
+      const updated = { id, ...input }
+      generations = generations.map((item) => (item.id === id ? updated : item))
+    })
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    // 목록 조회가 끝나 sample → saved 전환이 완료된 뒤부터 편집을 시작한다
+    expect(
+      await screen.findByText("현재 마지막 기수는 11기예요."),
+    ).toBeInTheDocument()
+    vi.mocked(generationApi.list).mockImplementation(async () => [
+      ...generations,
+    ])
+
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
+      target: { value: "PM" },
+    })
+    fireEvent.change(screen.getByRole("textbox", { name: "기수" }), {
+      target: { value: "12" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+    await waitFor(() =>
+      expect(generationApi.update).toHaveBeenCalledWith("11", {
+        ...SAMPLE_GENERATIONS[0],
+        generation: "12",
+      }),
+    )
+    // 목록이 다시 조회되어 제목의 기수 번호가 바뀌어도 폼이 다시 마운트되지 않아 파트가 유지된다
+    expect(
+      await screen.findByRole("heading", { name: "12기" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
+      "PM",
+    )
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
   })
 })
