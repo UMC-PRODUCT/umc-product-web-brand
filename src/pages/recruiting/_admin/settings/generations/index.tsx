@@ -1,11 +1,10 @@
-import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { AddIcon } from "@umc-product/icons"
 import { Button } from "@umc-product/react"
 
-import { generationListQuery } from "@/api/generation.queries"
 import { type Generation } from "@/api/generation.types"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { useGenerationList } from "@/components/recruiting/useGenerationList"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
@@ -30,11 +29,7 @@ const DESCRIPTION = {
 function GenerationsPage() {
   const { viewer } = Route.useRouteContext()
   const navigate = useNavigate()
-  const {
-    data: generations,
-    isPending,
-    isError,
-  } = useQuery(generationListQuery())
+  const { data: generations, isPending, isError } = useGenerationList()
   // SUPER_ADMIN, HQ_LEAD만 새 기수를 만든다 (permission.ts의 generations 표)
   const canCreate = getSettingsAccess(viewer, "generations") === "edit"
 

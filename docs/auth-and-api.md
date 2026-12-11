@@ -335,51 +335,64 @@ src/pages/recruiting/_admin/settings/generations/
 export const ENDPOINTS = {
   member: { me: "/member/me" },
   gisu: {
-    list: "/gisu",
-    detail: (gisuId: string) => `/gisu/${gisuId}`,
+    list: "/recruiting/admin/gisus",
+    create: "/recruiting/admin/gisus",
   },
 } as const
 ```
 
 ```ts
-// src/api/gisu.api.ts
+// src/api/generation.api.ts
 import { api } from "./client"
 import { ENDPOINTS } from "./endpoints"
-import { mockGisuList } from "./gisu.mock"
+import { listMockGenerations } from "./generation.mock"
+import { type Generation, type RecruitingGisuV2Response } from "./generation.types"
+import { toGeneration } from "./generationPeriod"
 import { type ApiResponse } from "./response"
 
-export const gisuApi = {
-  list: async (): Promise<Gisu[]> => {
-    if (import.meta.env.VITE_API_MOCK === "true") return mockGisuList
-    const { data } = await api.get<ApiResponse<Gisu[]>>(ENDPOINTS.gisu.list)
-    return data.result
+export const generationApi = {
+  list: async (challengerRoleId: string | null): Promise<Generation[]> => {
+    if (import.meta.env.VITE_API_MOCK === "true") return listMockGenerations()
+    const { data } = await api.get<ApiResponse<RecruitingGisuV2Response[]>>(
+      ENDPOINTS.gisu.list,
+      challengerRoleId === null ? {} : { params: { challengerRoleId } },
+    )
+    return data.result.map(toGeneration)
   },
 }
 ```
 
 ```ts
-// src/pages/recruiting/_admin/settings/generations/-api/generations.queries.ts
-import { queryOptions } from "@tanstack/react-query"
+// src/api/generation.queries.ts
+import { queryOptions, skipToken } from "@tanstack/react-query"
 
-import { gisuApi } from "@/api/gisu.api"
+import { generationApi } from "./generation.api"
 
 export const generationKeys = {
-  all: ["generations"] as const,
-  detail: (generationId: string) =>
-    [...generationKeys.all, generationId] as const,
+  all: ["generation"] as const,
+  list: (challengerRoleId: string | null | undefined) =>
+    [...generationKeys.all, "list", challengerRoleId] as const,
 }
 
-export const generationsQuery = () =>
-  queryOptions({ queryKey: generationKeys.all, queryFn: gisuApi.list })
+export const generationListQuery = (
+  challengerRoleId: string | null | undefined,
+) =>
+  queryOptions({
+    queryKey: generationKeys.list(challengerRoleId),
+    queryFn:
+      challengerRoleId === undefined
+        ? skipToken
+        : () => generationApi.list(challengerRoleId),
+  })
 ```
 
 ```tsx
-// index.tsx
-const { data, isPending, error } = useQuery(generationsQuery())
+// useGenerationList()가 내 정보에서 활성 기수 직책 ID를 골라 목록을 조회한다
+const { data, isPending, isError } = useGenerationList()
 ```
 
-- 위 코드는 구조를 보여 주는 예시입니다. 기수 API의 실제 v2 경로와 응답은 서버가 개발한 뒤 Swagger를 보고 정합니다.
-- 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보)만 `src/api/<도메인>.queries.ts`에 둡니다.
+- 기수 목록·생성 API는 `/recruiting/admin/gisus`를 쓰며, 활성 기수의 직책 ID(`selectGenerationListRoleId(me)`)를 `challengerRoleId` 쿼리로 넘깁니다. 슈퍼 관리자(`null`)는 쿼리를 붙이지 않습니다.
+- 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보, 기수 목록)만 `src/api/<도메인>.queries.ts`에 둡니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 
 ### API 버전
