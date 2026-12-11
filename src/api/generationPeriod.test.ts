@@ -4,7 +4,9 @@ import {
   fromIsoToKst,
   toCreateGenerationRequest,
   toGeneration,
+  toGenerationDetail,
   toKstIsoString,
+  toUpdateGenerationRequest,
 } from "./generationPeriod"
 
 describe("generationPeriod", () => {
@@ -127,6 +129,46 @@ describe("generationPeriod", () => {
       startTime: "00:00",
       endDate: "2027-02-28",
       endTime: "23:59",
+    })
+  })
+
+  it("화면 입력을 수정 요청 본문으로 바꿀 때도 시작은 00초, 종료는 59.999초로 보낸다", () => {
+    expect(
+      toUpdateGenerationRequest({
+        generation: "13",
+        startDate: "2027-03-01",
+        startTime: "09:30",
+        endDate: "2027-08-31",
+        endTime: "23:59",
+      }),
+    ).toEqual({
+      generation: 13,
+      startAt: "2027-03-01T00:30:00Z",
+      endAt: "2027-08-31T14:59:59.999Z",
+    })
+  })
+
+  it("서버 기수 상세 응답을 수정·삭제 가능 여부가 있는 화면 객체로 바꾼다", () => {
+    expect(
+      toGenerationDetail({
+        gisuId: "12",
+        generation: "12",
+        startAt: "2026-08-31T15:00:00Z",
+        endAt: "2027-02-28T14:59:59.999999Z",
+        active: false,
+        canEdit: true,
+        canDelete: false,
+      }),
+    ).toEqual({
+      id: "12",
+      generation: "12",
+      startDate: "2026-09-01",
+      startTime: "00:00",
+      endDate: "2027-02-28",
+      endTime: "23:59",
+      active: false,
+      canEdit: true,
+      canDelete: false,
     })
   })
 })
