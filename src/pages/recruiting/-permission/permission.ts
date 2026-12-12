@@ -117,6 +117,23 @@ export function getHeadcountScope(viewer: Viewer): HeadcountScope {
     : { kind: "none" }
 }
 
+const NOTICE_ALL_CHAPTER_VIEWERS: ReadonlySet<RecruitingRole> = new Set([
+  "SUPER_ADMIN",
+  "HQ_LEAD",
+  "HQ_ADMIN",
+  "CHAPTER_ADMIN",
+])
+
+export type NoticeListScope = "all-chapters" | "own-chapter"
+
+export function getNoticeListScope(viewer: Viewer): NoticeListScope {
+  return viewer.assignments.some(({ role }) =>
+    NOTICE_ALL_CHAPTER_VIEWERS.has(role),
+  )
+    ? "all-chapters"
+    : "own-chapter"
+}
+
 function assignmentCanEditSchool(
   assignment: RoleAssignment,
   schoolId: string,
