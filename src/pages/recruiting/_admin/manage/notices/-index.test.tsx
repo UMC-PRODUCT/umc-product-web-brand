@@ -57,6 +57,9 @@ const HQ_LEAD: Viewer = { assignments: [{ role: "HQ_LEAD" }] }
 const SCHOOL_ADMIN: Viewer = {
   assignments: [{ role: "SCHOOL_ADMIN", schoolId: "11" }],
 }
+const SCHOOL_STAFF: Viewer = {
+  assignments: [{ role: "SCHOOL_STAFF", schoolId: "11" }],
+}
 
 const MY_INFO: MyInfo = {
   id: "1",
@@ -241,6 +244,21 @@ describe("모집 목록 보기 화면 목록", () => {
       await screen.findByRole("region", { name: "수달" }),
     ).toBeInTheDocument()
     expect(screen.queryByRole("radio")).not.toBeInTheDocument()
+  })
+
+  it("교내 운영진은 주소로 들어와도 공고 목록을 불러오지 않고 모집 인원 계산으로 이동한다", async () => {
+    mockedGetMe.mockReturnValue(new Promise<MyInfo>(() => {}))
+    const router = await renderAt(NOTICES_PATH, SCHOOL_STAFF)
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        "/recruiting/manage/headcount",
+      ),
+    )
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "모집 인원 계산" }),
+    ).toBeInTheDocument()
+    expect(mockedGetNoticeChapters).not.toHaveBeenCalled()
   })
 })
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { SegmentedControl } from "@umc-product/react"
 import { useState } from "react"
 import { z } from "zod"
@@ -9,7 +9,10 @@ import {
   type AdminNoticeSummary,
 } from "@/api/adminNotice.types"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
-import { getNoticeListScope } from "@/pages/recruiting/-permission/permission"
+import {
+  getManageAccess,
+  getNoticeListScope,
+} from "@/pages/recruiting/-permission/permission"
 
 import { noticeChaptersQuery } from "./-api/notices.queries"
 import { NoticeChapterSection } from "./-components/NoticeChapterSection"
@@ -33,6 +36,11 @@ const noticesSearchSchema = z.object({
 export const Route = createFileRoute("/recruiting/_admin/manage/notices/")({
   validateSearch: (search: Record<string, unknown>) =>
     noticesSearchSchema.parse(search),
+  beforeLoad: ({ context }) => {
+    if (getManageAccess(context.viewer, "notices") === "none") {
+      throw redirect({ to: "/recruiting/manage/headcount", replace: true })
+    }
+  },
   component: RecruitmentNoticesPage,
 })
 
