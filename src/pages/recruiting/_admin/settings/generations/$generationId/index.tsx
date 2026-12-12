@@ -51,6 +51,8 @@ const DESCRIPTION = {
 const GENERATION_LOADING_MESSAGE = "기수 정보를 불러오고 있어요."
 const GENERATION_LOAD_FAILED_MESSAGE =
   "기수 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
+const GENERATION_REFRESH_FAILED_MESSAGE =
+  "최신 기수 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
 const GENERATION_FORBIDDEN_MESSAGE = "이 기수 정보를 볼 권한이 없어요."
 const GENERATION_NOT_FOUND_MESSAGE = "기수를 찾을 수 없어요."
 
@@ -160,15 +162,16 @@ function GenerationPage() {
   }
 
   const renderBody = () => {
-    if (isError) {
-      const status = getErrorStatus(error)
+    const status = isError ? getErrorStatus(error) : undefined
+    const isTerminalError = status === 403 || status === 404
+    // 최초 조회 실패이거나 재조회 중 권한 상실(403)·삭제(404)된 경우에만 폼 대신 오류 화면을 보여 준다
+    if (isError && (!detail || isTerminalError)) {
       const message =
         status === 403
           ? (getServerErrorMessage(error) ?? GENERATION_FORBIDDEN_MESSAGE)
           : status === 404
             ? (getServerErrorMessage(error) ?? GENERATION_NOT_FOUND_MESSAGE)
             : GENERATION_LOAD_FAILED_MESSAGE
-      const canRetry = status !== 403 && status !== 404
       return (
         <div
           className="flex flex-col items-start gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-12)"
@@ -177,7 +180,16 @@ function GenerationPage() {
           <p className="text-body-3-regular text-neutral-medium-600">
             {message}
           </p>
-          {canRetry ? (
+          {isTerminalError ? (
+            <Button
+              color="neutral"
+              onClick={() => void navigate({ to: GENERATION_LIST_PATH })}
+              size="md"
+              variant="weak"
+            >
+              기수 목록으로 돌아가기
+            </Button>
+          ) : (
             <Button
               color="neutral"
               isLoading={isRefetching}
@@ -186,15 +198,6 @@ function GenerationPage() {
               variant="weak"
             >
               다시 시도
-            </Button>
-          ) : (
-            <Button
-              color="neutral"
-              onClick={() => void navigate({ to: GENERATION_LIST_PATH })}
-              size="md"
-              variant="weak"
-            >
-              기수 목록으로 돌아가기
             </Button>
           )}
         </div>
@@ -212,16 +215,38 @@ function GenerationPage() {
     }
     return (
       // 기수 번호를 바꿔 저장한 뒤 상세·목록이 다시 조회돼도 폼을 다시 마운트하지 않아야
-      // 서버로 보내지 않는 활동 파트 입력이 남는다 (#262)
-      <GenerationInfoForm
-        canDelete={canDelete}
-        canEdit={canEdit}
-        initialValues={toFormValues(detail)}
-        key={generationId}
-        lastGeneration={generations ? getLastGeneration(generations) : ""}
-        onDelete={removeGeneration}
-        onSave={saveGeneration}
-      />
+      // 서버로 보내지 않는 활동 파트 입력이 남는다 (#262).
+      // 재조회가 5xx·네트워크 오류로 실패해도 같은 트리 구조 안에서 폼을 유지한다
+      <>
+        {isError && (
+          <div
+            className="flex items-center justify-between gap-(--umc-spacing-gap-12) rounded-(--umc-radius-12) border border-neutral-weaker-100 bg-white px-(--umc-spacing-padding-16) py-(--umc-spacing-padding-12)"
+            role="alert"
+          >
+            <p className="text-body-3-regular text-neutral-medium-600">
+              {GENERATION_REFRESH_FAILED_MESSAGE}
+            </p>
+            <Button
+              color="neutral"
+              isLoading={isRefetching}
+              onClick={() => void refetch()}
+              size="sm"
+              variant="weak"
+            >
+              다시 시도
+            </Button>
+          </div>
+        )}
+        <GenerationInfoForm
+          canDelete={canDelete}
+          canEdit={canEdit}
+          initialValues={toFormValues(detail)}
+          key={generationId}
+          lastGeneration={generations ? getLastGeneration(generations) : ""}
+          onDelete={removeGeneration}
+          onSave={saveGeneration}
+        />
+      </>
     )
   }
 

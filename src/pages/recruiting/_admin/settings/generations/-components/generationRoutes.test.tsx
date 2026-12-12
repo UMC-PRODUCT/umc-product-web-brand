@@ -424,6 +424,79 @@ describe("기수 관리 화면 수정", () => {
     )
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
   })
+
+  it("저장 후 상세 재조회가 5xx로 실패해도 폼과 파트 입력을 유지하고, 다시 시도로 복구한다", async () => {
+    const updated: Generation = { ...ELEVENTH, generation: "12" }
+    vi.mocked(generationApi.detail)
+      .mockResolvedValueOnce(toDetail(ELEVENTH))
+      .mockRejectedValueOnce(serverError(500, "Internal Server Error"))
+      .mockResolvedValueOnce(toDetail(updated))
+    vi.mocked(generationApi.update).mockResolvedValue(updated)
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    expect(await screen.findByRole("textbox", { name: "기수" })).toHaveValue(
+      "11",
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
+      target: { value: "PM" },
+    })
+    fireEvent.change(screen.getByRole("textbox", { name: "기수" }), {
+      target: { value: "12" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "최신 기수 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    )
+    // 재조회 실패 중에도 폼이 언마운트되지 않아 입력한 파트가 남는다
+    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
+      "PM",
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole("heading", { name: "12기" })).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
+      "PM",
+    )
+  })
+
+  it.each([
+    [403, "이 기수를 조회할 권한이 없어요."],
+    [404, "기수를 찾을 수 없어요."],
+  ])(
+    "기존 상세가 있어도 재조회가 %i로 실패하면 폼 대신 오류 화면을 보여 준다",
+    async (status, message) => {
+      const updated: Generation = { ...ELEVENTH, generation: "12" }
+      vi.mocked(generationApi.detail)
+        .mockResolvedValueOnce(toDetail(ELEVENTH))
+        .mockRejectedValueOnce(serverError(status, message))
+      vi.mocked(generationApi.update).mockResolvedValue(updated)
+
+      await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+      fireEvent.change(await screen.findByRole("textbox", { name: "기수" }), {
+        target: { value: "12" },
+      })
+
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+      fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(message)
+      expect(
+        screen.queryByRole("textbox", { name: "기수" }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole("button", { name: "기수 목록으로 돌아가기" }),
+      ).toBeInTheDocument()
+    },
+  )
 })
 
 describe("기수 관리 화면 삭제", () => {
