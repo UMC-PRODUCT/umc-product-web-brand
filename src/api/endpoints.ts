@@ -15,6 +15,9 @@ export const ENDPOINTS = {
   gisu: {
     list: gisuPath,
     create: gisuPath,
+    detail: (gisuId: string) => `${gisuPath}/${gisuId}`,
+    update: (gisuId: string) => `${gisuPath}/${gisuId}`,
+    remove: (gisuId: string) => `${gisuPath}/${gisuId}`,
   },
   quota: {
     list: quotasPath,

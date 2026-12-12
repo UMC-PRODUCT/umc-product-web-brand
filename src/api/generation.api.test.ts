@@ -8,7 +8,7 @@ import {
 } from "./generation.types"
 
 vi.mock("./client", () => ({
-  api: { get: vi.fn(), post: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }))
 
 const sampleResponses: RecruitingGisuV2Response[] = [
@@ -134,6 +134,126 @@ describe("generationApi", () => {
         startAt: "2026-08-31T15:00:00Z",
         endAt: "2027-02-28T14:59:59.999Z",
       },
+      {},
+    )
+  })
+
+  it("기수 상세를 역할 id 쿼리와 함께 조회하고 수정·삭제 가능 여부를 함께 변환한다", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "11",
+          generation: "11",
+          startAt: "2026-02-28T15:00:00Z",
+          endAt: "2026-08-31T14:59:59.999999Z",
+          active: true,
+          canEdit: false,
+          canDelete: true,
+        },
+      },
+    })
+
+    const detail = await generationApi.detail("11", "157")
+
+    expect(api.get).toHaveBeenCalledWith("/recruiting/admin/gisus/11", {
+      params: { challengerRoleId: "157" },
+    })
+    expect(detail).toEqual({
+      id: "11",
+      generation: "11",
+      startDate: "2026-03-01",
+      startTime: "00:00",
+      endDate: "2026-08-31",
+      endTime: "23:59",
+      active: true,
+      canEdit: false,
+      canDelete: true,
+    })
+  })
+
+  it("역할 id가 없으면 기수 상세를 쿼리 없이 조회한다", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "11",
+          generation: "11",
+          startAt: "2026-02-28T15:00:00Z",
+          endAt: "2026-08-31T14:59:59.999999Z",
+          active: false,
+          canEdit: true,
+          canDelete: true,
+        },
+      },
+    })
+
+    await generationApi.detail("11", null)
+
+    expect(api.get).toHaveBeenCalledWith("/recruiting/admin/gisus/11", {})
+  })
+
+  it("기수 수정 시 숫자 generation과 ISO 시각 본문·역할 id 쿼리로 PATCH하고 응답을 변환한다", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
+          active: false,
+        },
+      },
+    })
+
+    const updated = await generationApi.update("12", "157", createInput)
+
+    expect(api.patch).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus/12",
+      {
+        generation: 12,
+        startAt: "2026-08-31T15:00:00Z",
+        endAt: "2027-02-28T14:59:59.999Z",
+      },
+      { params: { challengerRoleId: "157" } },
+    )
+    expect(updated).toEqual({ id: "12", ...createInput })
+  })
+
+  it("역할 id가 없으면 기수 수정도 쿼리 없이 요청한다", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
+          active: false,
+        },
+      },
+    })
+
+    await generationApi.update("12", null, createInput)
+
+    expect(api.patch).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus/12",
+      expect.objectContaining({ generation: 12 }),
+      {},
+    )
+  })
+
+  it("기수 삭제는 역할 id 쿼리가 있으면 붙이고 없으면 빼서 DELETE한다", async () => {
+    vi.mocked(api.delete).mockResolvedValue({ status: 204, data: "" })
+
+    await generationApi.remove("12", "157")
+    await generationApi.remove("12", null)
+
+    expect(api.delete).toHaveBeenNthCalledWith(
+      1,
+      "/recruiting/admin/gisus/12",
+      { params: { challengerRoleId: "157" } },
+    )
+    expect(api.delete).toHaveBeenNthCalledWith(
+      2,
+      "/recruiting/admin/gisus/12",
       {},
     )
   })

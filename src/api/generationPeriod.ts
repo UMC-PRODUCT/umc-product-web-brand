@@ -1,8 +1,11 @@
 import {
   type CreateRecruitingGisuV2Request,
   type Generation,
+  type GenerationDetail,
   type GenerationInput,
+  type RecruitingGisuDetailV2Response,
   type RecruitingGisuV2Response,
+  type UpdateRecruitingGisuV2Request,
 } from "./generation.types"
 
 // 한국 시간은 서머타임이 없어 고정 +9시간으로 계산한다. 실행 환경의 TZ와 무관하게 getUTC* 계열만 쓴다
@@ -48,6 +51,17 @@ export function toCreateGenerationRequest(
   }
 }
 
+// 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다
+export function toUpdateGenerationRequest(
+  input: GenerationInput,
+): UpdateRecruitingGisuV2Request {
+  return {
+    generation: Number(input.generation),
+    startAt: toKstIsoString(input.startDate, input.startTime, "start"),
+    endAt: toKstIsoString(input.endDate, input.endTime, "end"),
+  }
+}
+
 export function toGeneration(response: RecruitingGisuV2Response): Generation {
   const start = fromIsoToKst(response.startAt)
   const end = fromIsoToKst(response.endAt)
@@ -58,5 +72,16 @@ export function toGeneration(response: RecruitingGisuV2Response): Generation {
     startTime: start.time,
     endDate: end.date,
     endTime: end.time,
+  }
+}
+
+export function toGenerationDetail(
+  response: RecruitingGisuDetailV2Response,
+): GenerationDetail {
+  return {
+    ...toGeneration(response),
+    active: response.active,
+    canEdit: response.canEdit,
+    canDelete: response.canDelete,
   }
 }

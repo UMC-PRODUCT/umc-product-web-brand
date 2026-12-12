@@ -3,22 +3,29 @@ import { ENDPOINTS } from "./endpoints"
 import {
   createMockGeneration,
   GenerationCreateError,
+  GenerationNotFoundError,
   GenerationUpdateError,
-  getSampleGeneration,
+  getMockGenerationDetail,
   listMockGenerations,
   removeMockGeneration,
-  restoreMockGeneration,
   updateMockGeneration,
 } from "./generation.mock"
 import {
   type Generation,
+  type GenerationDetail,
   type GenerationInput,
+  type RecruitingGisuDetailV2Response,
   type RecruitingGisuV2Response,
 } from "./generation.types"
-import { toCreateGenerationRequest, toGeneration } from "./generationPeriod"
+import {
+  toCreateGenerationRequest,
+  toGeneration,
+  toGenerationDetail,
+  toUpdateGenerationRequest,
+} from "./generationPeriod"
 import { type ApiResponse } from "./response"
 
-export { GenerationCreateError, GenerationUpdateError, getSampleGeneration }
+export { GenerationCreateError, GenerationNotFoundError, GenerationUpdateError }
 
 function roleParams(challengerRoleId: string | null) {
   return challengerRoleId === null ? {} : { params: { challengerRoleId } }
@@ -55,17 +62,47 @@ export const generationApi = {
     return toGeneration(data.result)
   },
 
-  // 수정·삭제·되돌리기는 아직 서버 API가 없어 mock을 유지한다
-  update: async (id: string, input: GenerationInput): Promise<void> => {
-    updateMockGeneration(id, input)
+  // 기수 관리 화면. 수정·삭제 가능 여부(canEdit, canDelete)를 함께 받는다
+  detail: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+  ): Promise<GenerationDetail> => {
+    if (import.meta.env.VITE_API_MOCK === "true")
+      return getMockGenerationDetail(gisuId)
+    const { data } = await api.get<ApiResponse<RecruitingGisuDetailV2Response>>(
+      ENDPOINTS.gisu.detail(gisuId),
+      roleParams(challengerRoleId),
+    )
+    return toGenerationDetail(data.result)
   },
 
-  remove: async (id: string): Promise<void> => {
-    removeMockGeneration(id)
+  update: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    input: GenerationInput,
+  ): Promise<Generation> => {
+    if (import.meta.env.VITE_API_MOCK === "true")
+      return updateMockGeneration(gisuId, input)
+    const { data } = await api.patch<ApiResponse<RecruitingGisuV2Response>>(
+      ENDPOINTS.gisu.update(gisuId),
+      toUpdateGenerationRequest(input),
+      roleParams(challengerRoleId),
+    )
+    return toGeneration(data.result)
   },
 
-  // 삭제 토스트의 "되돌리기"에서 부른다
-  restore: async (id: string): Promise<void> => {
-    restoreMockGeneration(id)
+  // 서버에 복구 API가 없어 "되돌리기"는 이 요청을 늦춰 보내는 식으로 처리한다 (generationDeleteQueue.ts)
+  remove: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+  ): Promise<void> => {
+    if (import.meta.env.VITE_API_MOCK === "true") {
+      removeMockGeneration(gisuId)
+      return
+    }
+    await api.delete(
+      ENDPOINTS.gisu.remove(gisuId),
+      roleParams(challengerRoleId),
+    )
   },
 }
