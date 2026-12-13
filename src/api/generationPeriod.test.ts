@@ -113,6 +113,24 @@ describe("generationPeriod", () => {
     })
   })
 
+  it("생성 본문의 활동 파트 이름은 앞뒤 공백을 빼서 담고, 없거나 비면 parts를 생략한다", () => {
+    const input = {
+      generation: "12",
+      startDate: "2026-09-01",
+      startTime: "00:00",
+      endDate: "2027-02-28",
+      endTime: "23:59",
+    }
+
+    expect(
+      toCreateGenerationRequest({ ...input, parts: [" PM ", "Design"] }).parts,
+    ).toEqual([{ name: "PM" }, { name: "Design" }])
+    expect(toCreateGenerationRequest(input)).not.toHaveProperty("parts")
+    expect(
+      toCreateGenerationRequest({ ...input, parts: [] }),
+    ).not.toHaveProperty("parts")
+  })
+
   it("서버 기수 응답을 화면 Generation 객체로 바꾼다", () => {
     expect(
       toGeneration({

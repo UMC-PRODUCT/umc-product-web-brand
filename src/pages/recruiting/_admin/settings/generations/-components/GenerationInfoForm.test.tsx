@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { describe, expect, it, vi } from "vitest"
 
+import { type GenerationCreateInput } from "@/api/generation.types"
+
 import {
   GENERATION_CREATE_FAILED_MESSAGE,
   GENERATION_SAVE_FAILED_MESSAGE,
@@ -316,7 +318,7 @@ const EMPTY: GenerationFormValues = {
 }
 
 function renderCreateForm(
-  onCreate = vi.fn(async (_values: GenerationFormValues) => {}),
+  onCreate = vi.fn(async (_input: GenerationCreateInput) => {}),
 ) {
   const onCancel = vi.fn()
   render(
@@ -399,8 +401,51 @@ describe("GenerationInfoForm 새 기수 생성", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
+        parts: ["PM", "Design", "Web", "Android"],
       }),
     )
+  })
+
+  it("파트 이름 앞뒤 공백은 빼서 넘긴다", async () => {
+    const { onCreate } = renderCreateForm()
+
+    fillValid()
+    type("파트 01 이름", "  PM  ")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ parts: ["PM", "Design", "Web", "Android"] }),
+      ),
+    )
+  })
+
+  it("RECRUITING-0600 오류면 서버 문구를 토스트로 보여 준다", async () => {
+    const message =
+      "활동 파트 이름을 확인해주세요. 빈 이름과 중복 이름은 등록할 수 없어요."
+    renderCreateForm(
+      vi.fn(async () => {
+        throw Object.assign(new Error("Request failed with status 400"), {
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: { code: "RECRUITING-0600", message },
+          },
+        })
+      }),
+    )
+
+    fillValid()
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    expect(
+      await screen.findByText(message, { selector: ".umc-toast__message" }),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(GENERATION_CREATE_FAILED_MESSAGE),
+    ).not.toBeInTheDocument()
   })
 
   it("만들지 못하면 생성 불가 토스트를 띄운다", async () => {
@@ -457,7 +502,7 @@ describe("GenerationInfoForm 활동 파트", () => {
     expect(fifth).toHaveFocus()
   })
 
-  it("파트명이 비어 있으면 생성 모달 대신 필수 토스트가 뜨고 모두 채우면 파트 없이 onCreate를 부른다", async () => {
+  it("파트명이 비어 있으면 생성 모달 대신 필수 토스트가 뜨고 모두 채우면 파트와 함께 onCreate를 부른다", async () => {
     const { onCreate } = renderCreateForm()
 
     fillValidInfo()
@@ -494,10 +539,8 @@ describe("GenerationInfoForm 활동 파트", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
+        parts: ["PM", "Design", "Web", "Android"],
       }),
-    )
-    expect(Object.keys(onCreate.mock.calls[0]?.[0] ?? {})).not.toContain(
-      "parts",
     )
   })
 

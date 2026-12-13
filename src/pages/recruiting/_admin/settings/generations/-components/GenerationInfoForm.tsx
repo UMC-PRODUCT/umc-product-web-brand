@@ -15,7 +15,12 @@ import {
   useState,
 } from "react"
 
-import { getErrorStatus, getServerErrorMessage } from "@/api/errors"
+import {
+  getErrorStatus,
+  getServerErrorCode,
+  getServerErrorMessage,
+} from "@/api/errors"
+import { type GenerationCreateInput } from "@/api/generation.types"
 import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
@@ -82,7 +87,7 @@ interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
 // 새 기수 생성: 취소, 기수 생성. 생성에 성공한 뒤의 이동과 토스트는 화면이 맡는다
 interface GenerationCreateFormProps extends GenerationInfoFormBaseProps {
   mode: "create"
-  onCreate: (values: GenerationFormValues) => Promise<void>
+  onCreate: (input: GenerationCreateInput) => Promise<void>
   onCancel: () => void
 }
 
@@ -305,11 +310,19 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     if (props.mode !== "create") return
     setPending("create")
     try {
-      await props.onCreate(values)
-    } catch {
+      await props.onCreate({
+        ...values,
+        parts: parts.map((part) => part.name.trim()),
+      })
+    } catch (error) {
+      // 파트 이름 오류는 무엇을 고칠지 서버 문구가 알려 준다. 그 밖에는 시안 문구를 쓴다
+      const partNameError =
+        getServerErrorCode(error) === "RECRUITING-0600"
+          ? getServerErrorMessage(error)
+          : undefined
       // Figma 5-1. Toast - 기수 생성 불가: Type=Error, 채운 경고 아이콘
       toast.show({
-        message: GENERATION_CREATE_FAILED_MESSAGE,
+        message: partNameError ?? GENERATION_CREATE_FAILED_MESSAGE,
         color: "error",
         icon: <WarningIcon weight="fill" />,
         width: GENERATION_TOAST_WIDTH,

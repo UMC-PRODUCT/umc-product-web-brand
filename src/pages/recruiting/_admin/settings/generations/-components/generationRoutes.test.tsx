@@ -222,6 +222,46 @@ describe("새 기수 생성 화면", () => {
   })
 })
 
+describe("새 기수 생성 요청", () => {
+  it("입력한 활동 파트를 기수 값과 함께 생성 API에 넘긴다", async () => {
+    vi.mocked(generationApi.create).mockResolvedValue({
+      ...ELEVENTH,
+      id: "12",
+      generation: "12",
+    })
+    const router = await renderAt(`${LIST_PATH}/new`, "HQ_LEAD")
+    const type = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole("textbox", { name }), {
+        target: { value },
+      })
+
+    await screen.findByRole("textbox", { name: "기수" })
+    type("기수", "12")
+    type("시작 날짜", "20260901")
+    type("시작 시간", "0000")
+    type("종료 날짜", "20270228")
+    type("종료 시간", "2359")
+    type("파트 01 이름", "PM")
+    type("파트 02 이름", "Design")
+    type("파트 03 이름", " Web ")
+    type("파트 04 이름", "Android")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(generationApi.create).toHaveBeenCalledWith("101", {
+        generation: "12",
+        startDate: "2026-09-01",
+        startTime: "00:00",
+        endDate: "2027-02-28",
+        endTime: "23:59",
+        parts: ["PM", "Design", "Web", "Android"],
+      }),
+    )
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
+  })
+})
+
 describe("기수 관리 화면 조회", () => {
   it("상세를 불러오는 동안 안내를 보여 주고, 불러오면 서버 값으로 폼을 채운다", async () => {
     let resolveDetail: (detail: GenerationDetail) => void = () => {}

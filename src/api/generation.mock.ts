@@ -1,5 +1,7 @@
 import {
   type Generation,
+  type GenerationActivityPart,
+  type GenerationCreateInput,
   type GenerationDetail,
   type GenerationInput,
 } from "./generation.types"
@@ -28,6 +30,20 @@ let sampleGenerations: Generation[] = Array.from({ length: 11 }, (_, index) =>
 )
 let createdCount = 0
 
+// 기수별 활동 파트. partId는 서버(Long)처럼 숫자 문자열로 준다
+let createdPartCount = 0
+const samplePartsByGisuId = new Map<string, GenerationActivityPart[]>()
+
+function createSamplePart(name: string): GenerationActivityPart {
+  createdPartCount += 1
+  return { partId: String(createdPartCount), name }
+}
+
+// 서버의 RECRUITING-0600(빈 이름, 같은 기수 안의 중복 이름)을 흉내 낸다
+function hasInvalidPartNames(names: readonly string[]): boolean {
+  return names.includes("") || new Set(names).size !== names.length
+}
+
 export class GenerationCreateError extends Error {}
 export class GenerationUpdateError extends Error {}
 // 서버 404 ORGANIZATION-0020(기수 없음)에 해당한다
@@ -46,12 +62,17 @@ export function listMockGenerations(): Generation[] {
   )
 }
 
-export function createMockGeneration(input: GenerationInput): Generation {
-  if (hasGeneration(input.generation))
+export function createMockGeneration(input: GenerationCreateInput): Generation {
+  const { parts = [], ...info } = input
+  if (hasGeneration(info.generation))
     throw new GenerationCreateError("이미 있는 기수예요.")
+  const names = parts.map((name) => name.trim())
+  if (hasInvalidPartNames(names))
+    throw new GenerationCreateError("활동 파트 이름을 확인해주세요.")
   createdCount += 1
-  const created = { ...input, id: `created-${createdCount}` }
+  const created = { ...info, id: `created-${createdCount}` }
   sampleGenerations = [...sampleGenerations, created]
+  samplePartsByGisuId.set(created.id, names.map(createSamplePart))
   return created
 }
 
@@ -80,4 +101,5 @@ export function updateMockGeneration(
 // 되돌리기는 삭제 요청을 늦춰 보내는 방식(generationDeleteQueue.ts)이라 복구 mock은 두지 않는다
 export function removeMockGeneration(id: string): void {
   sampleGenerations = sampleGenerations.filter((item) => item.id !== id)
+  samplePartsByGisuId.delete(id)
 }

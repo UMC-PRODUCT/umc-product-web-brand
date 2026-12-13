@@ -12,10 +12,12 @@ import {
 } from "./generation.mock"
 import {
   type Generation,
+  type GenerationCreateInput,
   type GenerationDetail,
   type GenerationInput,
   type RecruitingGisuDetailV2Response,
   type RecruitingGisuV2Response,
+  type RecruitingGisuWithPartsV2Response,
 } from "./generation.types"
 import {
   toCreateGenerationRequest,
@@ -50,11 +52,13 @@ export const generationApi = {
 
   create: async (
     challengerRoleId: string | null,
-    input: GenerationInput,
+    input: GenerationCreateInput,
   ): Promise<Generation> => {
     if (import.meta.env.VITE_API_MOCK === "true")
       return createMockGeneration(input)
-    const { data } = await api.post<ApiResponse<RecruitingGisuV2Response>>(
+    const { data } = await api.post<
+      ApiResponse<RecruitingGisuWithPartsV2Response>
+    >(
       ENDPOINTS.gisu.create,
       toCreateGenerationRequest(input),
       roleParams(challengerRoleId),

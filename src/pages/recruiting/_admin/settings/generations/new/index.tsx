@@ -5,6 +5,7 @@ import { useToast } from "@umc-product/react"
 
 import { generationApi } from "@/api/generation.api"
 import { generationKeys, getLastGeneration } from "@/api/generation.queries"
+import { type GenerationCreateInput } from "@/api/generation.types"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { useGenerationList } from "@/components/recruiting/useGenerationList"
@@ -51,8 +52,8 @@ function NewGenerationPage() {
   const queryClient = useQueryClient()
   const { data: generations, challengerRoleId } = useGenerationList()
 
-  const createGeneration = async (values: GenerationFormValues) => {
-    await generationApi.create(challengerRoleId ?? null, values)
+  const createGeneration = async (input: GenerationCreateInput) => {
+    await generationApi.create(challengerRoleId ?? null, input)
     await queryClient.invalidateQueries({ queryKey: generationKeys.all })
     // Figma 5. Toast- 새 기수 생성완료: 기수 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({

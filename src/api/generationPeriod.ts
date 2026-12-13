@@ -1,6 +1,7 @@
 import {
   type CreateRecruitingGisuV2Request,
   type Generation,
+  type GenerationCreateInput,
   type GenerationDetail,
   type GenerationInput,
   type RecruitingGisuDetailV2Response,
@@ -41,14 +42,18 @@ export function fromIsoToKst(iso: string): { date: string; time: string } {
 }
 
 export function toCreateGenerationRequest(
-  input: GenerationInput,
+  input: GenerationCreateInput,
 ): CreateRecruitingGisuV2Request {
-  return {
+  const request: CreateRecruitingGisuV2Request = {
     generation: Number(input.generation),
     startAt: toKstIsoString(input.startDate, input.startTime, "start"),
     // 기존 서버 데이터의 종료 시각(분의 마지막 순간)과 맞춘다
     endAt: toKstIsoString(input.endDate, input.endTime, "end"),
   }
+  if (input.parts && input.parts.length > 0) {
+    request.parts = input.parts.map((name) => ({ name: name.trim() }))
+  }
+  return request
 }
 
 // 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다

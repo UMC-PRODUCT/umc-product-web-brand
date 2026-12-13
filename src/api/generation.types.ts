@@ -15,6 +15,20 @@ export interface CreateRecruitingGisuV2Request {
   generation: number
   startAt: string
   endAt: string
+  // 기수와 함께 등록할 활동 파트. 서버가 strip한 이름이 비었거나 겹치면 400 RECRUITING-0600이다
+  parts?: Array<{ name: string }>
+}
+
+// 활동 파트 (RecruitingActivityPartResponse). partId는 서버의 Long이라 문자열로 온다
+export interface RecruitingActivityPartResponse {
+  partId: string
+  name: string
+}
+
+// POST /api/v2/recruiting/admin/gisus 응답 (RecruitingGisuWithPartsV2Response)
+export interface RecruitingGisuWithPartsV2Response
+  extends RecruitingGisuV2Response {
+  parts: RecruitingActivityPartResponse[]
 }
 
 // GET /api/v2/recruiting/admin/gisus/{gisuId} 응답 (RecruitingGisuDetailV2Response).
@@ -49,6 +63,17 @@ export interface GenerationInput {
 
 export interface Generation extends GenerationInput {
   id: string
+}
+
+// 화면이 쓰는 활동 파트
+export interface GenerationActivityPart {
+  partId: string
+  name: string
+}
+
+// 새 기수 생성 값. parts는 활동 파트 이름 목록이다
+export interface GenerationCreateInput extends GenerationInput {
+  parts?: readonly string[]
 }
 
 // 기수 관리 화면이 쓰는 기수 상세. 수정·삭제 가능 여부는 서버 판단을 따른다

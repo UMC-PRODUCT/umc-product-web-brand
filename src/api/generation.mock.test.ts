@@ -41,6 +41,20 @@ describe("generation.mock", () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
+  it("생성할 때 파트 이름이 비었거나 겹치면 거절하고 기수를 만들지 않는다", () => {
+    for (const parts of [
+      ["PM", "  "],
+      ["PM", " PM "],
+    ]) {
+      expect(() =>
+        mock.createMockGeneration({ ...input("12"), parts }),
+      ).toThrow(mock.GenerationCreateError)
+    }
+    expect(
+      mock.listMockGenerations().some((item) => item.generation === "12"),
+    ).toBe(false)
+  })
+
   it("수정할 때 다른 기수와 번호가 겹치면 거절한다", () => {
     expect(() => mock.updateMockGeneration("11", input("10"))).toThrow(
       mock.GenerationUpdateError,

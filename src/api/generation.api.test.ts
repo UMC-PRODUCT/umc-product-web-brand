@@ -112,6 +112,33 @@ describe("generationApi", () => {
     })
   })
 
+  it("활동 파트를 생성 본문에 담고, parts가 붙은 응답은 기수 값만 돌려준다", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
+          active: false,
+          parts: [{ partId: "1", name: "PM" }],
+        },
+      },
+    })
+
+    const created = await generationApi.create("157", {
+      ...createInput,
+      parts: ["PM"],
+    })
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus",
+      expect.objectContaining({ parts: [{ name: "PM" }] }),
+      { params: { challengerRoleId: "157" } },
+    )
+    expect(created).toEqual({ id: "12", ...createInput })
+  })
+
   it("역할 id가 없으면 기수 생성도 쿼리 없이 요청한다", async () => {
     vi.mocked(api.post).mockResolvedValue({
       data: {
