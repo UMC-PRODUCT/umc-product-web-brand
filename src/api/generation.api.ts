@@ -14,7 +14,7 @@ import {
   type Generation,
   type GenerationCreateInput,
   type GenerationDetail,
-  type GenerationInput,
+  type GenerationUpdateInput,
   type RecruitingGisuDetailV2Response,
   type RecruitingGisuV2Response,
   type RecruitingGisuWithPartsV2Response,
@@ -66,7 +66,7 @@ export const generationApi = {
     return toGeneration(data.result)
   },
 
-  // 기수 관리 화면. 수정·삭제 가능 여부(canEdit, canDelete)를 함께 받는다
+  // 기수 관리 화면. 활동 파트와 수정·삭제 가능 여부(canEdit, canEditParts, canDelete)를 함께 받는다
   detail: async (
     gisuId: string,
     challengerRoleId: string | null,
@@ -83,7 +83,7 @@ export const generationApi = {
   update: async (
     gisuId: string,
     challengerRoleId: string | null,
-    input: GenerationInput,
+    input: GenerationUpdateInput,
   ): Promise<Generation> => {
     if (import.meta.env.VITE_API_MOCK === "true")
       return updateMockGeneration(gisuId, input)

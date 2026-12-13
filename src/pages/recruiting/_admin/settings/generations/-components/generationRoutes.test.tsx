@@ -77,7 +77,9 @@ function toDetail(
     ...generation,
     active: false,
     canEdit: true,
+    canEditParts: true,
     canDelete: true,
+    parts: [{ partId: "1", name: "PM" }],
     ...overrides,
   }
 }
@@ -357,7 +359,11 @@ describe("기수 관리 화면 조회", () => {
       endTime: "23:59",
     }
     vi.mocked(generationApi.detail).mockResolvedValue(
-      toDetail(tenth, { canEdit: false, canDelete: false }),
+      toDetail(tenth, {
+        canEdit: false,
+        canEditParts: false,
+        canDelete: false,
+      }),
     )
 
     await renderAt(`${LIST_PATH}/10`, "HQ_LEAD")
@@ -377,12 +383,13 @@ describe("기수 관리 화면 조회", () => {
     ).toBeInTheDocument()
   })
 
-  it("운영 중인 기수(수정 불가, 삭제 가능)는 기수 삭제 버튼만 보여 준다", async () => {
+  it("파트가 없는 운영 중인 기수(정보 수정 불가, 삭제 가능)는 기수 삭제 버튼만 보여 준다", async () => {
     vi.mocked(generationApi.detail).mockResolvedValue(
       toDetail(ELEVENTH, {
         active: true,
         canEdit: false,
         canDelete: true,
+        parts: [],
       }),
     )
 
@@ -412,65 +419,96 @@ describe("기수 관리 화면 조회", () => {
 })
 
 describe("기수 관리 화면 수정", () => {
-  it("파트를 추가·입력하고 기수 번호를 바꿔 저장해 목록이 갱신돼도 파트 입력이 남는다", async () => {
-    let generations = [...SAMPLE_GENERATIONS]
-    vi.mocked(generationApi.detail).mockImplementation(async (gisuId) =>
-      toDetail(generations.find((item) => item.id === gisuId) ?? ELEVENTH),
+  const change = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name }), {
+      target: { value },
+    })
+  const save = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+  }
+  const partField = () => screen.getByRole("textbox", { name: "파트 01 이름" })
+
+  it("운영 중인 기수는 등록된 파트를 보여 주고 바꾼 파트 이름만 저장한다", async () => {
+    let parts = [{ partId: "1", name: "PM" }]
+    vi.mocked(generationApi.detail).mockImplementation(async () =>
+      toDetail(ELEVENTH, { active: true, canEdit: false, parts }),
     )
-    vi.mocked(generationApi.update).mockImplementation(
-      async (id, _roleId, input) => {
-        const updated = { id, ...input }
-        generations = generations.map((item) =>
-          item.id === id ? updated : item,
-        )
-        return updated
-      },
+    vi.mocked(generationApi.update).mockImplementation(async () => {
+      parts = [{ partId: "1", name: "Server" }]
+      return ELEVENTH
+    })
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    expect(
+      await screen.findByRole("textbox", { name: "파트 01 이름" }),
+    ).toHaveValue("PM")
+    expect(
+      screen.getByText(
+        "생성된 기수의 정보를 확인하고 수정하거나 삭제할 수 있어요.",
+      ),
+    ).toBeInTheDocument()
+
+    change("파트 01 이름", "Server")
+    await save()
+
+    await waitFor(() =>
+      expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
+        parts: [{ partId: "1", name: "Server" }],
+      }),
     )
+    expect(partField()).toHaveValue("Server")
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("기수 번호와 파트 이름을 함께 저장해 상세·목록이 다시 조회돼도 바꾼 파트가 남는다", async () => {
+    let saved: Generation = ELEVENTH
+    let parts = [{ partId: "1", name: "PM" }]
+    vi.mocked(generationApi.detail).mockImplementation(async () =>
+      toDetail(saved, { parts }),
+    )
+    vi.mocked(generationApi.update).mockImplementation(async () => {
+      saved = { ...ELEVENTH, generation: "12" }
+      parts = [{ partId: "1", name: "Server" }]
+      return saved
+    })
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
     expect(
       await screen.findByText("현재 마지막 기수는 11기예요."),
     ).toBeInTheDocument()
-    vi.mocked(generationApi.list).mockImplementation(async () => [
-      ...generations,
-    ])
+    vi.mocked(generationApi.list).mockImplementation(async () => [saved])
 
-    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
-      target: { value: "PM" },
-    })
-    fireEvent.change(screen.getByRole("textbox", { name: "기수" }), {
-      target: { value: "12" },
-    })
-
-    fireEvent.click(screen.getByRole("button", { name: "저장" }))
-    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+    change("파트 01 이름", "Server")
+    change("기수", "12")
+    await save()
 
     await waitFor(() =>
       expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
-        generation: "12",
-        startDate: "2026-03-01",
-        startTime: "00:00",
-        endDate: "2026-08-31",
-        endTime: "23:59",
+        info: {
+          generation: "12",
+          startDate: "2026-03-01",
+          startTime: "00:00",
+          endDate: "2026-08-31",
+          endTime: "23:59",
+        },
+        parts: [{ partId: "1", name: "Server" }],
       }),
     )
-    // 상세·목록이 다시 조회되어 제목의 기수 번호가 바뀌어도 폼이 다시 마운트되지 않아 파트가 유지된다
     expect(
       await screen.findByRole("heading", { name: "12기" }),
     ).toBeInTheDocument()
-    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
-      "PM",
-    )
+    expect(partField()).toHaveValue("Server")
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
   })
 
   it("저장 후 상세 재조회가 5xx로 실패해도 폼과 파트 입력을 유지하고, 다시 시도로 복구한다", async () => {
     const updated: Generation = { ...ELEVENTH, generation: "12" }
+    const parts = [{ partId: "1", name: "Server" }]
     vi.mocked(generationApi.detail)
       .mockResolvedValueOnce(toDetail(ELEVENTH))
       .mockRejectedValueOnce(serverError(500, "Internal Server Error"))
-      .mockResolvedValueOnce(toDetail(updated))
+      .mockResolvedValueOnce(toDetail(updated, { parts }))
     vi.mocked(generationApi.update).mockResolvedValue(updated)
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
@@ -478,24 +516,15 @@ describe("기수 관리 화면 수정", () => {
       "11",
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
-      target: { value: "PM" },
-    })
-    fireEvent.change(screen.getByRole("textbox", { name: "기수" }), {
-      target: { value: "12" },
-    })
-
-    fireEvent.click(screen.getByRole("button", { name: "저장" }))
-    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+    change("파트 01 이름", "Server")
+    change("기수", "12")
+    await save()
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "최신 기수 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
     )
     // 재조회 실패 중에도 폼이 언마운트되지 않아 입력한 파트가 남는다
-    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
-      "PM",
-    )
+    expect(partField()).toHaveValue("Server")
 
     fireEvent.click(screen.getByRole("button", { name: "다시 시도" }))
 
@@ -503,9 +532,7 @@ describe("기수 관리 화면 수정", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     )
     expect(screen.getByRole("heading", { name: "12기" })).toBeInTheDocument()
-    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
-      "PM",
-    )
+    expect(partField()).toHaveValue("Server")
   })
 
   it.each([

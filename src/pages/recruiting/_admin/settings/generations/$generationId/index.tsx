@@ -11,7 +11,10 @@ import {
   getLastGeneration,
   selectGenerationDetailRoleId,
 } from "@/api/generation.queries"
-import { type GenerationDetail } from "@/api/generation.types"
+import {
+  type GenerationDetail,
+  type GenerationUpdateInput,
+} from "@/api/generation.types"
 import {
   cancelGenerationDelete,
   GENERATION_UNDO_DELETE_DELAY_MS,
@@ -102,14 +105,18 @@ function GenerationPage() {
   // 그 안에서 운영 중인 기수(수정 불가)와 활동이 끝난 기수(삭제 불가)는 서버가 막는다
   const hasEditRole = getSettingsAccess(viewer, "generations") === "edit"
   const canEdit = detail ? hasEditRole && detail.canEdit : false
+  const canEditParts = detail ? hasEditRole && detail.canEditParts : false
   const canDelete = detail ? hasEditRole && detail.canDelete : false
+  // 운영 중인 기수는 정보를 못 고쳐도 파트 이름은 고칠 수 있다
+  const canEditAny =
+    canEdit || (canEditParts && (detail?.parts.length ?? 0) > 0)
   const description = detail
-    ? getDescription(canEdit, canDelete)
+    ? getDescription(canEditAny, canDelete)
     : getDescription(hasEditRole, hasEditRole)
   const titleGeneration = detail?.generation ?? generation
 
-  const saveGeneration = async (values: GenerationFormValues) => {
-    await generationApi.update(generationId, challengerRoleId ?? null, values)
+  const saveGeneration = async (input: GenerationUpdateInput) => {
+    await generationApi.update(generationId, challengerRoleId ?? null, input)
     await refreshGenerations()
   }
 
@@ -215,7 +222,7 @@ function GenerationPage() {
     }
     return (
       // 기수 번호를 바꿔 저장한 뒤 상세·목록이 다시 조회돼도 폼을 다시 마운트하지 않아야
-      // 서버로 보내지 않는 활동 파트 입력이 남는다 (#262).
+      // 입력 중인 값이 남는다.
       // 재조회가 5xx·네트워크 오류로 실패해도 같은 트리 구조 안에서 폼을 유지한다
       <>
         {isError && (
@@ -240,6 +247,8 @@ function GenerationPage() {
         <GenerationInfoForm
           canDelete={canDelete}
           canEdit={canEdit}
+          canEditParts={canEditParts}
+          initialParts={detail.parts}
           initialValues={toFormValues(detail)}
           key={generationId}
           lastGeneration={generations ? getLastGeneration(generations) : ""}

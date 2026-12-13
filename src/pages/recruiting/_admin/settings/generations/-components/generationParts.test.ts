@@ -4,9 +4,12 @@ import {
   appendGenerationPart,
   createInitialGenerationParts,
   formatGenerationPartNumber,
+  fromServerGenerationParts,
+  getChangedGenerationPartRenames,
   getEmptyGenerationPartKeys,
   INITIAL_CREATE_PART_COUNT,
   isSameGenerationParts,
+  normalizeGenerationPartNames,
   removeGenerationPart,
   renameGenerationPart,
 } from "./generationParts"
@@ -84,5 +87,54 @@ describe("generationParts", () => {
     expect(isSameGenerationParts(a, sameNames)).toBe(true)
     expect(isSameGenerationParts(a, differentName)).toBe(false)
     expect(isSameGenerationParts(a, differentLength)).toBe(false)
+  })
+
+  const saved = fromServerGenerationParts([
+    { partId: "1", name: "PM" },
+    { partId: "2", name: "Design" },
+  ])
+  const rename = (...names: string[]) =>
+    saved.map((part, index) => ({ ...part, name: names[index] ?? part.name }))
+
+  it("서버 파트를 partId를 key로 쓰는 줄로 바꾼다", () => {
+    expect(saved).toEqual([
+      { key: "1", partId: "1", name: "PM" },
+      { key: "2", partId: "2", name: "Design" },
+    ])
+  })
+
+  it("이름이 달라진 파트만 공백을 빼서 돌려준다", () => {
+    expect(getChangedGenerationPartRenames(saved, saved)).toEqual([])
+    expect(
+      getChangedGenerationPartRenames(rename(" PM ", "Design  "), saved),
+    ).toEqual([])
+    expect(
+      getChangedGenerationPartRenames(rename("PM", " Server "), saved),
+    ).toEqual([{ partId: "2", name: "Server" }])
+    // partId가 없는 줄은 이름을 바꿀 대상이 아니다
+    expect(
+      getChangedGenerationPartRenames([{ key: "new", name: "Web" }], saved),
+    ).toEqual([])
+  })
+
+  it("두 파트의 이름을 맞바꾸면 둘 다 돌려준다", () => {
+    expect(
+      getChangedGenerationPartRenames(rename("Design", "PM"), saved),
+    ).toEqual([
+      { partId: "1", name: "Design" },
+      { partId: "2", name: "PM" },
+    ])
+  })
+
+  it("저장한 이름은 앞뒤 공백을 뺀다", () => {
+    expect(
+      normalizeGenerationPartNames(rename(" PM ", "Design ")).map(
+        (part) => part.name,
+      ),
+    ).toEqual(["PM", "Design"])
+  })
+
+  it("앞뒤 공백만 다르면 같은 파트 목록으로 본다", () => {
+    expect(isSameGenerationParts(rename(" PM ", "Design "), saved)).toBe(true)
   })
 })

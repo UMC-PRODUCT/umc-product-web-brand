@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { type GenerationCreateInput } from "@/api/generation.types"
+import {
+  type GenerationCreateInput,
+  type GenerationUpdateInput,
+} from "@/api/generation.types"
 
 import {
   GENERATION_CREATE_FAILED_MESSAGE,
@@ -29,14 +32,23 @@ function serverError(status: number, message?: string) {
   })
 }
 
+const PARTS = [
+  { partId: "1", name: "PM" },
+  { partId: "2", name: "Design" },
+]
+
 function renderForm(
   props: {
     canEdit?: boolean
+    canEditParts?: boolean
     canDelete?: boolean
+    initialParts?: { partId: string; name: string }[]
     onSave?: () => Promise<void>
   } = {},
 ) {
-  const onSave = vi.fn(props.onSave ?? (async () => {}))
+  const onSave = vi.fn<(input: GenerationUpdateInput) => Promise<void>>(
+    props.onSave ?? (async () => {}),
+  )
   const onDelete = vi.fn(async () => {})
   render(
     <ToastProvider>
@@ -289,7 +301,9 @@ describe("GenerationInfoForm 편집", () => {
     fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
 
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith({ ...VALUES, generation: "12" }),
+      expect(onSave).toHaveBeenCalledWith({
+        info: { ...VALUES, generation: "12" },
+      }),
     )
     expect(await screen.findByText(GENERATION_SAVED_MESSAGE)).toBeVisible()
     // 저장한 값이 새 기준이 되어 다시 꺼진다
@@ -582,36 +596,6 @@ describe("GenerationInfoForm 활동 파트", () => {
     expect(screen.getByRole("button", { name: "파트 01 삭제" })).toBeDisabled()
   })
 
-  it("관리 화면은 줄 0개로 시작하고 줄을 추가하면 저장이 켜지며 초기화하면 다시 0개가 된다", async () => {
-    const { onSave } = renderForm()
-
-    expect(
-      screen.queryByRole("textbox", { name: /파트 .* 이름/ }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
-
-    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
-    expect(input("파트 01 이름")).toHaveFocus()
-    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled()
-    expect(screen.getByRole("button", { name: "초기화" })).toBeEnabled()
-
-    // 초기화하면 다시 0개로 돌아가고 저장이 꺼진다
-    fireEvent.click(screen.getByRole("button", { name: "초기화" }))
-    expect(
-      screen.queryByRole("textbox", { name: /파트 .* 이름/ }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
-
-    // 파트를 채워 저장하면 서버에는 기수 정보만 보내고 저장된 파트를 새 기준으로 삼는다
-    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
-    type("파트 01 이름", "PM")
-    fireEvent.click(screen.getByRole("button", { name: "저장" }))
-    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
-
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(VALUES))
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
-  })
-
   it("읽기 전용에서는 추가하기와 삭제 버튼이 숨겨지지 않고 비활성이다", () => {
     render(
       <GenerationPartsCard
@@ -635,5 +619,116 @@ describe("GenerationInfoForm 활동 파트", () => {
     expect(input("파트 02 이름")).toHaveAttribute("readonly")
     expect(input("파트 01 이름")).not.toHaveAttribute("aria-required")
     expect(input("파트 02 이름")).not.toHaveAttribute("aria-required")
+  })
+})
+
+describe("GenerationInfoForm 관리 화면 활동 파트", () => {
+  const save = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+  }
+  const button = (name: string) => screen.getByRole("button", { name })
+
+  it("등록된 파트를 보여 주고 추가하기와 삭제는 비활성이다", () => {
+    renderForm({ initialParts: PARTS })
+
+    expect(input("파트 01 이름")).toHaveValue("PM")
+    expect(input("파트 02 이름")).toHaveValue("Design")
+    expect(input("파트 01 이름")).not.toHaveAttribute("readonly")
+    expect(button("추가하기")).toBeDisabled()
+    expect(button("파트 01 삭제")).toBeDisabled()
+    expect(button("파트 02 삭제")).toBeDisabled()
+  })
+
+  it("운영 중인 기수는 정보 칸이 읽기 전용이고 파트 이름만 parts로 저장한다", async () => {
+    const { onSave } = renderForm({
+      canEdit: false,
+      canEditParts: true,
+      canDelete: true,
+      initialParts: PARTS,
+    })
+
+    expect(input("기수")).toHaveAttribute("readonly")
+    expect(input("시작 날짜")).toHaveAttribute("readonly")
+    expect(input("파트 01 이름")).not.toHaveAttribute("readonly")
+    expect(button("기수 삭제")).toBeVisible()
+
+    type("파트 02 이름", " Server ")
+    await save()
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
+      parts: [{ partId: "2", name: "Server" }],
+    })
+    await waitFor(() => expect(input("파트 02 이름")).toHaveValue("Server"))
+    expect(button("저장")).toBeDisabled()
+  })
+
+  it.each<[string, () => void, GenerationUpdateInput]>([
+    [
+      "기수 정보만",
+      () => type("기수", "12"),
+      { info: { ...VALUES, generation: "12" } },
+    ],
+    [
+      "파트만",
+      () => type("파트 01 이름", "Server"),
+      { parts: [{ partId: "1", name: "Server" }] },
+    ],
+    [
+      "둘 다",
+      () => {
+        type("기수", "12")
+        type("파트 01 이름", "Server")
+      },
+      {
+        info: { ...VALUES, generation: "12" },
+        parts: [{ partId: "1", name: "Server" }],
+      },
+    ],
+  ])(
+    "비활성 기수에서 %s 고치면 바뀐 쪽만 넘긴다",
+    async (_label, edit, payload) => {
+      const { onSave } = renderForm({ initialParts: PARTS })
+
+      edit()
+      await save()
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+      expect(onSave.mock.calls[0]?.[0]).toStrictEqual(payload)
+    },
+  )
+
+  it("앞뒤 공백만 더하면 저장이 켜지지 않는다", () => {
+    renderForm({ initialParts: PARTS })
+
+    type("파트 01 이름", " PM ")
+
+    expect(button("저장")).toBeDisabled()
+    expect(button("초기화")).toBeDisabled()
+  })
+
+  it("파트 이름을 지우면 저장하지 않고 필수 오류를 보여 주며, 초기화하면 되돌린다", () => {
+    const { onSave } = renderForm({ initialParts: PARTS })
+
+    type("파트 01 이름", "")
+    fireEvent.click(button("저장"))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(input("파트 01 이름")).toHaveAttribute("aria-invalid", "true")
+    expect(onSave).not.toHaveBeenCalled()
+
+    fireEvent.click(button("초기화"))
+    expect(input("파트 01 이름")).toHaveValue("PM")
+    expect(input("파트 01 이름")).not.toHaveAttribute("aria-invalid")
+  })
+
+  it("파트가 없는 운영 중인 기수에는 저장과 초기화를 두지 않는다", () => {
+    renderForm({ canEdit: false, canEditParts: true, canDelete: true })
+
+    expect(button("기수 삭제")).toBeVisible()
+    for (const name of ["초기화", "저장"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
   })
 })

@@ -20,7 +20,11 @@ import {
   getServerErrorCode,
   getServerErrorMessage,
 } from "@/api/errors"
-import { type GenerationCreateInput } from "@/api/generation.types"
+import {
+  type GenerationActivityPart,
+  type GenerationCreateInput,
+  type GenerationUpdateInput,
+} from "@/api/generation.types"
 import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
@@ -45,10 +49,13 @@ import {
 import {
   appendGenerationPart,
   createInitialGenerationParts,
+  fromServerGenerationParts,
   type GenerationPart,
+  getChangedGenerationPartRenames,
   getEmptyGenerationPartKeys,
   INITIAL_CREATE_PART_COUNT,
   isSameGenerationParts,
+  normalizeGenerationPartNames,
   removeGenerationPart,
   renameGenerationPart,
 } from "./generationParts"
@@ -76,11 +83,16 @@ interface GenerationInfoFormBaseProps {
 // 기수 관리: 기수 삭제, 초기화, 저장
 interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
   mode?: "edit"
-  // false면 값만 보여 주고 초기화·저장 버튼을 두지 않는다 (Figma HQ_ADMIN 읽기 전용 시안)
+  // 서버에 등록된 활동 파트
+  initialParts?: readonly GenerationActivityPart[]
+  // 기수 정보를 고칠 수 있는지. 파트도 못 고치면 초기화·저장 버튼을 두지 않는다
+  // (Figma HQ_ADMIN 읽기 전용 시안)
   canEdit: boolean
+  // 활동 파트 이름을 고칠 수 있는지. 운영 중인 기수는 정보를 못 고쳐도 true다. 생략하면 canEdit을 따른다
+  canEditParts?: boolean
   // 기수 삭제 버튼. 서버가 수정과 삭제 가능 여부를 따로 준다. 생략하면 canEdit을 따른다
   canDelete?: boolean
-  onSave: (values: GenerationFormValues) => Promise<void>
+  onSave: (input: GenerationUpdateInput) => Promise<void>
   onDelete: () => Promise<void>
 }
 
@@ -106,7 +118,8 @@ const MASKS = {
 export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const { initialValues, lastGeneration } = props
   const isCreate = props.mode === "create"
-  const canEdit = isCreate || props.canEdit
+  const canEditInfo = isCreate || props.canEdit
+  const canEditParts = isCreate || (props.canEditParts ?? props.canEdit)
   const canDelete = !isCreate && (props.canDelete ?? props.canEdit)
   const toast = useToast()
   const formRef = useRef<HTMLFormElement>(null)
@@ -122,11 +135,15 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   }
   const [savedValues, setSavedValues] = useState(initialValues)
   const [values, setValues] = useState(initialValues)
-  // 기수별 파트 API가 아직 없어 폼 안에서만 관리하고 서버로 보내지 않는다 (#262)
-  const [savedParts, setSavedParts] = useState<GenerationPart[]>([])
-  const [parts, setParts] = useState<GenerationPart[]>(() =>
-    isCreate ? createInitialGenerationParts(INITIAL_CREATE_PART_COUNT) : [],
+  const [initialPartRows] = useState<GenerationPart[]>(() =>
+    props.mode === "create"
+      ? createInitialGenerationParts(INITIAL_CREATE_PART_COUNT)
+      : fromServerGenerationParts(props.initialParts ?? []),
   )
+  const [savedParts, setSavedParts] = useState<GenerationPart[]>(
+    isCreate ? [] : initialPartRows,
+  )
+  const [parts, setParts] = useState<GenerationPart[]>(initialPartRows)
   // 저장을 누를 때 검사한 오류. 고치기 시작한 칸의 오류는 바로 지우고, 다시 저장할 때 검사한다
   const [errors, setErrors] = useState<GenerationFormErrors>({})
   const [invalidPartKeys, setInvalidPartKeys] = useState<ReadonlySet<string>>(
@@ -149,10 +166,13 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     pendingCaret.input.setSelectionRange(pendingCaret.caret, pendingCaret.caret)
   })
 
-  const readOnly = !canEdit
-  const isDirty =
-    !isSameForm(values, savedValues) ||
-    !isSameGenerationParts(parts, savedParts)
+  const infoReadOnly = !canEditInfo
+  // 관리 화면은 파트를 더할 수 없어 파트가 없으면 고칠 것도 없다
+  const hasEditableParts = canEditParts && parts.length > 0
+  const canSave = !isCreate && (canEditInfo || hasEditableParts)
+  const infoDirty = canEditInfo && !isSameForm(values, savedValues)
+  const partsDirty = canEditParts && !isSameGenerationParts(parts, savedParts)
+  const isDirty = infoDirty || partsDirty
   const showRequiredError = hasRequiredError(errors) || invalidPartKeys.size > 0
   // 활동 기간 칸들은 아래 문구 줄을 함께 쓴다. 날짜·시간 오류가 함께 있으면 문구마다 한 줄씩 둔다
   const dateError =
@@ -188,7 +208,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const inputProps = (field: GenerationFormField): InputProps => ({
     "aria-describedby": describedBy(field),
     value: values[field],
-    readOnly,
+    readOnly: infoReadOnly,
     invalid: Boolean(errors[field]),
     inputMode: "numeric",
     autoComplete: "off",
@@ -244,8 +264,8 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    const nextErrors = validateGenerationForm(values)
-    const emptyPartKeys = getEmptyGenerationPartKeys(parts)
+    const nextErrors = canEditInfo ? validateGenerationForm(values) : {}
+    const emptyPartKeys = canEditParts ? getEmptyGenerationPartKeys(parts) : []
     setErrors(nextErrors)
     setInvalidPartKeys(new Set(emptyPartKeys))
     if (hasErrors(nextErrors) || emptyPartKeys.length > 0) {
@@ -271,11 +291,21 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const save = async () => {
     if (props.mode === "create") return
+    const payload: GenerationUpdateInput = {}
+    if (infoDirty) payload.info = values
+    const partRenames = canEditParts
+      ? getChangedGenerationPartRenames(parts, savedParts)
+      : []
+    if (partRenames.length > 0) payload.parts = partRenames
+    if (!payload.info && !payload.parts) return
     setPending("save")
     try {
-      await props.onSave(values)
+      await props.onSave(payload)
+      const normalizedParts = normalizeGenerationPartNames(parts)
       setSavedValues(values)
-      setSavedParts(parts)
+      setSavedParts(normalizedParts)
+      // 요청하는 동안 더 고친 파트는 덮어쓰지 않는다
+      setParts((current) => (current === parts ? normalizedParts : current))
       setErrors({})
       setInvalidPartKeys(new Set())
       // Figma 3-1. 저장하기 버튼 클릭시_Toast: Type=Primary, 채운 체크 아이콘
@@ -430,7 +460,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
                 id={ids.year}
                 leading="년도"
                 // 시작일에서 자동으로 채워 직접 고치지 않는다. 편집 시안에서는 다른 칸과 같은 모양이다
-                mutedLook={readOnly}
+                mutedLook={infoReadOnly}
                 placeholder="YYYY"
                 readOnly
                 value={getActivityYear(values.startDate)}
@@ -453,12 +483,13 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         </section>
 
         <GenerationPartsCard
+          canAddRemove={isCreate}
           invalidPartKeys={invalidPartKeys}
           onAdd={handleAddPart}
           onChange={handleChangePart}
           onRemove={handleRemovePart}
           parts={parts}
-          readOnly={readOnly}
+          readOnly={!canEditParts}
           requiredErrorId={ids.requiredError}
         />
 
@@ -485,7 +516,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
             </Button>
           </div>
         )}
-        {!isCreate && (canEdit || canDelete) && (
+        {!isCreate && (canSave || canDelete) && (
           <div className="flex items-center justify-between gap-(--umc-spacing-gap-12) px-(--umc-spacing-padding-16)">
             {canDelete && (
               <Button
@@ -498,7 +529,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
                 기수 삭제
               </Button>
             )}
-            {canEdit && (
+            {canSave && (
               // 삭제 버튼이 없어도 오른쪽에 둔다
               <div className="ml-auto flex items-center gap-(--umc-spacing-gap-12)">
                 <Button
@@ -539,7 +570,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
           title="새 기수를 생성하시겠어요?"
         />
       )}
-      {!isCreate && canEdit && (
+      {canSave && (
         <Dialog
           cancelLabel="취소"
           confirmLabel="저장하기"

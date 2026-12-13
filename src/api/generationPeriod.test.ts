@@ -150,19 +150,45 @@ describe("generationPeriod", () => {
     })
   })
 
-  it("화면 입력을 수정 요청 본문으로 바꿀 때도 시작은 00초, 종료는 59.999초로 보낸다", () => {
+  const updateInfo = {
+    generation: "13",
+    startDate: "2027-03-01",
+    startTime: "09:30",
+    endDate: "2027-08-31",
+    endTime: "23:59",
+  }
+  const updateInfoRequest = {
+    generation: 13,
+    startAt: "2027-03-01T00:30:00Z",
+    endAt: "2027-08-31T14:59:59.999Z",
+  }
+
+  it("기수 정보만 수정하면 시작은 00초, 종료는 59.999초로 보내고 parts를 담지 않는다", () => {
+    expect(toUpdateGenerationRequest({ info: updateInfo })).toEqual(
+      updateInfoRequest,
+    )
+    expect(toUpdateGenerationRequest({ info: updateInfo, parts: [] })).toEqual(
+      updateInfoRequest,
+    )
+  })
+
+  it("파트만 수정하면 기수 번호와 기간 없이 parts만 보낸다", () => {
     expect(
       toUpdateGenerationRequest({
-        generation: "13",
-        startDate: "2027-03-01",
-        startTime: "09:30",
-        endDate: "2027-08-31",
-        endTime: "23:59",
+        parts: [{ partId: "7", name: " Server " }],
+      }),
+    ).toStrictEqual({ parts: [{ partId: 7, name: "Server" }] })
+  })
+
+  it("기수 정보와 파트를 함께 수정하면 한 본문에 담는다", () => {
+    expect(
+      toUpdateGenerationRequest({
+        info: updateInfo,
+        parts: [{ partId: "7", name: "Server" }],
       }),
     ).toEqual({
-      generation: 13,
-      startAt: "2027-03-01T00:30:00Z",
-      endAt: "2027-08-31T14:59:59.999Z",
+      ...updateInfoRequest,
+      parts: [{ partId: 7, name: "Server" }],
     })
   })
 
@@ -175,7 +201,9 @@ describe("generationPeriod", () => {
         endAt: "2027-02-28T14:59:59.999999Z",
         active: false,
         canEdit: true,
+        canEditParts: true,
         canDelete: false,
+        parts: [{ partId: "7", name: "PM" }],
       }),
     ).toEqual({
       id: "12",
@@ -186,7 +214,9 @@ describe("generationPeriod", () => {
       endTime: "23:59",
       active: false,
       canEdit: true,
+      canEditParts: true,
       canDelete: false,
+      parts: [{ partId: "7", name: "PM" }],
     })
   })
 })

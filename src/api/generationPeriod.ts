@@ -3,7 +3,7 @@ import {
   type Generation,
   type GenerationCreateInput,
   type GenerationDetail,
-  type GenerationInput,
+  type GenerationUpdateInput,
   type RecruitingGisuDetailV2Response,
   type RecruitingGisuV2Response,
   type UpdateRecruitingGisuV2Request,
@@ -56,15 +56,25 @@ export function toCreateGenerationRequest(
   return request
 }
 
-// 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다
-export function toUpdateGenerationRequest(
-  input: GenerationInput,
-): UpdateRecruitingGisuV2Request {
-  return {
-    generation: Number(input.generation),
-    startAt: toKstIsoString(input.startDate, input.startTime, "start"),
-    endAt: toKstIsoString(input.endDate, input.endTime, "end"),
+// 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다.
+// 운영 중인 기수는 기수 정보 칸이 하나라도 있으면 서버가 거절하므로 info가 있을 때만 담는다
+export function toUpdateGenerationRequest({
+  info,
+  parts,
+}: GenerationUpdateInput): UpdateRecruitingGisuV2Request {
+  const request: UpdateRecruitingGisuV2Request = {}
+  if (info) {
+    request.generation = Number(info.generation)
+    request.startAt = toKstIsoString(info.startDate, info.startTime, "start")
+    request.endAt = toKstIsoString(info.endDate, info.endTime, "end")
   }
+  if (parts && parts.length > 0) {
+    request.parts = parts.map(({ partId, name }) => ({
+      partId: Number(partId),
+      name: name.trim(),
+    }))
+  }
+  return request
 }
 
 export function toGeneration(response: RecruitingGisuV2Response): Generation {
@@ -87,6 +97,8 @@ export function toGenerationDetail(
     ...toGeneration(response),
     active: response.active,
     canEdit: response.canEdit,
+    canEditParts: response.canEditParts,
     canDelete: response.canDelete,
+    parts: response.parts.map(({ partId, name }) => ({ partId, name })),
   }
 }
