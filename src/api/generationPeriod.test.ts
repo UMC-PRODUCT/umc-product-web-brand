@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   fromIsoToKst,
+  isGenerationEnded,
   toCreateGenerationRequest,
   toGeneration,
   toGenerationDetail,
@@ -113,6 +114,24 @@ describe("generationPeriod", () => {
     })
   })
 
+  it("생성 본문의 활동 파트 이름은 앞뒤 공백을 빼서 담고, 없거나 비면 parts를 생략한다", () => {
+    const input = {
+      generation: "12",
+      startDate: "2026-09-01",
+      startTime: "00:00",
+      endDate: "2027-02-28",
+      endTime: "23:59",
+    }
+
+    expect(
+      toCreateGenerationRequest({ ...input, parts: [" PM ", "Design"] }).parts,
+    ).toEqual([{ name: "PM" }, { name: "Design" }])
+    expect(toCreateGenerationRequest(input)).not.toHaveProperty("parts")
+    expect(
+      toCreateGenerationRequest({ ...input, parts: [] }),
+    ).not.toHaveProperty("parts")
+  })
+
   it("서버 기수 응답을 화면 Generation 객체로 바꾼다", () => {
     expect(
       toGeneration({
@@ -132,19 +151,45 @@ describe("generationPeriod", () => {
     })
   })
 
-  it("화면 입력을 수정 요청 본문으로 바꿀 때도 시작은 00초, 종료는 59.999초로 보낸다", () => {
+  const updateInfo = {
+    generation: "13",
+    startDate: "2027-03-01",
+    startTime: "09:30",
+    endDate: "2027-08-31",
+    endTime: "23:59",
+  }
+  const updateInfoRequest = {
+    generation: 13,
+    startAt: "2027-03-01T00:30:00Z",
+    endAt: "2027-08-31T14:59:59.999Z",
+  }
+
+  it("기수 정보만 수정하면 시작은 00초, 종료는 59.999초로 보내고 parts를 담지 않는다", () => {
+    expect(toUpdateGenerationRequest({ info: updateInfo })).toEqual(
+      updateInfoRequest,
+    )
+    expect(toUpdateGenerationRequest({ info: updateInfo, parts: [] })).toEqual(
+      updateInfoRequest,
+    )
+  })
+
+  it("파트만 수정하면 기수 번호와 기간 없이 parts만 보낸다", () => {
     expect(
       toUpdateGenerationRequest({
-        generation: "13",
-        startDate: "2027-03-01",
-        startTime: "09:30",
-        endDate: "2027-08-31",
-        endTime: "23:59",
+        parts: [{ partId: "7", name: " Server " }],
+      }),
+    ).toStrictEqual({ parts: [{ partId: 7, name: "Server" }] })
+  })
+
+  it("기수 정보와 파트를 함께 수정하면 한 본문에 담는다", () => {
+    expect(
+      toUpdateGenerationRequest({
+        info: updateInfo,
+        parts: [{ partId: "7", name: "Server" }],
       }),
     ).toEqual({
-      generation: 13,
-      startAt: "2027-03-01T00:30:00Z",
-      endAt: "2027-08-31T14:59:59.999Z",
+      ...updateInfoRequest,
+      parts: [{ partId: 7, name: "Server" }],
     })
   })
 
@@ -157,7 +202,9 @@ describe("generationPeriod", () => {
         endAt: "2027-02-28T14:59:59.999999Z",
         active: false,
         canEdit: true,
+        canEditParts: true,
         canDelete: false,
+        parts: [{ partId: "7", name: "PM" }],
       }),
     ).toEqual({
       id: "12",
@@ -168,7 +215,18 @@ describe("generationPeriod", () => {
       endTime: "23:59",
       active: false,
       canEdit: true,
+      canEditParts: true,
       canDelete: false,
+      parts: [{ partId: "7", name: "PM" }],
     })
+  })
+
+  it("활동 종료 시각(KST 59.999초)에 도달한 기수를 과거 기수로 판별한다", () => {
+    const period = { endDate: "2026-08-31", endTime: "23:59" }
+    const endMs = Date.parse("2026-08-31T14:59:59.999Z")
+
+    expect(isGenerationEnded(period, endMs - 1)).toBe(false)
+    expect(isGenerationEnded(period, endMs)).toBe(true)
+    expect(isGenerationEnded(period, endMs + 60_000)).toBe(true)
   })
 })

@@ -1,7 +1,9 @@
 import {
   type Generation,
+  type GenerationActivityPart,
+  type GenerationCreateInput,
   type GenerationDetail,
-  type GenerationInput,
+  type GenerationUpdateInput,
 } from "./generation.types"
 
 // 기수 목록·생성·상세·수정·삭제 mock (VITE_API_MOCK=true).
@@ -28,6 +30,27 @@ let sampleGenerations: Generation[] = Array.from({ length: 11 }, (_, index) =>
 )
 let createdCount = 0
 
+// 기수별 활동 파트. partId는 서버(Long)처럼 숫자 문자열로 준다
+const SAMPLE_PART_NAMES = ["PM", "Design", "Web", "Android"]
+let createdPartCount = 0
+
+function createSamplePart(name: string): GenerationActivityPart {
+  createdPartCount += 1
+  return { partId: String(createdPartCount), name }
+}
+
+const samplePartsByGisuId = new Map<string, GenerationActivityPart[]>(
+  sampleGenerations.map((item) => [
+    item.id,
+    SAMPLE_PART_NAMES.map(createSamplePart),
+  ]),
+)
+
+// 서버의 RECRUITING-0600(빈 이름, 같은 기수 안의 중복 이름)을 흉내 낸다
+function hasInvalidPartNames(names: readonly string[]): boolean {
+  return names.includes("") || new Set(names).size !== names.length
+}
+
 export class GenerationCreateError extends Error {}
 export class GenerationUpdateError extends Error {}
 // 서버 404 ORGANIZATION-0020(기수 없음)에 해당한다
@@ -46,12 +69,17 @@ export function listMockGenerations(): Generation[] {
   )
 }
 
-export function createMockGeneration(input: GenerationInput): Generation {
-  if (hasGeneration(input.generation))
+export function createMockGeneration(input: GenerationCreateInput): Generation {
+  const { parts = [], ...info } = input
+  if (hasGeneration(info.generation))
     throw new GenerationCreateError("이미 있는 기수예요.")
+  const names = parts.map((name) => name.trim())
+  if (hasInvalidPartNames(names))
+    throw new GenerationCreateError("활동 파트 이름을 확인해주세요.")
   createdCount += 1
-  const created = { ...input, id: `created-${createdCount}` }
+  const created = { ...info, id: `created-${createdCount}` }
   sampleGenerations = [...sampleGenerations, created]
+  samplePartsByGisuId.set(created.id, names.map(createSamplePart))
   return created
 }
 
@@ -59,25 +87,59 @@ export function createMockGeneration(input: GenerationInput): Generation {
 export function getMockGenerationDetail(id: string): GenerationDetail {
   const found = sampleGenerations.find((item) => item.id === id)
   if (!found) throw new GenerationNotFoundError("기수를 찾을 수 없어요.")
-  return { ...found, active: false, canEdit: true, canDelete: true }
+  return {
+    ...found,
+    active: false,
+    canEdit: true,
+    canEditParts: true,
+    canDelete: true,
+    parts: (samplePartsByGisuId.get(id) ?? []).map((part) => ({ ...part })),
+  }
+}
+
+// 파트 이름 변경을 반영한 목록. 한 요청 안에서 두 파트의 이름을 맞바꿀 수 있어 최종 이름으로 검사한다
+function renameSampleParts(
+  id: string,
+  renames: readonly GenerationActivityPart[],
+): GenerationActivityPart[] {
+  const stored = samplePartsByGisuId.get(id) ?? []
+  const storedIds = new Set(stored.map((part) => part.partId))
+  const nameById = new Map(
+    renames.map((part) => [part.partId, part.name.trim()]),
+  )
+  if (renames.some((part) => !storedIds.has(part.partId)))
+    throw new GenerationUpdateError("없는 활동 파트예요.")
+  const renamed = stored.map((part) => ({
+    ...part,
+    name: nameById.get(part.partId) ?? part.name,
+  }))
+  if (
+    nameById.size !== renames.length ||
+    hasInvalidPartNames(renamed.map((part) => part.name))
+  )
+    throw new GenerationUpdateError("활동 파트 이름을 확인해주세요.")
+  return renamed
 }
 
 export function updateMockGeneration(
   id: string,
-  input: GenerationInput,
+  { info, parts }: GenerationUpdateInput,
 ): Generation {
-  if (!sampleGenerations.some((item) => item.id === id))
-    throw new GenerationUpdateError("없는 기수예요.")
-  if (hasGeneration(input.generation, id))
+  const found = sampleGenerations.find((item) => item.id === id)
+  if (!found) throw new GenerationUpdateError("없는 기수예요.")
+  if (info && hasGeneration(info.generation, id))
     throw new GenerationUpdateError("이미 있는 기수예요.")
-  const updated = { ...input, id }
+  // 서버처럼 하나라도 거절되면 아무것도 바꾸지 않도록 검사를 모두 마친 뒤 반영한다
+  const renamed = parts ? renameSampleParts(id, parts) : undefined
+  const updated = info ? { ...info, id } : found
   sampleGenerations = sampleGenerations.map((item) =>
     item.id === id ? updated : item,
   )
+  if (renamed) samplePartsByGisuId.set(id, renamed)
   return updated
 }
 
-// 되돌리기는 삭제 요청을 늦춰 보내는 방식(generationDeleteQueue.ts)이라 복구 mock은 두지 않는다
 export function removeMockGeneration(id: string): void {
   sampleGenerations = sampleGenerations.filter((item) => item.id !== id)
+  samplePartsByGisuId.delete(id)
 }

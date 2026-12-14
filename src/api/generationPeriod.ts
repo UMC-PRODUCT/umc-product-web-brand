@@ -1,8 +1,9 @@
 import {
   type CreateRecruitingGisuV2Request,
   type Generation,
+  type GenerationCreateInput,
   type GenerationDetail,
-  type GenerationInput,
+  type GenerationUpdateInput,
   type RecruitingGisuDetailV2Response,
   type RecruitingGisuV2Response,
   type UpdateRecruitingGisuV2Request,
@@ -41,25 +42,39 @@ export function fromIsoToKst(iso: string): { date: string; time: string } {
 }
 
 export function toCreateGenerationRequest(
-  input: GenerationInput,
+  input: GenerationCreateInput,
 ): CreateRecruitingGisuV2Request {
-  return {
+  const request: CreateRecruitingGisuV2Request = {
     generation: Number(input.generation),
     startAt: toKstIsoString(input.startDate, input.startTime, "start"),
     // 기존 서버 데이터의 종료 시각(분의 마지막 순간)과 맞춘다
     endAt: toKstIsoString(input.endDate, input.endTime, "end"),
   }
+  if (input.parts && input.parts.length > 0) {
+    request.parts = input.parts.map((name) => ({ name: name.trim() }))
+  }
+  return request
 }
 
-// 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다
-export function toUpdateGenerationRequest(
-  input: GenerationInput,
-): UpdateRecruitingGisuV2Request {
-  return {
-    generation: Number(input.generation),
-    startAt: toKstIsoString(input.startDate, input.startTime, "start"),
-    endAt: toKstIsoString(input.endDate, input.endTime, "end"),
+// 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다.
+// 운영 중인 기수는 기수 정보 칸이 하나라도 있으면 서버가 거절하므로 info가 있을 때만 담는다
+export function toUpdateGenerationRequest({
+  info,
+  parts,
+}: GenerationUpdateInput): UpdateRecruitingGisuV2Request {
+  const request: UpdateRecruitingGisuV2Request = {}
+  if (info) {
+    request.generation = Number(info.generation)
+    request.startAt = toKstIsoString(info.startDate, info.startTime, "start")
+    request.endAt = toKstIsoString(info.endDate, info.endTime, "end")
   }
+  if (parts && parts.length > 0) {
+    request.parts = parts.map(({ partId, name }) => ({
+      partId: Number(partId),
+      name: name.trim(),
+    }))
+  }
+  return request
 }
 
 export function toGeneration(response: RecruitingGisuV2Response): Generation {
@@ -82,6 +97,20 @@ export function toGenerationDetail(
     ...toGeneration(response),
     active: response.active,
     canEdit: response.canEdit,
+    canEditParts: response.canEditParts,
     canDelete: response.canDelete,
+    parts: response.parts.map(({ partId, name }) => ({ partId, name })),
   }
+}
+
+// 활동 종료 시각에 도달한 기수(과거 기수)인지 판별한다.
+// 서버 삭제 제한(#1668)과 같은 기준(now >= endAt)을 쓴다
+export function isGenerationEnded(
+  period: Pick<Generation, "endDate" | "endTime">,
+  nowMs = Date.now(),
+): boolean {
+  const endMs = Date.parse(
+    toKstIsoString(period.endDate, period.endTime, "end"),
+  )
+  return !Number.isNaN(endMs) && nowMs >= endMs
 }

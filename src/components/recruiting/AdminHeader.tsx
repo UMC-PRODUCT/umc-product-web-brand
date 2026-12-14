@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
 import {
+  HeaderActionButton,
   HeaderDesktop,
   HeaderHomeLink,
   HeaderProfileMenu,
@@ -19,7 +20,7 @@ interface AdminHeaderProps {
   viewer: Viewer
 }
 
-// Figma Web/Header/Desktop (Mode=Light, Login Status=Logged In, Show CTA Button=False)
+// Figma Web/Header/Desktop (Mode=Light), Logged In (Show CTA Button=False): 문의사항 + 프로필 메뉴
 export function AdminHeader({ viewer }: AdminHeaderProps) {
   const pathname = useLocation({ select: (location) => location.pathname })
   // 진입 가드가 이미 받아 둔 캐시를 쓴다
@@ -27,7 +28,13 @@ export function AdminHeader({ viewer }: AdminHeaderProps) {
 
   return (
     <HeaderDesktop
-      actions={me && <AdminProfileMenu me={me} viewer={viewer} />}
+      actions={
+        <>
+          {/* 문의사항 이동 경로 미정 */}
+          <HeaderActionButton disabled>문의사항</HeaderActionButton>
+          {me && <AdminProfileMenu me={me} viewer={viewer} />}
+        </>
+      }
       currentPath={pathname}
       // 리크루팅 로고("UMC RECRUITING 11TH")와 로고를 눌렀을 때 갈 곳은 미정. 정해질 때까지 기본 로고를 쓴다
       logo={<HeaderHomeLink href="/recruiting/manage" />}

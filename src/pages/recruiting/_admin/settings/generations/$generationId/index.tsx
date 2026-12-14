@@ -11,12 +11,12 @@ import {
   getLastGeneration,
   selectGenerationDetailRoleId,
 } from "@/api/generation.queries"
-import { type GenerationDetail } from "@/api/generation.types"
 import {
-  cancelGenerationDelete,
-  GENERATION_UNDO_DELETE_DELAY_MS,
-  scheduleGenerationDelete,
-} from "@/api/generationDeleteQueue"
+  type Generation,
+  type GenerationDetail,
+  type GenerationUpdateInput,
+} from "@/api/generation.types"
+import { isGenerationEnded } from "@/api/generationPeriod"
 import { myInfoQuery } from "@/api/member.queries"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
@@ -99,66 +99,59 @@ function GenerationPage() {
     queryClient.invalidateQueries({ queryKey: generationKeys.all })
 
   // SUPER_ADMIN, HQ_LEAD만 편집 메뉴를 갖는다 (permission.ts의 generations 표).
-  // 그 안에서 운영 중인 기수(수정 불가)와 활동이 끝난 기수(삭제 불가)는 서버가 막는다
+  // 활동이 종료된 과거 기수는 SUPER_ADMIN·HQ_LEAD도 조회만 할 수 있다 (Figma 2599:144174).
+  // 그 밖의 운영 중인 기수(정보 수정 불가)와 삭제 제한은 서버 응답을 따른다
   const hasEditRole = getSettingsAccess(viewer, "generations") === "edit"
-  const canEdit = detail ? hasEditRole && detail.canEdit : false
-  const canDelete = detail ? hasEditRole && detail.canDelete : false
+  const isEnded = detail ? isGenerationEnded(detail) : false
+  const canEdit = detail ? hasEditRole && !isEnded && detail.canEdit : false
+  const canEditParts = detail
+    ? hasEditRole && !isEnded && detail.canEditParts
+    : false
+  const canDelete = detail ? hasEditRole && !isEnded && detail.canDelete : false
+  // 운영 중인 기수는 정보를 못 고쳐도 파트 이름은 고칠 수 있다
+  const canEditAny =
+    canEdit || (canEditParts && (detail?.parts.length ?? 0) > 0)
   const description = detail
-    ? getDescription(canEdit, canDelete)
+    ? getDescription(canEditAny, canDelete)
     : getDescription(hasEditRole, hasEditRole)
   const titleGeneration = detail?.generation ?? generation
 
-  const saveGeneration = async (values: GenerationFormValues) => {
-    await generationApi.update(generationId, challengerRoleId ?? null, values)
+  const saveGeneration = async (input: GenerationUpdateInput) => {
+    await generationApi.update(generationId, challengerRoleId ?? null, input)
     await refreshGenerations()
   }
 
   const removeGeneration = async () => {
-    const roleId = challengerRoleId ?? null
-    let undoToastId: string | undefined
-    // 서버에 복구 API가 없어 되돌리기 토스트가 떠 있는 동안 삭제 요청을 미룬다
-    scheduleGenerationDelete({
-      gisuId: generationId,
-      onCommit: async () => {
-        // 마우스를 올려 토스트가 더 오래 떠 있어도 요청을 보낸 뒤에는 되돌리기를 내린다
-        if (undoToastId !== undefined) toast.close(undoToastId)
-        await generationApi.remove(generationId, roleId)
-        await refreshGenerations()
-      },
-      onError: (deleteError) => {
-        toast.show({
-          message: getActionErrorMessage(
-            deleteError,
-            GENERATION_DELETE_FAILED_MESSAGE,
-          ),
-          color: "error",
-          icon: <WarningIcon weight="fill" />,
-          width: GENERATION_TOAST_WIDTH,
-        })
-        void refreshGenerations()
-      },
-    })
-    // Figma 4-1. 삭제하기 클릭시 _ Toast: Toast Bottom Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
-    undoToastId = toast.show({
-      message: GENERATION_DELETED_MESSAGE,
-      color: "error",
-      icon: <CheckCircleIcon weight="fill" />,
-      duration: GENERATION_UNDO_DELETE_DELAY_MS,
-      action: {
-        label: "되돌리기",
-        onClick: () => {
-          // 삭제 요청을 보내기 전이면 취소하고 보던 기수 관리 화면으로 돌아온다
-          if (cancelGenerationDelete(generationId)) {
-            void navigate({
-              to: "/recruiting/settings/generations/$generationId",
-              params: { generationId },
-            })
-          }
-        },
-      },
-      width: GENERATION_TOAST_WIDTH,
-    })
-    await navigate({ to: GENERATION_LIST_PATH })
+    try {
+      await generationApi.remove(generationId, challengerRoleId ?? null)
+      // 삭제한 기수의 상세 캐시를 비우고 목록 캐시에서도 즉시 빼서 재조회 전에 지운 카드가 보이지 않게 한다
+      queryClient.removeQueries({
+        queryKey: generationKeys.detail(generationId, challengerRoleId),
+      })
+      queryClient.setQueriesData<Generation[]>(
+        { queryKey: [...generationKeys.all, "list"] },
+        (old) => old?.filter((item) => item.id !== generationId),
+      )
+      // Figma 1788:115752 4-1. 삭제하기 클릭시 _ Toast: Toast Bottom Type=Error, 채운 체크 아이콘, 닫기 버튼
+      toast.show({
+        message: GENERATION_DELETED_MESSAGE,
+        color: "error",
+        icon: <CheckCircleIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
+      await navigate({ to: GENERATION_LIST_PATH })
+      await refreshGenerations()
+    } catch (deleteError) {
+      toast.show({
+        message: getActionErrorMessage(
+          deleteError,
+          GENERATION_DELETE_FAILED_MESSAGE,
+        ),
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
+    }
   }
 
   const renderBody = () => {
@@ -215,7 +208,7 @@ function GenerationPage() {
     }
     return (
       // 기수 번호를 바꿔 저장한 뒤 상세·목록이 다시 조회돼도 폼을 다시 마운트하지 않아야
-      // 서버로 보내지 않는 활동 파트 입력이 남는다 (#262).
+      // 입력 중인 값이 남는다.
       // 재조회가 5xx·네트워크 오류로 실패해도 같은 트리 구조 안에서 폼을 유지한다
       <>
         {isError && (
@@ -240,6 +233,8 @@ function GenerationPage() {
         <GenerationInfoForm
           canDelete={canDelete}
           canEdit={canEdit}
+          canEditParts={canEditParts}
+          initialParts={detail.parts}
           initialValues={toFormValues(detail)}
           key={generationId}
           lastGeneration={generations ? getLastGeneration(generations) : ""}

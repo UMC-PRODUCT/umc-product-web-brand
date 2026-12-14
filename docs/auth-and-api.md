@@ -395,8 +395,9 @@ const { data, isPending, isError } = useGenerationList()
 ```
 
 - 기수 목록·생성 API는 `/recruiting/admin/gisus`를 쓰며, 활성 기수의 직책 ID(`selectGenerationListRoleId(me)`)를 `challengerRoleId` 쿼리로 넘깁니다. 슈퍼 관리자(`null`)는 쿼리를 붙이지 않습니다.
-- 기수 관리 화면의 상세 조회·수정·삭제는 `/recruiting/admin/gisus/{gisuId}`를 쓰고, 직책 ID는 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다. 대상 기수의 직책을 먼저 쓰고, 없으면 총괄·부총괄 직책으로 대신합니다. 수정·삭제 버튼은 상세 응답의 `canEdit`·`canDelete`를 따릅니다.
-- 서버에 기수 복구 API가 없어서, 삭제는 "되돌리기" 토스트가 떠 있는 6초 동안 `DELETE` 요청을 미뤘다가 보냅니다(`src/api/generationDeleteQueue.ts`). 그동안 기수 목록은 그 기수를 숨깁니다.
+- 기수 관리 화면의 상세 조회·수정·삭제는 `/recruiting/admin/gisus/{gisuId}`를 쓰고, 직책 ID는 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다. 대상 기수의 직책을 먼저 쓰고, 없으면 총괄·부총괄 직책으로 대신합니다. 수정·삭제 버튼은 상세 응답의 `canEdit`·`canEditParts`·`canDelete`를 따르며, 활동이 종료된 과거 기수(`now >= endAt`)는 `SUPER_ADMIN`·`HQ_LEAD`도 읽기 전용으로 보여 줍니다.
+- 활동 파트는 기수를 만들 때 `parts: [{ name }]`으로 함께 등록하고, 상세 응답의 `parts`(등록 순서, 없으면 `[]`)로 받습니다. 파트 이름 수정 가능 여부는 `canEditParts`를 따르며, 수정 화면에서 파트를 더하거나 지우는 API는 없습니다. `PATCH`에서는 기수 정보(`generation`·`startAt`·`endAt`) 중 하나라도 바뀌면 세 값을 함께 보내고, 활동 파트는 이름이 바뀐 파트만 `parts: [{ partId, name }]`로 담습니다. 운영 중인 기수는 `canEdit: false`, `canEditParts: true`라서 `parts: [{ partId, name }]`만 보내야 합니다. `generation`·`startAt`·`endAt`가 하나라도 있으면 `409 ORGANIZATION-0101`로 거절됩니다. 빈 이름과 중복 이름은 `400 RECRUITING-0600`입니다.
+- 기수 삭제는 확인 모달에서 확인하면 즉시 `DELETE` 요청을 보내고, 성공 시 목록으로 이동해 닫기 버튼이 있는 삭제 완료 토스트를 띄웁니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보, 기수 목록)만 `src/api/<도메인>.queries.ts`에 둡니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 

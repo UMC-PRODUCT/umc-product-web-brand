@@ -20,6 +20,8 @@ export interface GenerationPartsCardProps {
   invalidPartKeys: ReadonlySet<string>
   requiredErrorId: string
   readOnly: boolean
+  // false면 이름만 고칠 수 있다. 서버에 만든 기수의 파트를 더하거나 지우는 API가 없다
+  canAddRemove?: boolean
   onAdd: () => void
   onChange: (key: string, name: string) => void
   onRemove: (key: string) => void
@@ -31,6 +33,7 @@ export function GenerationPartsCard({
   invalidPartKeys,
   requiredErrorId,
   readOnly,
+  canAddRemove = true,
   onAdd,
   onChange,
   onRemove,
@@ -93,7 +96,7 @@ export function GenerationPartsCard({
         <Button
           className="shrink-0"
           color="white"
-          disabled={readOnly}
+          disabled={readOnly || !canAddRemove}
           leadingIcon={<AddIcon />}
           onClick={handleAdd}
           ref={addButtonRef}
@@ -151,7 +154,7 @@ export function GenerationPartsCard({
                   <IconButton
                     aria-label={`파트 ${number} 삭제`}
                     color="white"
-                    disabled={readOnly || parts.length === 1}
+                    disabled={readOnly || !canAddRemove || parts.length === 1}
                     icon={<TrashIcon />}
                     onClick={() => handleRemove(part.key, index)}
                     size="sm"

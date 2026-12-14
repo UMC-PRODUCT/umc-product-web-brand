@@ -112,6 +112,33 @@ describe("generationApi", () => {
     })
   })
 
+  it("활동 파트를 생성 본문에 담고, parts가 붙은 응답은 기수 값만 돌려준다", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
+          active: false,
+          parts: [{ partId: "1", name: "PM" }],
+        },
+      },
+    })
+
+    const created = await generationApi.create("157", {
+      ...createInput,
+      parts: ["PM"],
+    })
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus",
+      expect.objectContaining({ parts: [{ name: "PM" }] }),
+      { params: { challengerRoleId: "157" } },
+    )
+    expect(created).toEqual({ id: "12", ...createInput })
+  })
+
   it("역할 id가 없으면 기수 생성도 쿼리 없이 요청한다", async () => {
     vi.mocked(api.post).mockResolvedValue({
       data: {
@@ -148,7 +175,9 @@ describe("generationApi", () => {
           endAt: "2026-08-31T14:59:59.999999Z",
           active: true,
           canEdit: false,
+          canEditParts: true,
           canDelete: true,
+          parts: [{ partId: "7", name: "PM" }],
         },
       },
     })
@@ -167,7 +196,9 @@ describe("generationApi", () => {
       endTime: "23:59",
       active: true,
       canEdit: false,
+      canEditParts: true,
       canDelete: true,
+      parts: [{ partId: "7", name: "PM" }],
     })
   })
 
@@ -181,7 +212,9 @@ describe("generationApi", () => {
           endAt: "2026-08-31T14:59:59.999999Z",
           active: false,
           canEdit: true,
+          canEditParts: true,
           canDelete: true,
+          parts: [],
         },
       },
     })
@@ -204,7 +237,9 @@ describe("generationApi", () => {
       },
     })
 
-    const updated = await generationApi.update("12", "157", createInput)
+    const updated = await generationApi.update("12", "157", {
+      info: createInput,
+    })
 
     expect(api.patch).toHaveBeenCalledWith(
       "/recruiting/admin/gisus/12",
@@ -231,13 +266,47 @@ describe("generationApi", () => {
       },
     })
 
-    await generationApi.update("12", null, createInput)
+    await generationApi.update("12", null, { info: createInput })
 
     expect(api.patch).toHaveBeenCalledWith(
       "/recruiting/admin/gisus/12",
       expect.objectContaining({ generation: 12 }),
       {},
     )
+  })
+
+  it.each([
+    [
+      "파트만",
+      { parts: [{ partId: "7", name: "Server" }] },
+      { parts: [{ partId: 7, name: "Server" }] },
+    ],
+    [
+      "기수 정보와 파트를 함께",
+      { info: createInput, parts: [{ partId: "7", name: "Server" }] },
+      {
+        generation: 12,
+        startAt: "2026-08-31T15:00:00Z",
+        endAt: "2027-02-28T14:59:59.999Z",
+        parts: [{ partId: 7, name: "Server" }],
+      },
+    ],
+  ])("%s 수정하면 담은 값만 PATCH한다", async (_label, input, body) => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: {
+        result: {
+          gisuId: "12",
+          generation: "12",
+          startAt: "2026-08-31T15:00:00Z",
+          endAt: "2027-02-28T14:59:59.999Z",
+          active: true,
+        },
+      },
+    })
+
+    await generationApi.update("12", "157", input)
+
+    expect(vi.mocked(api.patch).mock.calls[0]?.[1]).toStrictEqual(body)
   })
 
   it("기수 삭제는 역할 id 쿼리가 있으면 붙이고 없으면 빼서 DELETE한다", async () => {

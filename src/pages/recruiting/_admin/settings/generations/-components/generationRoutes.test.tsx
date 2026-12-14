@@ -17,10 +17,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { generationApi } from "@/api/generation.api"
 import { type Generation, type GenerationDetail } from "@/api/generation.types"
-import {
-  GENERATION_UNDO_DELETE_DELAY_MS,
-  resetGenerationDeleteQueue,
-} from "@/api/generationDeleteQueue"
 import { memberApi } from "@/api/member.api"
 import { type MyInfo } from "@/api/member.types"
 import { type RecruitingRole } from "@/pages/recruiting/-permission/roles"
@@ -61,9 +57,9 @@ const LIST_PATH = "/recruiting/settings/generations"
 const ELEVENTH: Generation = {
   id: "11",
   generation: "11",
-  startDate: "2026-03-01",
+  startDate: "2099-03-01",
   startTime: "00:00",
-  endDate: "2026-08-31",
+  endDate: "2099-08-31",
   endTime: "23:59",
 }
 
@@ -77,7 +73,9 @@ function toDetail(
     ...generation,
     active: false,
     canEdit: true,
+    canEditParts: true,
     canDelete: true,
+    parts: [{ partId: "1", name: "PM" }],
     ...overrides,
   }
 }
@@ -162,9 +160,6 @@ beforeAll(() => {
 
 afterEach(() => {
   viewerRole.current = "HQ_LEAD"
-  // 삭제 예약은 모듈에 남으므로 테스트마다 비운다
-  act(() => resetGenerationDeleteQueue())
-  vi.useRealTimers()
   vi.resetAllMocks()
   vi.spyOn(window, "scrollTo").mockImplementation(() => {})
 })
@@ -219,6 +214,46 @@ describe("새 기수 생성 화면", () => {
     expect(
       screen.queryByRole("heading", { name: "새 기수 생성" }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe("새 기수 생성 요청", () => {
+  it("입력한 활동 파트를 기수 값과 함께 생성 API에 넘긴다", async () => {
+    vi.mocked(generationApi.create).mockResolvedValue({
+      ...ELEVENTH,
+      id: "12",
+      generation: "12",
+    })
+    const router = await renderAt(`${LIST_PATH}/new`, "HQ_LEAD")
+    const type = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole("textbox", { name }), {
+        target: { value },
+      })
+
+    await screen.findByRole("textbox", { name: "기수" })
+    type("기수", "12")
+    type("시작 날짜", "20260901")
+    type("시작 시간", "0000")
+    type("종료 날짜", "20270228")
+    type("종료 시간", "2359")
+    type("파트 01 이름", "PM")
+    type("파트 02 이름", "Design")
+    type("파트 03 이름", " Web ")
+    type("파트 04 이름", "Android")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(generationApi.create).toHaveBeenCalledWith("101", {
+        generation: "12",
+        startDate: "2026-09-01",
+        startTime: "00:00",
+        endDate: "2027-02-28",
+        endTime: "23:59",
+        parts: ["PM", "Design", "Web", "Android"],
+      }),
+    )
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
   })
 })
 
@@ -317,7 +352,11 @@ describe("기수 관리 화면 조회", () => {
       endTime: "23:59",
     }
     vi.mocked(generationApi.detail).mockResolvedValue(
-      toDetail(tenth, { canEdit: false, canDelete: false }),
+      toDetail(tenth, {
+        canEdit: false,
+        canEditParts: false,
+        canDelete: false,
+      }),
     )
 
     await renderAt(`${LIST_PATH}/10`, "HQ_LEAD")
@@ -337,12 +376,13 @@ describe("기수 관리 화면 조회", () => {
     ).toBeInTheDocument()
   })
 
-  it("운영 중인 기수(수정 불가, 삭제 가능)는 기수 삭제 버튼만 보여 준다", async () => {
+  it("파트가 없는 운영 중인 기수(정보 수정 불가, 삭제 가능)는 기수 삭제 버튼만 보여 준다", async () => {
     vi.mocked(generationApi.detail).mockResolvedValue(
       toDetail(ELEVENTH, {
         active: true,
         canEdit: false,
         canDelete: true,
+        parts: [],
       }),
     )
 
@@ -369,68 +409,136 @@ describe("기수 관리 화면 조회", () => {
       screen.queryByRole("button", { name: "기수 삭제" }),
     ).not.toBeInTheDocument()
   })
+
+  it.each(["SUPER_ADMIN", "HQ_LEAD"] as const)(
+    "활동이 종료된 과거 기수는 %s라도 수정·삭제 없이 조회만 할 수 있다",
+    async (role) => {
+      const past: Generation = {
+        id: "10",
+        generation: "10",
+        startDate: "2020-03-01",
+        startTime: "00:00",
+        endDate: "2020-08-31",
+        endTime: "23:59",
+      }
+      vi.mocked(generationApi.detail).mockResolvedValue(
+        toDetail(past, {
+          active: false,
+          canEdit: true,
+          canEditParts: true,
+          canDelete: true,
+        }),
+      )
+
+      await renderAt(`${LIST_PATH}/10`, role)
+
+      expect(
+        await screen.findByRole("textbox", { name: "기수" }),
+      ).toHaveAttribute("readonly")
+      expect(
+        screen.getByRole("textbox", { name: "파트 01 이름" }),
+      ).toHaveAttribute("readonly")
+      for (const name of ["기수 삭제", "초기화", "저장"]) {
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+      }
+      expect(
+        screen.getByText("생성된 기수의 정보를 확인할 수 있어요."),
+      ).toBeInTheDocument()
+    },
+  )
 })
 
 describe("기수 관리 화면 수정", () => {
-  it("파트를 추가·입력하고 기수 번호를 바꿔 저장해 목록이 갱신돼도 파트 입력이 남는다", async () => {
-    let generations = [...SAMPLE_GENERATIONS]
-    vi.mocked(generationApi.detail).mockImplementation(async (gisuId) =>
-      toDetail(generations.find((item) => item.id === gisuId) ?? ELEVENTH),
+  const change = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name }), {
+      target: { value },
+    })
+  const save = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+  }
+  const partField = () => screen.getByRole("textbox", { name: "파트 01 이름" })
+
+  it("운영 중인 기수는 등록된 파트를 보여 주고 바꾼 파트 이름만 저장한다", async () => {
+    let parts = [{ partId: "1", name: "PM" }]
+    vi.mocked(generationApi.detail).mockImplementation(async () =>
+      toDetail(ELEVENTH, { active: true, canEdit: false, parts }),
     )
-    vi.mocked(generationApi.update).mockImplementation(
-      async (id, _roleId, input) => {
-        const updated = { id, ...input }
-        generations = generations.map((item) =>
-          item.id === id ? updated : item,
-        )
-        return updated
-      },
+    vi.mocked(generationApi.update).mockImplementation(async () => {
+      parts = [{ partId: "1", name: "Server" }]
+      return ELEVENTH
+    })
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    expect(
+      await screen.findByRole("textbox", { name: "파트 01 이름" }),
+    ).toHaveValue("PM")
+    expect(
+      screen.getByText(
+        "생성된 기수의 정보를 확인하고 수정하거나 삭제할 수 있어요.",
+      ),
+    ).toBeInTheDocument()
+
+    change("파트 01 이름", "Server")
+    await save()
+
+    await waitFor(() =>
+      expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
+        parts: [{ partId: "1", name: "Server" }],
+      }),
     )
+    expect(partField()).toHaveValue("Server")
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("기수 번호와 파트 이름을 함께 저장해 상세·목록이 다시 조회돼도 바꾼 파트가 남는다", async () => {
+    let saved: Generation = ELEVENTH
+    let parts = [{ partId: "1", name: "PM" }]
+    vi.mocked(generationApi.detail).mockImplementation(async () =>
+      toDetail(saved, { parts }),
+    )
+    vi.mocked(generationApi.update).mockImplementation(async () => {
+      saved = { ...ELEVENTH, generation: "12" }
+      parts = [{ partId: "1", name: "Server" }]
+      return saved
+    })
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
     expect(
       await screen.findByText("현재 마지막 기수는 11기예요."),
     ).toBeInTheDocument()
-    vi.mocked(generationApi.list).mockImplementation(async () => [
-      ...generations,
-    ])
+    vi.mocked(generationApi.list).mockImplementation(async () => [saved])
 
-    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
-      target: { value: "PM" },
-    })
-    fireEvent.change(screen.getByRole("textbox", { name: "기수" }), {
-      target: { value: "12" },
-    })
-
-    fireEvent.click(screen.getByRole("button", { name: "저장" }))
-    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+    change("파트 01 이름", "Server")
+    change("기수", "12")
+    await save()
 
     await waitFor(() =>
       expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
-        generation: "12",
-        startDate: "2026-03-01",
-        startTime: "00:00",
-        endDate: "2026-08-31",
-        endTime: "23:59",
+        info: {
+          generation: "12",
+          startDate: "2099-03-01",
+          startTime: "00:00",
+          endDate: "2099-08-31",
+          endTime: "23:59",
+        },
+        parts: [{ partId: "1", name: "Server" }],
       }),
     )
-    // 상세·목록이 다시 조회되어 제목의 기수 번호가 바뀌어도 폼이 다시 마운트되지 않아 파트가 유지된다
     expect(
       await screen.findByRole("heading", { name: "12기" }),
     ).toBeInTheDocument()
-    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
-      "PM",
-    )
+    expect(partField()).toHaveValue("Server")
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
   })
 
   it("저장 후 상세 재조회가 5xx로 실패해도 폼과 파트 입력을 유지하고, 다시 시도로 복구한다", async () => {
     const updated: Generation = { ...ELEVENTH, generation: "12" }
+    const parts = [{ partId: "1", name: "Server" }]
     vi.mocked(generationApi.detail)
       .mockResolvedValueOnce(toDetail(ELEVENTH))
       .mockRejectedValueOnce(serverError(500, "Internal Server Error"))
-      .mockResolvedValueOnce(toDetail(updated))
+      .mockResolvedValueOnce(toDetail(updated, { parts }))
     vi.mocked(generationApi.update).mockResolvedValue(updated)
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
@@ -438,24 +546,15 @@ describe("기수 관리 화면 수정", () => {
       "11",
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "추가하기" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
-      target: { value: "PM" },
-    })
-    fireEvent.change(screen.getByRole("textbox", { name: "기수" }), {
-      target: { value: "12" },
-    })
-
-    fireEvent.click(screen.getByRole("button", { name: "저장" }))
-    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+    change("파트 01 이름", "Server")
+    change("기수", "12")
+    await save()
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "최신 기수 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
     )
     // 재조회 실패 중에도 폼이 언마운트되지 않아 입력한 파트가 남는다
-    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
-      "PM",
-    )
+    expect(partField()).toHaveValue("Server")
 
     fireEvent.click(screen.getByRole("button", { name: "다시 시도" }))
 
@@ -463,9 +562,7 @@ describe("기수 관리 화면 수정", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     )
     expect(screen.getByRole("heading", { name: "12기" })).toBeInTheDocument()
-    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
-      "PM",
-    )
+    expect(partField()).toHaveValue("Server")
   })
 
   it.each([
@@ -509,71 +606,73 @@ describe("기수 관리 화면 삭제", () => {
     endTime: "23:59",
   }
 
-  // 삭제하기를 누르면 목록으로 이동하고, 삭제 예약 중인 11기는 목록에서 숨긴다
-  async function deleteEleventh() {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+  it("삭제하기를 누르면 즉시 삭제 요청을 보내고 되돌리기 없는 토스트와 함께 목록으로 이동한다", async () => {
+    vi.mocked(generationApi.remove).mockImplementation(async () => {
+      vi.mocked(generationApi.list).mockResolvedValue([TENTH])
+    })
     const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
-    vi.mocked(generationApi.list).mockResolvedValue([
-      ...SAMPLE_GENERATIONS,
-      TENTH,
-    ])
 
     fireEvent.click(await screen.findByRole("button", { name: "기수 삭제" }))
     fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
-    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
-    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
-    expect(await toastText("기수가 삭제되었어요.")).toBeVisible()
-    return router
-  }
-
-  it("되돌리기를 누르면 삭제 요청을 보내지 않고 기수 관리 화면으로 돌아온다", async () => {
-    const router = await deleteEleventh()
-
-    const deletedToast = (await toastText("기수가 삭제되었어요.")).closest(
-      ".umc-toast",
-    ) as HTMLElement
-    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 버튼을 찾는다
-    fireEvent.click(within(deletedToast).getByText("되돌리기"))
-
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`${LIST_PATH}/11`),
-    )
-    await act(() =>
-      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
-    )
-    expect(generationApi.remove).not.toHaveBeenCalled()
-  })
-
-  it("되돌리지 않으면 토스트 시간이 지난 뒤 삭제 요청을 보낸다", async () => {
-    vi.mocked(generationApi.remove).mockImplementation(async () => {
-      vi.mocked(generationApi.list).mockResolvedValue([TENTH])
-    })
-    await deleteEleventh()
-
-    expect(generationApi.remove).not.toHaveBeenCalled()
-    await act(() =>
-      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
-    )
-
     await waitFor(() =>
       expect(generationApi.remove).toHaveBeenCalledWith("11", "101"),
     )
-    expect(screen.getByText("UMC 10기")).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
+    const deletedToast = (await toastText("기수가 삭제되었어요.")).closest(
+      ".umc-toast",
+    ) as HTMLElement
+    expect(deletedToast).toBeVisible()
+    expect(within(deletedToast).queryByText("되돌리기")).not.toBeInTheDocument()
+    // error 토스트는 aria-hidden으로 닫기 버튼의 접근성 이름이 비어 속성으로 확인한다
+    expect(
+      deletedToast.querySelector('button[aria-label="닫기"]'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
+    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+    // 삭제한 기수의 상세를 다시 조회해 404를 내지 않는다
+    expect(generationApi.detail).toHaveBeenCalledTimes(1)
+  })
+
+  it("삭제 후 목록 재조회가 늦게 끝나도 목록 화면에 삭제한 기수 카드가 보이지 않는다", async () => {
+    let resolveRefetch: (list: Generation[]) => void = () => {}
+    vi.mocked(generationApi.remove).mockImplementation(async () => {
+      vi.mocked(generationApi.list).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveRefetch = resolve
+          }),
+      )
+    })
+
+    const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    // 기존 목록 캐시([ELEVENTH])가 채워진 상태에서 삭제를 시작한다
+    expect(
+      await screen.findByText("현재 마지막 기수는 11기예요."),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
+    // 재조회 응답 전에도 캐시에서 지워져 삭제한 기수 카드가 보이지 않아야 한다
+    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+
+    await act(async () => resolveRefetch([TENTH]))
+    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
     expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
   })
 
-  it("삭제 요청이 거절되면 서버 문구를 토스트로 알리고 목록에 기수를 다시 보여 준다", async () => {
+  it("삭제 요청이 거절되면 서버 문구를 토스트로 알리고 기수 관리 화면에 머문다", async () => {
     const message = "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요."
     vi.mocked(generationApi.remove).mockRejectedValue(serverError(409, message))
-    await deleteEleventh()
+    const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
 
-    await act(() =>
-      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
-    )
+    fireEvent.click(await screen.findByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
 
     expect(await toastText(message)).toBeVisible()
-    expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`${LIST_PATH}/11`)
+    expect(screen.getByRole("textbox", { name: "기수" })).toHaveValue("11")
   })
 })
