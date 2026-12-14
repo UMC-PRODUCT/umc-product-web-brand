@@ -648,7 +648,8 @@ function DateTimeInputs({
       <BoxInput
         {...dateProps}
         aria-label={dateLabel}
-        fieldClassName="w-[155px] rounded-r-none"
+        // Figma 날짜 칸 167px. placeholder "YYYY-MM-DD"(약 100px)가 잘리지 않도록 1px 여유를 둔다
+        fieldClassName="w-[168px] rounded-r-none"
         invalid={dateProps.invalid || invalidPeriod}
         leading={leading}
         placeholder="YYYY-MM-DD"
