@@ -76,8 +76,6 @@ export const GENERATION_CREATE_FAILED_MESSAGE =
 
 interface GenerationInfoFormBaseProps {
   initialValues: GenerationFormValues
-  // 기수 입력칸 아래 안내에 쓰는 마지막 기수 번호. 모르면 빈 문자열이고 안내를 숨긴다
-  lastGeneration: string
 }
 
 // 기수 관리: 기수 삭제, 초기화, 저장
@@ -99,6 +97,9 @@ interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
 // 새 기수 생성: 취소, 기수 생성. 생성에 성공한 뒤의 이동과 토스트는 화면이 맡는다
 interface GenerationCreateFormProps extends GenerationInfoFormBaseProps {
   mode: "create"
+  // 기수 입력칸 아래 안내에 쓰는 마지막 기수 번호. 모르면 빈 문자열이고 안내를 숨긴다.
+  // 내게 보이는 기수 목록으로 계산하므로, 전체 기수를 보는 생성 화면에서만 받는다
+  lastGeneration: string
   onCreate: (input: GenerationCreateInput) => Promise<void>
   onCancel: () => void
 }
@@ -116,8 +117,9 @@ const MASKS = {
 
 // Figma (중앙) 설정-기수 관리, 설정-기수 설정 / 2. 새 기수 버튼 클릭시: 01 기수 정보 카드와 아래 버튼 줄
 export function GenerationInfoForm(props: GenerationInfoFormProps) {
-  const { initialValues, lastGeneration } = props
+  const { initialValues } = props
   const isCreate = props.mode === "create"
+  const lastGeneration = props.mode === "create" ? props.lastGeneration : ""
   const canEditInfo = isCreate || props.canEdit
   const canEditParts = isCreate || (props.canEditParts ?? props.canEdit)
   const canDelete = !isCreate && (props.canDelete ?? props.canEdit)
