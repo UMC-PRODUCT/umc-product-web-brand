@@ -15,6 +15,7 @@ import {
   type GenerationDetail,
   type GenerationUpdateInput,
 } from "@/api/generation.types"
+import { isGenerationEnded } from "@/api/generationPeriod"
 import { myInfoQuery } from "@/api/member.queries"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
@@ -97,11 +98,15 @@ function GenerationPage() {
     queryClient.invalidateQueries({ queryKey: generationKeys.all })
 
   // SUPER_ADMIN, HQ_LEAD만 편집 메뉴를 갖는다 (permission.ts의 generations 표).
-  // 그 안에서 운영 중인 기수(수정 불가)와 활동이 끝난 기수(삭제 불가)는 서버가 막는다
+  // 활동이 종료된 과거 기수는 SUPER_ADMIN·HQ_LEAD도 조회만 할 수 있다 (Figma 2599:144174).
+  // 그 밖의 운영 중인 기수(정보 수정 불가)와 삭제 제한은 서버 응답을 따른다
   const hasEditRole = getSettingsAccess(viewer, "generations") === "edit"
-  const canEdit = detail ? hasEditRole && detail.canEdit : false
-  const canEditParts = detail ? hasEditRole && detail.canEditParts : false
-  const canDelete = detail ? hasEditRole && detail.canDelete : false
+  const isEnded = detail ? isGenerationEnded(detail) : false
+  const canEdit = detail ? hasEditRole && !isEnded && detail.canEdit : false
+  const canEditParts = detail
+    ? hasEditRole && !isEnded && detail.canEditParts
+    : false
+  const canDelete = detail ? hasEditRole && !isEnded && detail.canDelete : false
   // 운영 중인 기수는 정보를 못 고쳐도 파트 이름은 고칠 수 있다
   const canEditAny =
     canEdit || (canEditParts && (detail?.parts.length ?? 0) > 0)

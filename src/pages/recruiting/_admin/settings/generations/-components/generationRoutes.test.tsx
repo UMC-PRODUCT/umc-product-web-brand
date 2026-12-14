@@ -57,9 +57,9 @@ const LIST_PATH = "/recruiting/settings/generations"
 const ELEVENTH: Generation = {
   id: "11",
   generation: "11",
-  startDate: "2026-03-01",
+  startDate: "2099-03-01",
   startTime: "00:00",
-  endDate: "2026-08-31",
+  endDate: "2099-08-31",
   endTime: "23:59",
 }
 
@@ -409,6 +409,43 @@ describe("기수 관리 화면 조회", () => {
       screen.queryByRole("button", { name: "기수 삭제" }),
     ).not.toBeInTheDocument()
   })
+
+  it.each(["SUPER_ADMIN", "HQ_LEAD"] as const)(
+    "활동이 종료된 과거 기수는 %s라도 수정·삭제 없이 조회만 할 수 있다",
+    async (role) => {
+      const past: Generation = {
+        id: "10",
+        generation: "10",
+        startDate: "2020-03-01",
+        startTime: "00:00",
+        endDate: "2020-08-31",
+        endTime: "23:59",
+      }
+      vi.mocked(generationApi.detail).mockResolvedValue(
+        toDetail(past, {
+          active: false,
+          canEdit: true,
+          canEditParts: true,
+          canDelete: true,
+        }),
+      )
+
+      await renderAt(`${LIST_PATH}/10`, role)
+
+      expect(
+        await screen.findByRole("textbox", { name: "기수" }),
+      ).toHaveAttribute("readonly")
+      expect(
+        screen.getByRole("textbox", { name: "파트 01 이름" }),
+      ).toHaveAttribute("readonly")
+      for (const name of ["기수 삭제", "초기화", "저장"]) {
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+      }
+      expect(
+        screen.getByText("생성된 기수의 정보를 확인할 수 있어요."),
+      ).toBeInTheDocument()
+    },
+  )
 })
 
 describe("기수 관리 화면 수정", () => {
@@ -480,9 +517,9 @@ describe("기수 관리 화면 수정", () => {
       expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
         info: {
           generation: "12",
-          startDate: "2026-03-01",
+          startDate: "2099-03-01",
           startTime: "00:00",
-          endDate: "2026-08-31",
+          endDate: "2099-08-31",
           endTime: "23:59",
         },
         parts: [{ partId: "1", name: "Server" }],

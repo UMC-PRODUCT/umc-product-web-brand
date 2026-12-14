@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   fromIsoToKst,
+  isGenerationEnded,
   toCreateGenerationRequest,
   toGeneration,
   toGenerationDetail,
@@ -218,5 +219,14 @@ describe("generationPeriod", () => {
       canDelete: false,
       parts: [{ partId: "7", name: "PM" }],
     })
+  })
+
+  it("활동 종료 시각(KST 59.999초)에 도달한 기수를 과거 기수로 판별한다", () => {
+    const period = { endDate: "2026-08-31", endTime: "23:59" }
+    const endMs = Date.parse("2026-08-31T14:59:59.999Z")
+
+    expect(isGenerationEnded(period, endMs - 1)).toBe(false)
+    expect(isGenerationEnded(period, endMs)).toBe(true)
+    expect(isGenerationEnded(period, endMs + 60_000)).toBe(true)
   })
 })

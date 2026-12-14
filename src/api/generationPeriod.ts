@@ -102,3 +102,15 @@ export function toGenerationDetail(
     parts: response.parts.map(({ partId, name }) => ({ partId, name })),
   }
 }
+
+// 활동 종료 시각에 도달한 기수(과거 기수)인지 판별한다.
+// 서버 삭제 제한(#1668)과 같은 기준(now >= endAt)을 쓴다
+export function isGenerationEnded(
+  period: Pick<Generation, "endDate" | "endTime">,
+  nowMs = Date.now(),
+): boolean {
+  const endMs = Date.parse(
+    toKstIsoString(period.endDate, period.endTime, "end"),
+  )
+  return !Number.isNaN(endMs) && nowMs >= endMs
+}
