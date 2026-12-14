@@ -398,6 +398,11 @@ const { data, isPending, isError } = useGenerationList()
 - 기수 관리 화면의 상세 조회·수정·삭제는 `/recruiting/admin/gisus/{gisuId}`를 쓰고, 직책 ID는 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다. 대상 기수의 직책을 먼저 쓰고, 없으면 총괄·부총괄 직책으로 대신합니다. 수정·삭제 버튼은 상세 응답의 `canEdit`·`canEditParts`·`canDelete`를 따르며, 활동이 종료된 과거 기수(`now >= endAt`)는 `SUPER_ADMIN`·`HQ_LEAD`도 읽기 전용으로 보여 줍니다.
 - 활동 파트는 기수를 만들 때 `parts: [{ name }]`으로 함께 등록하고, 상세 응답의 `parts`(등록 순서, 없으면 `[]`)로 받습니다. 파트 이름 수정 가능 여부는 `canEditParts`를 따르며, 수정 화면에서 파트를 더하거나 지우는 API는 없습니다. `PATCH`에서는 기수 정보(`generation`·`startAt`·`endAt`) 중 하나라도 바뀌면 세 값을 함께 보내고, 활동 파트는 이름이 바뀐 파트만 `parts: [{ partId, name }]`로 담습니다. 운영 중인 기수는 `canEdit: false`, `canEditParts: true`라서 `parts: [{ partId, name }]`만 보내야 합니다. `generation`·`startAt`·`endAt`가 하나라도 있으면 `409 ORGANIZATION-0101`로 거절됩니다. 빈 이름과 중복 이름은 `400 RECRUITING-0600`입니다.
 - 기수 삭제는 확인 모달에서 확인하면 즉시 `DELETE` 요청을 보내고, 성공 시 목록으로 이동해 닫기 버튼이 있는 삭제 완료 토스트를 띄웁니다.
+- 학교 관리 화면은 `/recruiting/admin/gisus/{gisuId}/schools`를 쓰고, 직책 ID는 기수 관리와 같은 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다. 화면은 `schoolApi`를 직접 부르지 않고 `schools/-api/useSchools.ts`의 훅(`useSchoolList`, `useSchoolDetail`, `useSchoolActions`)만 씁니다. 훅은 내 정보를 받기 전에는 요청하지 않습니다.
+- 학교 목록은 `size=100`으로 모든 페이지를 받아 배열로 돌려줍니다. 검색·정렬·지부 탭·페이지 나눔은 화면이 합니다.
+- 학교 로고는 업로드 준비(`POST /school-logo-uploads`) → 받은 `uploadUrl`로 `uploadMethod`·`headers` 그대로 파일 전송 → 완료 확인(`PUT /school-logo-uploads/{fileId}/confirmation`) 순서로 올리고, 받은 `fileId`를 등록·수정 본문의 `logoFileId`로 보냅니다. 기존 학교 편집이면 준비·완료 요청에 같은 `schoolId` 쿼리를 붙입니다. 파일 전송은 저장소(S3) 주소라 `api` 인스턴스 대신 `fetch`로 보내 `Authorization` 헤더가 붙지 않게 합니다.
+- 새 학교 등록은 로고가 필수입니다. `PATCH`에서 보내지 않은 필드(`null`)는 유지되고, 빈 문자열·빈 배열은 비웁니다. 로고를 바꾸지 않으면 `logoFileId`를 보내지 않습니다. 링크는 입력한 것만 `links: [{ title, type, url }]`로 보냅니다(`title`·`url`이 비면 서버가 거절).
+- 학교 오류: 등록 시 같은 이름의 학교와 삭제할 수 없는 학교(지부 배정·모집 시즌 연결)는 `409 ORGANIZATION-0102`, 없는 학교는 `404 ORGANIZATION-0018`입니다. `schoolApi`가 각각 `SchoolDuplicateError`, `SchoolDeleteConflictError`, `SchoolNotFoundError`로 바꿔 던집니다. 학교 삭제는 학교 자체가 아니라 그 기수의 참여만 해제합니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보, 기수 목록)만 `src/api/<도메인>.queries.ts`에 둡니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 
@@ -405,7 +410,7 @@ const { data, isPending, isError } = useGenerationList()
 
 **리크루팅에서 쓰는 API는 모두 v2로 새로 개발됩니다.** 그래서 `baseURL`을 `/api/v2`로 고정하고, 경로 표에는 `/api/v2` 뒤의 경로만 적습니다.
 
-- 2026-12-02 기준 서버에는 학교(`/api/v1/schools`), 지부(`/api/v1/chapters`), 기수 목록(`/api/v1/gisu`)처럼 v1만 있는 API가 있습니다. 이 API들은 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
+- 기수(`/recruiting/admin/gisus`)와 기수별 학교(`/recruiting/admin/gisus/{gisuId}/schools`)는 v2에 연결했습니다. 2026-12-14 기준 지부 배정은 아직 화면이 mock을 씁니다. v1만 있는 API는 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
 - v1 API는 이 클라이언트로 부르지 않습니다. 꼭 필요해지면 `baseURL`을 요청마다 덮어쓰지 말고 팀과 먼저 정합니다.
 - SSO 요청(`/api/v1/auth/...`)은 패키지가 따로 보내므로 `baseURL`과 관계없습니다. 그래서 Vite 프록시는 `/api/v2`가 아니라 `/api` 전체를 넘깁니다([API 프록시](#api-프록시)).
 - 서버의 [API 호환성 정책](https://github.com/UMC-PRODUCT/umc-product-server/blob/main/docs/guides/API_호환성_정책.md)에 따라 지원이 끝나는 API는 삭제 예정 릴리스가 공지됩니다. 최종 기준은 dev 서버의 Swagger입니다.
