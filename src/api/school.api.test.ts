@@ -90,16 +90,16 @@ describe("schoolApi (서버 요청)", () => {
     vi.clearAllMocks()
   })
 
-  it("목록은 size 100으로 모든 페이지를 받아 한 배열로 변환한다", async () => {
+  it("목록은 size 100으로 모든 페이지를 받아 한 배열로 변환한다 (숫자는 문자열로 온다)", async () => {
     vi.mocked(api.get)
       .mockResolvedValueOnce({
         data: {
           result: {
             schools: [schoolResponse()],
-            page: 0,
-            size: 100,
-            totalElements: 2,
-            totalPages: 2,
+            page: "0",
+            size: "100",
+            totalElements: "2",
+            totalPages: "2",
           },
         },
       })
@@ -112,15 +112,17 @@ describe("schoolApi (서버 요청)", () => {
                 schoolName: "새대학교",
                 chapterId: null,
                 chapterName: null,
+                shortName: null,
+                remark: null,
                 logoImageUrl: null,
-                memberCount: 0,
+                memberCount: "0",
                 canEdit: false,
               }),
             ],
-            page: 1,
-            size: 100,
-            totalElements: 2,
-            totalPages: 2,
+            page: "1",
+            size: "100",
+            totalElements: "2",
+            totalPages: "2",
           },
         },
       })
@@ -164,10 +166,10 @@ describe("schoolApi (서버 요청)", () => {
       data: {
         result: {
           schools: [],
-          page: 0,
-          size: 100,
-          totalElements: 0,
-          totalPages: 0,
+          page: "0",
+          size: "100",
+          totalElements: "0",
+          totalPages: "0",
         },
       },
     })

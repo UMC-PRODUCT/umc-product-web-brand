@@ -40,7 +40,7 @@ export interface SchoolDetail extends SchoolSummary {
 }
 
 // ---- 서버 v2 학교 API (RecruitingSchoolV2Controller) ----
-// Long 필드(ID, memberCount)는 문자열로 온다
+// 서버가 숫자를 모두 문자열로 직렬화한다(JacksonConfig WRITE_NUMBERS_AS_STRINGS). ID·memberCount·페이지 값이 문자열로 온다
 
 export type SchoolLinkType = "KAKAO" | "YOUTUBE" | "INSTAGRAM"
 
@@ -63,17 +63,17 @@ export interface RecruitingSchoolV2Response {
   isActive: boolean
   createdAt: string | null
   updatedAt: string | null
-  memberCount: string | number
+  memberCount: string
   canEdit: boolean
 }
 
-// 목록 응답 (SchoolPageResponse). page는 0부터
+// 목록 응답 (SchoolPageResponse). page는 0부터이고 페이지 값도 문자열로 온다
 export interface RecruitingSchoolPageV2Response {
   schools: RecruitingSchoolV2Response[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
+  page: string
+  size: string
+  totalElements: string
+  totalPages: string
 }
 
 // 등록 요청 (RecruitingSchoolV2Request.Register). 새 학교는 로고가 필수다

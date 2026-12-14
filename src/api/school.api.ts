@@ -174,8 +174,9 @@ async function listAllSchools(
   }
 
   const first = await fetchPage(0)
+  const totalPages = Number(first.totalPages) || 0
   const rest = await Promise.all(
-    Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, index) =>
+    Array.from({ length: Math.max(totalPages - 1, 0) }, (_, index) =>
       fetchPage(index + 1),
     ),
   )
