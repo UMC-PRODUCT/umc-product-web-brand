@@ -634,6 +634,35 @@ describe("기수 관리 화면 삭제", () => {
     expect(generationApi.detail).toHaveBeenCalledTimes(1)
   })
 
+  it("삭제 후 목록 재조회가 늦게 끝나도 목록 화면에 삭제한 기수 카드가 보이지 않는다", async () => {
+    let resolveRefetch: (list: Generation[]) => void = () => {}
+    vi.mocked(generationApi.remove).mockImplementation(async () => {
+      vi.mocked(generationApi.list).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveRefetch = resolve
+          }),
+      )
+    })
+
+    const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    // 기존 목록 캐시([ELEVENTH])가 채워진 상태에서 삭제를 시작한다
+    expect(
+      await screen.findByText("현재 마지막 기수는 11기예요."),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
+    // 재조회 응답 전에도 캐시에서 지워져 삭제한 기수 카드가 보이지 않아야 한다
+    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+
+    await act(async () => resolveRefetch([TENTH]))
+    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
+    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+  })
+
   it("삭제 요청이 거절되면 서버 문구를 토스트로 알리고 기수 관리 화면에 머문다", async () => {
     const message = "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요."
     vi.mocked(generationApi.remove).mockRejectedValue(serverError(409, message))

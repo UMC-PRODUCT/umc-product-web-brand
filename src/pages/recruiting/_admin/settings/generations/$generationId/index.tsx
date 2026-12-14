@@ -12,6 +12,7 @@ import {
   selectGenerationDetailRoleId,
 } from "@/api/generation.queries"
 import {
+  type Generation,
   type GenerationDetail,
   type GenerationUpdateInput,
 } from "@/api/generation.types"
@@ -123,10 +124,14 @@ function GenerationPage() {
   const removeGeneration = async () => {
     try {
       await generationApi.remove(generationId, challengerRoleId ?? null)
-      // 삭제한 기수의 상세 캐시를 비우고 목록으로 이동한 뒤 갱신해 404 재조회를 막는다
+      // 삭제한 기수의 상세 캐시를 비우고 목록 캐시에서도 즉시 빼서 재조회 전에 지운 카드가 보이지 않게 한다
       queryClient.removeQueries({
         queryKey: generationKeys.detail(generationId, challengerRoleId),
       })
+      queryClient.setQueriesData<Generation[]>(
+        { queryKey: [...generationKeys.all, "list"] },
+        (old) => old?.filter((item) => item.id !== generationId),
+      )
       // Figma 1788:115752 4-1. 삭제하기 클릭시 _ Toast: Toast Bottom Type=Error, 채운 체크 아이콘, 닫기 버튼
       toast.show({
         message: GENERATION_DELETED_MESSAGE,
