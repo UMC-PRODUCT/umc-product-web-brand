@@ -10,12 +10,19 @@ import {
 } from "@/api/adminNotice.types"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import {
+  canManageNotice,
   getManageAccess,
   getNoticeListScope,
 } from "@/pages/recruiting/-permission/permission"
 
 import { noticeChaptersQuery } from "./-api/notices.queries"
+import { useNoticeActions } from "./-api/useNoticeActions"
+import { type NoticeAction } from "./-components/NoticeActionMenu"
 import { NoticeChapterSection } from "./-components/NoticeChapterSection"
+import {
+  NoticeConfirmDialog,
+  type NoticeConfirmTarget,
+} from "./-components/NoticeConfirmDialog"
 import { NoticeDetailPanel } from "./-components/NoticeDetailPanel"
 import {
   NoticeListLoadError,
@@ -24,6 +31,7 @@ import {
 
 const PAGE_DESCRIPTION = "지부별 모집 공고를 확인하고 관리해요."
 const ALL_CHAPTERS_TAB = "all"
+const QUESTIONS_PATH = "/recruiting/manage/questions"
 
 const noticesSearchSchema = z.object({
   chapter: z
@@ -86,6 +94,10 @@ function NoticeChapterList({
     null,
   )
   const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const [confirmTarget, setConfirmTarget] =
+    useState<NoticeConfirmTarget | null>(null)
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+  const { closeNotice, deleteNotice } = useNoticeActions()
 
   const showsChapterTabs = getNoticeListScope(viewer) === "all-chapters"
   const selectedChapter = showsChapterTabs
@@ -105,6 +117,21 @@ function NoticeChapterList({
     setIsDetailOpen(true)
   }
 
+  const handleNoticeAction = (
+    action: NoticeAction,
+    notice: AdminNoticeSummary,
+  ) => {
+    if (action === "edit") {
+      void navigate({ to: QUESTIONS_PATH })
+      return
+    }
+    setConfirmTarget({ kind: action, notice })
+    setIsConfirmOpen(true)
+  }
+
+  const confirmNoticeAction = ({ kind, notice }: NoticeConfirmTarget) =>
+    void (kind === "close" ? closeNotice(notice) : deleteNotice(notice))
+
   return (
     <div className="flex flex-col gap-7">
       {showsChapterTabs && (
@@ -123,8 +150,10 @@ function NoticeChapterList({
       )}
       {visibleChapters.map((chapter) => (
         <NoticeChapterSection
+          canManageNotice={({ schoolId }) => canManageNotice(viewer, schoolId)}
           chapter={chapter}
           key={chapter.chapterId}
+          onNoticeAction={handleNoticeAction}
           onOpenNotice={openNotice}
         />
       ))}
@@ -132,6 +161,12 @@ function NoticeChapterList({
         notice={openedNotice}
         onOpenChange={setIsDetailOpen}
         open={isDetailOpen}
+      />
+      <NoticeConfirmDialog
+        onConfirm={confirmNoticeAction}
+        onOpenChange={setIsConfirmOpen}
+        open={isConfirmOpen}
+        target={confirmTarget}
       />
     </div>
   )

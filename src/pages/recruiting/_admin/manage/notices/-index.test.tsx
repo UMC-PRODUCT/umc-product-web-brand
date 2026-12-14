@@ -45,20 +45,34 @@ vi.mock("@/components/recruiting/AdminHeader", () => ({
 }))
 vi.mock("@/api/member.api", () => ({ memberApi: { getMe: vi.fn() } }))
 vi.mock("@/api/adminNotice.api", () => ({
-  adminNoticeApi: { getNoticeChapters: vi.fn(), getNotice: vi.fn() },
+  adminNoticeApi: {
+    getNoticeChapters: vi.fn(),
+    getNotice: vi.fn(),
+    closeNotice: vi.fn(),
+    reopenNotice: vi.fn(),
+    deleteNotice: vi.fn(),
+    restoreNotice: vi.fn(),
+  },
 }))
 
 const mockedGetMe = vi.mocked(memberApi.getMe)
 const mockedGetNoticeChapters = vi.mocked(adminNoticeApi.getNoticeChapters)
 const mockedGetNotice = vi.mocked(adminNoticeApi.getNotice)
+const mockedCloseNotice = vi.mocked(adminNoticeApi.closeNotice)
+const mockedReopenNotice = vi.mocked(adminNoticeApi.reopenNotice)
+const mockedDeleteNotice = vi.mocked(adminNoticeApi.deleteNotice)
+const mockedRestoreNotice = vi.mocked(adminNoticeApi.restoreNotice)
 
 const NOTICES_PATH = "/recruiting/manage/notices"
 const HQ_LEAD: Viewer = { assignments: [{ role: "HQ_LEAD" }] }
 const SCHOOL_ADMIN: Viewer = {
-  assignments: [{ role: "SCHOOL_ADMIN", schoolId: "11" }],
+  assignments: [{ role: "SCHOOL_ADMIN", schoolId: "102" }],
 }
 const SCHOOL_STAFF: Viewer = {
-  assignments: [{ role: "SCHOOL_STAFF", schoolId: "11" }],
+  assignments: [{ role: "SCHOOL_STAFF", schoolId: "101" }],
+}
+const CHAPTER_ADMIN: Viewer = {
+  assignments: [{ role: "CHAPTER_ADMIN", chapterId: "1", schoolId: "103" }],
 }
 
 const MY_INFO: MyInfo = {
@@ -165,6 +179,10 @@ afterEach(() => {
     mockedGetMe,
     mockedGetNoticeChapters,
     mockedGetNotice,
+    mockedCloseNotice,
+    mockedReopenNotice,
+    mockedDeleteNotice,
+    mockedRestoreNotice,
   ]) {
     mocked.mockReset()
   }
@@ -246,19 +264,14 @@ describe("모집 목록 보기 화면 목록", () => {
     expect(screen.queryByRole("radio")).not.toBeInTheDocument()
   })
 
-  it("교내 운영진은 주소로 들어와도 공고 목록을 불러오지 않고 모집 인원 계산으로 이동한다", async () => {
-    mockedGetMe.mockReturnValue(new Promise<MyInfo>(() => {}))
+  it("교내 기타 운영진도 들어와 받은 지부 목록을 본다", async () => {
+    givenChapters([CHAPTERS[0] as AdminNoticeChapter])
     const router = await renderAt(NOTICES_PATH, SCHOOL_STAFF)
 
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(
-        "/recruiting/manage/headcount",
-      ),
-    )
     expect(
-      await screen.findByRole("heading", { level: 1, name: "모집 인원 계산" }),
+      await screen.findByRole("region", { name: "수달" }),
     ).toBeInTheDocument()
-    expect(mockedGetNoticeChapters).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe(NOTICES_PATH)
   })
 })
 
@@ -332,5 +345,169 @@ describe("모집 목록 보기 화면 조회", () => {
     expect(
       await screen.findByRole("region", { name: "수달" }),
     ).toBeInTheDocument()
+  })
+})
+
+function openNoticeMenu(schoolName: string) {
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: new RegExp(`^${schoolName} UMC 12기 .* 관리 메뉴$`),
+    }),
+  )
+}
+
+function clickToastUndo(message: HTMLElement) {
+  const toast = message.closest<HTMLElement>(".umc-toast")
+  expect(toast).toHaveAttribute("data-color", "error")
+  fireEvent.click(within(toast as HTMLElement).getByText("되돌리기"))
+}
+
+function noticeMenuButtons() {
+  return screen.queryAllByRole("button", { name: / 관리 메뉴$/ })
+}
+
+describe("모집 목록 보기 화면 관리 메뉴", () => {
+  it("중앙 운영진은 어떤 공고에서도 관리 메뉴를 보지 않는다", async () => {
+    givenChapters()
+    await renderAt(NOTICES_PATH)
+
+    await screen.findByRole("region", { name: "수달" })
+    expect(noticeMenuButtons()).toHaveLength(0)
+  })
+
+  it.each([
+    ["교내 회장단", SCHOOL_ADMIN, "숙명여자대학교"],
+    ["교내 기타 운영진", SCHOOL_STAFF, "중앙대학교"],
+    ["지부장", CHAPTER_ADMIN, "가톨릭대학교"],
+  ])("%s는 본인 학교 공고에만 관리 메뉴를 본다", async (_, viewer, school) => {
+    givenChapters()
+    await renderAt(NOTICES_PATH, viewer)
+
+    await screen.findByRole("region", { name: "수달" })
+    expect(noticeMenuButtons().map((button) => button.ariaLabel)).toEqual([
+      expect.stringMatching(new RegExp(`^${school}`)),
+    ])
+  })
+
+  it("이미 마감된 공고는 모집 마감을 고를 수 없다", async () => {
+    givenChapters()
+    await renderAt(NOTICES_PATH, SCHOOL_STAFF)
+
+    await screen.findByRole("region", { name: "수달" })
+    openNoticeMenu("중앙대학교")
+
+    expect(
+      await screen.findByRole("menuitem", { name: "모집 마감" }),
+    ).toHaveAttribute("aria-disabled", "true")
+  })
+
+  it("수정하기를 고르면 모집 문항 설정으로 이동한다", async () => {
+    givenChapters()
+    const router = await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
+
+    await screen.findByRole("region", { name: "수달" })
+    openNoticeMenu("숙명여자대학교")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "수정하기" }))
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        "/recruiting/manage/questions",
+      ),
+    )
+  })
+
+  it("모집 마감을 확인하면 마감 요청 뒤 토스트를 띄우고 되돌리기를 누르면 마감을 취소한다", async () => {
+    givenChapters()
+    mockedCloseNotice.mockResolvedValue()
+    mockedReopenNotice.mockResolvedValue()
+    await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
+
+    await screen.findByRole("region", { name: "수달" })
+    openNoticeMenu("숙명여자대학교")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "모집 마감" }))
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "모집 공고를 마감 처리하시겠어요?",
+    })
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "마감 처리하기" }),
+    )
+
+    const message = await screen.findByText("모집공고가 마감 처리되었어요.", {
+      selector: ".umc-toast__message",
+    })
+    expect(mockedCloseNotice).toHaveBeenCalledWith("102")
+    await waitFor(() =>
+      expect(mockedGetNoticeChapters).toHaveBeenCalledTimes(2),
+    )
+
+    clickToastUndo(message)
+
+    await waitFor(() => expect(mockedReopenNotice).toHaveBeenCalledWith("102"))
+    await waitFor(() =>
+      expect(mockedGetNoticeChapters).toHaveBeenCalledTimes(3),
+    )
+  })
+
+  it("삭제를 확인하면 삭제 요청 뒤 토스트를 띄우고 되돌리기를 누르면 복구한다", async () => {
+    givenChapters()
+    mockedDeleteNotice.mockResolvedValue()
+    mockedRestoreNotice.mockResolvedValue()
+    await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
+
+    await screen.findByRole("region", { name: "수달" })
+    openNoticeMenu("숙명여자대학교")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "삭제" }))
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "모집 공고를 삭제하시겠어요?",
+    })
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제하기" }))
+
+    const message = await screen.findByText("모집 공고가 삭제되었어요.", {
+      selector: ".umc-toast__message",
+    })
+    expect(mockedDeleteNotice).toHaveBeenCalledWith("102")
+
+    clickToastUndo(message)
+
+    await waitFor(() => expect(mockedRestoreNotice).toHaveBeenCalledWith("102"))
+  })
+
+  it("돌아가기를 누르면 아무 요청도 보내지 않는다", async () => {
+    givenChapters()
+    await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
+
+    await screen.findByRole("region", { name: "수달" })
+    openNoticeMenu("숙명여자대학교")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "삭제" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "돌아가기" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    expect(mockedDeleteNotice).not.toHaveBeenCalled()
+  })
+
+  it("마감에 실패하면 서버 문구를 토스트로 보여 주고 되돌리기는 없다", async () => {
+    givenChapters()
+    mockedCloseNotice.mockRejectedValue(
+      serverError(409, "이미 마감된 공고예요."),
+    )
+    await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
+
+    await screen.findByRole("region", { name: "수달" })
+    openNoticeMenu("숙명여자대학교")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "모집 마감" }))
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "마감 처리하기",
+      }),
+    )
+
+    const message = await screen.findByText("이미 마감된 공고예요.", {
+      selector: ".umc-toast__message",
+    })
+    const toast = message.closest<HTMLElement>(".umc-toast")
+    expect(toast?.querySelector(".umc-toast__action")).toBeNull()
   })
 })
