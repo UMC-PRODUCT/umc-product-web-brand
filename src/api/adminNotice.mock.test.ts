@@ -60,6 +60,18 @@ describe("admin notice mock", () => {
     expect(store.getChapters()).toEqual(before)
   })
 
+  it("여러 공고를 삭제한 뒤 어떤 순서로 되돌려도 원래 순서로 돌아온다", () => {
+    const store = createMockAdminNoticeStore()
+    const before = store.getChapters()
+
+    store.remove("205")
+    store.remove("201")
+    store.restore("205")
+    store.restore("201")
+
+    expect(store.getChapters()).toEqual(before)
+  })
+
   it("받은 목록을 바꿔도 저장된 공고는 그대로다", () => {
     const store = createMockAdminNoticeStore()
 
