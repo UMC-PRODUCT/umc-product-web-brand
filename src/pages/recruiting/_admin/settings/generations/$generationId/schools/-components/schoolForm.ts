@@ -12,6 +12,7 @@ export const EMPTY_SCHOOL_FORM: SchoolFormValues = {
   schoolName: "",
   shortName: "",
   logoUrl: null,
+  logoFile: null,
   instagramUrl: "",
   youtubeUrl: "",
   kakaoUrl: "",
@@ -37,12 +38,13 @@ export const SCHOOL_LOGO_REJECT_MESSAGE: Record<"type" | "size", string> = {
 // 기획 결정으로 메모는 최대 200자까지 입력할 수 있다
 export const SCHOOL_MEMO_MAX_LENGTH = 200
 
-// 상세 응답에서 폼 입력 필드만 추려 수정 화면 초깃값으로 쓴다
+// 상세 응답에서 폼 입력 필드만 추려 수정 화면 초깃값으로 쓴다. 새로 고른 로고 파일은 없다
 export function toSchoolFormValues(detail: SchoolDetail): SchoolFormValues {
   return {
     schoolName: detail.schoolName,
     shortName: detail.shortName,
     logoUrl: detail.logoUrl,
+    logoFile: null,
     instagramUrl: detail.instagramUrl,
     youtubeUrl: detail.youtubeUrl,
     kakaoUrl: detail.kakaoUrl,
@@ -50,12 +52,14 @@ export function toSchoolFormValues(detail: SchoolDetail): SchoolFormValues {
   }
 }
 
-// 외부 링크는 별도 형식·도메인 검사 없이 입력한 값을 앞뒤 공백만 정리해 저장한다
+// 외부 링크는 별도 형식·도메인 검사 없이 입력한 값을 앞뒤 공백만 정리해 저장한다.
+// 로고 파일은 그대로 넘겨 API 함수가 업로드한다
 export function toSchoolInput(values: SchoolFormValues): SchoolInput {
   return {
     schoolName: values.schoolName.trim(),
     shortName: values.shortName.trim(),
     logoUrl: values.logoUrl,
+    logoFile: values.logoFile,
     instagramUrl: values.instagramUrl.trim(),
     youtubeUrl: values.youtubeUrl.trim(),
     kakaoUrl: values.kakaoUrl.trim(),

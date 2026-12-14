@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const GENERATION_ID = "11"
 
@@ -15,8 +15,14 @@ async function loadApis() {
 describe("chapterApi", () => {
   let apis: Awaited<ReturnType<typeof loadApis>>
 
+  // 학교 API는 VITE_API_MOCK=true일 때만 mock 목록을 돌려준다
   beforeEach(async () => {
+    vi.stubEnv("VITE_API_MOCK", "true")
     apis = await loadApis()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it("초기 지부 목록은 학교 mock의 지부 5개를 순서대로 반환한다", async () => {
@@ -59,7 +65,7 @@ describe("chapterApi", () => {
       { chapterId: null, chapterName: "새 지부", schoolIds: ["201"] },
     ])
 
-    const schools = await apis.schoolApi.list(GENERATION_ID)
+    const schools = await apis.schoolApi.list(GENERATION_ID, null)
     expect(schools.find((school) => school.schoolId === "101")).toMatchObject({
       chapterId: "1",
       chapterName: "수달 개명",

@@ -47,6 +47,22 @@ vi.mock("@/pages/recruiting/_admin/-guard/load-admin-access", () => ({
 vi.mock("@/components/recruiting/AdminHeader", () => ({
   AdminHeader: () => null,
 }))
+// 학교 목록 훅은 내 정보로 직책 ID를 고른 뒤 요청한다. 슈퍼 관리자로 두어 직책 쿼리 없이 mock 목록을 받는다
+vi.mock("@/api/member.api", () => ({
+  memberApi: {
+    getMe: async () => ({
+      id: "1",
+      name: "운영진",
+      nickname: null,
+      schoolId: null,
+      schoolName: null,
+      profileImageLink: null,
+      isSuperAdmin: true,
+      currentGisuMemberInfo: null,
+      challengerRoles: [],
+    }),
+  },
+}))
 
 const GENERATION_PATH = "/recruiting/settings/generations/11"
 const CHAPTERS_PATH = `${GENERATION_PATH}/chapters`
@@ -86,11 +102,14 @@ beforeAll(() => {
 let initialChaptersSnapshot: Awaited<ReturnType<typeof chapterApi.list>> = []
 
 beforeEach(async () => {
+  // 학교 API는 VITE_API_MOCK=true일 때만 지부 mock과 같은 학교 목록을 돌려준다
+  vi.stubEnv("VITE_API_MOCK", "true")
   vi.spyOn(window, "scrollTo").mockImplementation(() => {})
   initialChaptersSnapshot = await chapterApi.list("11")
 })
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   viewerAssignments.current = [{ role: "HQ_ADMIN" }]
   await chapterApi.save("11", initialChaptersSnapshot)
@@ -275,7 +294,7 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
       expect(saveButton).toBeDisabled()
     })
 
-    const schools = await schoolApi.list("11")
+    const schools = await schoolApi.list("11", null)
     expect(
       schools.find((school) => school.schoolId === "101")?.chapterName,
     ).toBe("수달 개편")

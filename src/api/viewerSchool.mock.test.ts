@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { type MyInfo } from "./member.types"
 
@@ -32,8 +32,14 @@ const myInfo = (overrides: Partial<MyInfo> = {}): MyInfo => ({
 describe("syncViewerSchoolsIntoMock", () => {
   let modules: Awaited<ReturnType<typeof loadModules>>
 
+  // 학교 API는 VITE_API_MOCK=true일 때만 mock 목록을 돌려준다
   beforeEach(async () => {
+    vi.stubEnv("VITE_API_MOCK", "true")
     modules = await loadModules()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it("같은 이름의 mock 학교를 서버 학교 ID로 바꾸고 지부 배정도 따라 바꾼다", async () => {
@@ -54,9 +60,9 @@ describe("syncViewerSchoolsIntoMock", () => {
       }),
     )
 
-    const detail = await schoolApi.detail(GENERATION_ID, "7")
+    const detail = await schoolApi.detail(GENERATION_ID, null, "7")
     expect(detail.schoolName).toBe("숙명여자대학교")
-    await expect(schoolApi.detail(GENERATION_ID, "101")).rejects.toThrow()
+    await expect(schoolApi.detail(GENERATION_ID, null, "101")).rejects.toThrow()
 
     const chapters = await chapterApi.list(GENERATION_ID)
     const schoolIds = chapters.flatMap((chapter) => chapter.schoolIds)
@@ -66,7 +72,7 @@ describe("syncViewerSchoolsIntoMock", () => {
 
   it("mock에 없는 학교는 지부 없이 새로 넣는다", async () => {
     const { syncViewerSchoolsIntoMock, schoolApi } = modules
-    const before = await schoolApi.list(GENERATION_ID)
+    const before = await schoolApi.list(GENERATION_ID, null)
     syncViewerSchoolsIntoMock(
       myInfo({
         challengerRoles: [
@@ -81,9 +87,9 @@ describe("syncViewerSchoolsIntoMock", () => {
       }),
     )
 
-    const after = await schoolApi.list(GENERATION_ID)
+    const after = await schoolApi.list(GENERATION_ID, null)
     expect(after).toHaveLength(before.length + 1)
-    expect(await schoolApi.detail(GENERATION_ID, "900")).toMatchObject({
+    expect(await schoolApi.detail(GENERATION_ID, null, "900")).toMatchObject({
       schoolName: "소속 학교",
       chapterId: null,
     })
@@ -91,7 +97,7 @@ describe("syncViewerSchoolsIntoMock", () => {
 
   it("이미 mock에 있는 학교 ID와 학교가 아닌 조직은 건드리지 않는다", async () => {
     const { syncViewerSchoolsIntoMock, schoolApi } = modules
-    const before = await schoolApi.list(GENERATION_ID)
+    const before = await schoolApi.list(GENERATION_ID, null)
     syncViewerSchoolsIntoMock(
       myInfo({
         schoolId: "101",
@@ -108,6 +114,6 @@ describe("syncViewerSchoolsIntoMock", () => {
       }),
     )
 
-    expect(await schoolApi.list(GENERATION_ID)).toEqual(before)
+    expect(await schoolApi.list(GENERATION_ID, null)).toEqual(before)
   })
 })

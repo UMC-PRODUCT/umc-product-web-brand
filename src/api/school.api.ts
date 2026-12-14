@@ -1,193 +1,334 @@
-import { type ChapterAssignment } from "./chapter.types"
-import { MOCK_SCHOOLS } from "./school.mock"
+import { api } from "./client"
+import { ENDPOINTS } from "./endpoints"
 import {
+  getErrorStatus,
+  getServerErrorCode,
+  getServerErrorMessage,
+} from "./errors"
+import { type ApiResponse } from "./response"
+import {
+  createMockSchool,
+  getMockSchool,
+  listMockSchools,
+  MockSchoolError,
+  removeMockSchool,
+  updateMockSchool,
+} from "./school.mock"
+import {
+  type RecruitingSchoolPageV2Response,
+  type RecruitingSchoolV2Response,
+  type RegisterSchoolV2Request,
   type SchoolDetail,
   type SchoolInput,
+  type SchoolLinkType,
+  type SchoolLinkV2,
+  type SchoolLogoUploadV2Response,
   type SchoolSummary,
+  type UpdateSchoolV2Request,
 } from "./school.types"
 
-// 학교 조회·등록·수정·삭제 API가 아직 없어 화면 흐름만 mock으로 연결한다.
-// 학교 API가 나오면 ENDPOINTS에 경로를 추가하고 이 파일의 함수만 실제 요청으로 바꾼다.
-
-// 등록·수정·삭제가 목록에 바로 보이도록 모듈 안에 들고 있는다. 새로고침하면 처음 값으로 돌아간다
-let mockSchools: SchoolDetail[] = MOCK_SCHOOLS.map((school) => ({ ...school }))
-let removedSchools: SchoolDetail[] = []
-let createdCount = 0
-
 export class SchoolNotFoundError extends Error {}
-export class SchoolCreateError extends Error {}
-export class SchoolUpdateError extends Error {}
+// 등록하려는 학교와 같은 이름의 학교가 이미 있다
+export class SchoolDuplicateError extends Error {}
+// 지부에 배정됐거나 모집 시즌이 연결된 학교라 기수 참여를 해제할 수 없다. message는 서버 문장
+export class SchoolDeleteConflictError extends Error {}
 
-// 서버가 거절하는 경우(이미 등록된 학교 이름)를 mock에서는 공백을 제거한 이름으로 흉내 낸다. exceptSchoolId는 수정 중인 자기 자신
-function hasSchoolName(schoolName: string, exceptSchoolId?: string): boolean {
-  const normalized = schoolName.trim()
-  return mockSchools.some(
-    (school) =>
-      school.schoolName.trim() === normalized &&
-      school.schoolId !== exceptSchoolId,
-  )
+// 서버 오류 코드 (OrganizationErrorCode)
+const SCHOOL_NOT_FOUND_CODE = "ORGANIZATION-0018"
+const SCHOOL_PARTICIPATION_CONFLICT_CODE = "ORGANIZATION-0102"
+
+const SCHOOL_NOT_FOUND_MESSAGE = "학교를 찾을 수 없어요."
+const SCHOOL_DUPLICATE_MESSAGE = "이미 등록된 학교예요."
+const SCHOOL_DELETE_CONFLICT_MESSAGE = "지부에 배정된 학교는 삭제할 수 없어요."
+const SCHOOL_LOGO_REQUIRED_MESSAGE = "학교 로고를 올려 주세요."
+
+// 서버 목록 size 최대값. 화면이 검색·정렬·페이지를 직접 하므로 모든 페이지를 받는다
+const LIST_PAGE_SIZE = 100
+
+// S3 업로드는 파일 크기(최대 5MB)와 회선에 따라 오래 걸릴 수 있어 API 기본값(15초)보다 넉넉히 둔다
+const LOGO_UPLOAD_TIMEOUT_MS = 60_000
+
+// 화면 입력칸과 서버 링크 종류. title은 서버 NotBlank라 고정 이름을 보낸다
+const LINK_FIELDS = [
+  { field: "instagramUrl", type: "INSTAGRAM", title: "Instagram" },
+  { field: "youtubeUrl", type: "YOUTUBE", title: "YouTube" },
+  { field: "kakaoUrl", type: "KAKAO", title: "Kakao" },
+] as const satisfies readonly {
+  field: keyof SchoolInput & keyof SchoolDetail
+  type: SchoolLinkType
+  title: string
+}[]
+
+const isMock = () => import.meta.env.VITE_API_MOCK === "true"
+
+function roleQuery(challengerRoleId: string | null) {
+  return challengerRoleId === null ? {} : { challengerRoleId }
 }
 
-function toSchoolSummary({
-  schoolId,
-  schoolName,
-  chapterId,
-  chapterName,
-  memberCount,
-  logoUrl,
-}: SchoolDetail): SchoolSummary {
+function roleParams(challengerRoleId: string | null) {
+  return challengerRoleId === null
+    ? {}
+    : { params: roleQuery(challengerRoleId) }
+}
+
+function toSchoolSummary(response: RecruitingSchoolV2Response): SchoolSummary {
   return {
-    schoolId,
-    schoolName,
-    chapterId,
-    chapterName,
-    memberCount,
-    logoUrl,
+    schoolId: String(response.schoolId),
+    schoolName: response.schoolName,
+    chapterId: response.chapterId === null ? null : String(response.chapterId),
+    chapterName: response.chapterName,
+    memberCount: Number(response.memberCount) || 0,
+    logoUrl: response.logoImageUrl || null,
+    canEdit: response.canEdit,
   }
 }
 
-export const schoolApi = {
-  list: async (_generationId: string): Promise<SchoolSummary[]> =>
-    mockSchools.map(toSchoolSummary),
-
-  detail: async (
-    _generationId: string,
-    schoolId: string,
-  ): Promise<SchoolDetail> => {
-    const found = mockSchools.find((school) => school.schoolId === schoolId)
-    if (!found) throw new SchoolNotFoundError("없는 학교예요.")
-    return { ...found }
-  },
-
-  create: async (
-    _generationId: string,
-    input: SchoolInput,
-  ): Promise<SchoolDetail> => {
-    const schoolName = input.schoolName.trim()
-    if (hasSchoolName(schoolName))
-      throw new SchoolCreateError("이미 등록된 학교예요.")
-    createdCount += 1
-    const created: SchoolDetail = {
-      ...input,
-      schoolId: `created-${createdCount}`,
-      schoolName,
-      chapterId: null,
-      chapterName: null,
-      memberCount: 0,
-    }
-    mockSchools = [...mockSchools, created]
-    return { ...created }
-  },
-
-  update: async (
-    _generationId: string,
-    schoolId: string,
-    input: SchoolInput,
-  ): Promise<SchoolDetail> => {
-    const existing = mockSchools.find((school) => school.schoolId === schoolId)
-    if (!existing) throw new SchoolUpdateError("없는 학교예요.")
-    const schoolName = input.schoolName.trim()
-    if (hasSchoolName(schoolName, schoolId))
-      throw new SchoolUpdateError("이미 등록된 학교예요.")
-    const updated: SchoolDetail = {
-      ...input,
-      schoolId: existing.schoolId,
-      schoolName,
-      chapterId: existing.chapterId,
-      chapterName: existing.chapterName,
-      memberCount: existing.memberCount,
-    }
-    mockSchools = mockSchools.map((school) =>
-      school.schoolId === schoolId ? updated : school,
-    )
-    return { ...updated }
-  },
-
-  remove: async (_generationId: string, schoolId: string): Promise<void> => {
-    removedSchools = [
-      ...removedSchools,
-      ...mockSchools.filter((school) => school.schoolId === schoolId),
-    ]
-    mockSchools = mockSchools.filter((school) => school.schoolId !== schoolId)
-  },
-
-  // 삭제 토스트의 "되돌리기"에서 부른다
-  restore: async (_generationId: string, schoolId: string): Promise<void> => {
-    const restored = removedSchools.filter(
-      (school) => school.schoolId === schoolId,
-    )
-    removedSchools = removedSchools.filter(
-      (school) => school.schoolId !== schoolId,
-    )
-    mockSchools = [...mockSchools, ...restored]
-  },
+function findLinkUrl(
+  links: readonly SchoolLinkV2[] | null,
+  type: SchoolLinkType,
+): string {
+  return links?.find((link) => link.type === type)?.url ?? ""
 }
 
-// 지부 관리 mock 저장 시 학교 목록의 지부 탭과 소속 지부 표시가 함께 바뀌도록 동기화한다
-export function applyChapterAssignments(
-  assignments: readonly ChapterAssignment[],
-): void {
-  const chapterBySchoolId = new Map<
-    string,
-    { chapterId: string; chapterName: string }
-  >()
-  for (const chapter of assignments) {
-    for (const schoolId of chapter.schoolIds) {
-      chapterBySchoolId.set(schoolId, {
-        chapterId: chapter.chapterId,
-        chapterName: chapter.chapterName,
-      })
-    }
+function toSchoolDetail(response: RecruitingSchoolV2Response): SchoolDetail {
+  return {
+    ...toSchoolSummary(response),
+    shortName: response.shortName ?? "",
+    instagramUrl: findLinkUrl(response.links, "INSTAGRAM"),
+    youtubeUrl: findLinkUrl(response.links, "YOUTUBE"),
+    kakaoUrl: findLinkUrl(response.links, "KAKAO"),
+    memo: response.remark ?? "",
   }
+}
 
-  mockSchools = mockSchools.map((school) => {
-    const assigned = chapterBySchoolId.get(school.schoolId)
-    return {
-      ...school,
-      chapterId: assigned?.chapterId ?? null,
-      chapterName: assigned?.chapterName ?? null,
-    }
+// 빈 링크는 서버가 거절(NotBlank)하므로 배열에서 뺀다. 수정에서 빈 배열은 링크를 모두 지운다
+function toSchoolLinks(input: SchoolInput): SchoolLinkV2[] {
+  return LINK_FIELDS.flatMap(({ field, type, title }) => {
+    const url = input[field].trim()
+    return url === "" ? [] : [{ title, type, url }]
   })
 }
 
-// 로그인한 운영진의 소속 학교를 mock 목록에 맞춘다. 서버가 주는 학교 ID(member/me)는 mock ID(101 등)와 달라
-// 그대로 두면 본인 학교를 찾지 못해 학교 역할도 모든 학교를 읽기 전용으로 본다.
-// 같은 이름의 mock 학교가 있으면 그 학교의 ID를 서버 ID로 바꾸고 바꾸기 전 ID를 돌려준다. 없으면 새로 넣는다.
-// 학교 API가 나오면 이 함수와 호출부(viewerSchool.mock.ts)를 지운다
-export function adoptViewerSchool(school: {
-  schoolId: string
-  schoolName: string | null
-}): string | null {
-  if (mockSchools.some(({ schoolId }) => schoolId === school.schoolId)) {
-    return null
+function toRegisterRequest(
+  input: SchoolInput,
+  logoFileId: string,
+): RegisterSchoolV2Request {
+  return {
+    schoolName: input.schoolName.trim(),
+    shortName: input.shortName.trim(),
+    remark: input.memo.trim(),
+    logoFileId,
+    links: toSchoolLinks(input),
   }
+}
 
-  const schoolName = school.schoolName?.trim() || null
-  const sameName = schoolName
-    ? mockSchools.find((mock) => mock.schoolName.trim() === schoolName)
-    : undefined
-  if (sameName) {
-    mockSchools = mockSchools.map((mock) =>
-      mock === sameName ? { ...mock, schoolId: school.schoolId } : mock,
+function toUpdateRequest(
+  input: SchoolInput,
+  logoFileId: string | null,
+): UpdateSchoolV2Request {
+  return {
+    schoolName: input.schoolName.trim(),
+    shortName: input.shortName.trim(),
+    remark: input.memo.trim(),
+    // 로고를 바꾸지 않았으면 보내지 않아 기존 로고를 유지한다
+    ...(logoFileId === null ? {} : { logoFileId }),
+    removeLogo: logoFileId === null && input.logoUrl === null,
+    links: toSchoolLinks(input),
+  }
+}
+
+function isServerError(error: unknown, code: string, status: number): boolean {
+  return getServerErrorCode(error) === code || getErrorStatus(error) === status
+}
+
+// mock이 흉내 낸 서버 거절을 실제 요청과 같은 오류 클래스로 바꾼다
+function toSchoolError(error: unknown): unknown {
+  if (!(error instanceof MockSchoolError)) return error
+  if (error.failure === "notFound")
+    return new SchoolNotFoundError(error.message)
+  if (error.failure === "duplicate")
+    return new SchoolDuplicateError(error.message)
+  return new SchoolDeleteConflictError(error.message)
+}
+
+async function runMock<T>(action: () => T): Promise<T> {
+  try {
+    return action()
+  } catch (error) {
+    throw toSchoolError(error)
+  }
+}
+
+async function listAllSchools(
+  gisuId: string,
+  challengerRoleId: string | null,
+): Promise<SchoolSummary[]> {
+  const fetchPage = async (page: number) => {
+    const { data } = await api.get<ApiResponse<RecruitingSchoolPageV2Response>>(
+      ENDPOINTS.school.list(gisuId),
+      {
+        params: { ...roleQuery(challengerRoleId), page, size: LIST_PAGE_SIZE },
+      },
     )
-    return sameName.schoolId
+    return data.result
   }
 
-  mockSchools = [
-    ...mockSchools,
-    {
-      schoolId: school.schoolId,
-      schoolName: schoolName ?? "소속 학교",
-      shortName: "",
-      chapterId: null,
-      chapterName: null,
-      memberCount: 0,
-      logoUrl: null,
-      instagramUrl: "",
-      youtubeUrl: "",
-      kakaoUrl: "",
-      memo: "",
-    },
-  ]
-  return null
+  const first = await fetchPage(0)
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, index) =>
+      fetchPage(index + 1),
+    ),
+  )
+  return [first, ...rest].flatMap((page) => page.schools.map(toSchoolSummary))
+}
+
+// 로고 업로드: 준비 → 받은 주소로 파일 전송 → 완료 확인. 기존 학교 편집이면 두 요청에 같은 schoolId를 붙인다
+async function uploadSchoolLogo(
+  gisuId: string,
+  challengerRoleId: string | null,
+  file: File,
+  schoolId?: string,
+): Promise<string> {
+  const params = {
+    ...roleQuery(challengerRoleId),
+    ...(schoolId === undefined ? {} : { schoolId }),
+  }
+  const { data } = await api.post<ApiResponse<SchoolLogoUploadV2Response>>(
+    ENDPOINTS.school.logoUploads(gisuId),
+    { fileName: file.name, contentType: file.type, fileSize: file.size },
+    { params },
+  )
+  const { fileId, uploadUrl, uploadMethod, headers } = data.result
+
+  // 저장소(S3) 주소로 보내는 요청이라 api 인스턴스를 쓰지 않는다. Authorization 헤더가 붙으면 안 된다
+  const response = await fetch(uploadUrl, {
+    method: uploadMethod,
+    headers: headers ?? {},
+    body: file,
+    signal: AbortSignal.timeout(LOGO_UPLOAD_TIMEOUT_MS),
+  })
+  if (!response.ok) {
+    throw new Error(`학교 로고 업로드에 실패했어요. (${response.status})`)
+  }
+
+  await api.put(ENDPOINTS.school.logoConfirmation(gisuId, fileId), undefined, {
+    params,
+  })
+  return fileId
+}
+
+export const schoolApi = {
+  // 모든 페이지를 받아 한 배열로 돌려준다
+  list: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+  ): Promise<SchoolSummary[]> => {
+    if (isMock()) return runMock(listMockSchools)
+    return listAllSchools(gisuId, challengerRoleId)
+  },
+
+  detail: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    schoolId: string,
+  ): Promise<SchoolDetail> => {
+    if (isMock()) return runMock(() => getMockSchool(schoolId))
+    try {
+      const { data } = await api.get<ApiResponse<RecruitingSchoolV2Response>>(
+        ENDPOINTS.school.detail(gisuId, schoolId),
+        roleParams(challengerRoleId),
+      )
+      return toSchoolDetail(data.result)
+    } catch (error) {
+      if (isServerError(error, SCHOOL_NOT_FOUND_CODE, 404)) {
+        throw new SchoolNotFoundError(
+          getServerErrorMessage(error) ?? SCHOOL_NOT_FOUND_MESSAGE,
+        )
+      }
+      throw error
+    }
+  },
+
+  // 새 학교는 로고가 필수라 로고를 먼저 올린 뒤 등록한다
+  create: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    input: SchoolInput,
+  ): Promise<void> => {
+    if (isMock()) return runMock(() => createMockSchool(input))
+    if (input.logoFile === null) throw new Error(SCHOOL_LOGO_REQUIRED_MESSAGE)
+    const logoFileId = await uploadSchoolLogo(
+      gisuId,
+      challengerRoleId,
+      input.logoFile,
+    )
+    try {
+      await api.post(
+        ENDPOINTS.school.create(gisuId),
+        toRegisterRequest(input, logoFileId),
+        roleParams(challengerRoleId),
+      )
+    } catch (error) {
+      if (getServerErrorCode(error) === SCHOOL_PARTICIPATION_CONFLICT_CODE) {
+        throw new SchoolDuplicateError(
+          getServerErrorMessage(error) ?? SCHOOL_DUPLICATE_MESSAGE,
+        )
+      }
+      throw error
+    }
+  },
+
+  update: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    schoolId: string,
+    input: SchoolInput,
+  ): Promise<void> => {
+    if (isMock()) return runMock(() => updateMockSchool(schoolId, input))
+    const logoFileId =
+      input.logoFile === null
+        ? null
+        : await uploadSchoolLogo(
+            gisuId,
+            challengerRoleId,
+            input.logoFile,
+            schoolId,
+          )
+    try {
+      await api.patch(
+        ENDPOINTS.school.update(gisuId, schoolId),
+        toUpdateRequest(input, logoFileId),
+        roleParams(challengerRoleId),
+      )
+    } catch (error) {
+      if (getServerErrorCode(error) === SCHOOL_NOT_FOUND_CODE) {
+        throw new SchoolNotFoundError(
+          getServerErrorMessage(error) ?? SCHOOL_NOT_FOUND_MESSAGE,
+        )
+      }
+      throw error
+    }
+  },
+
+  // 학교 자체가 아니라 이 기수의 학교 참여를 해제한다
+  remove: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    schoolId: string,
+  ): Promise<void> => {
+    if (isMock()) return runMock(() => removeMockSchool(schoolId))
+    try {
+      await api.delete(
+        ENDPOINTS.school.remove(gisuId, schoolId),
+        roleParams(challengerRoleId),
+      )
+    } catch (error) {
+      if (isServerError(error, SCHOOL_PARTICIPATION_CONFLICT_CODE, 409)) {
+        throw new SchoolDeleteConflictError(
+          getServerErrorMessage(error) ?? SCHOOL_DELETE_CONFLICT_MESSAGE,
+        )
+      }
+      throw error
+    }
+  },
 }

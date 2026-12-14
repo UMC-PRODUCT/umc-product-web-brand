@@ -33,6 +33,7 @@ const makeSchool = (
   chapterName,
   memberCount: 10,
   logoUrl: null,
+  canEdit: true,
 })
 
 const SCHOOLS: readonly SchoolSummary[] = [

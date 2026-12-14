@@ -20,6 +20,7 @@ const SAMPLE_SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "수달",
     memberCount: 94,
     logoUrl: null,
+    canEdit: true,
   },
   {
     schoolId: "2",
@@ -28,6 +29,7 @@ const SAMPLE_SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "캥거루",
     memberCount: 94,
     logoUrl: null,
+    canEdit: true,
   },
   {
     schoolId: "3",
@@ -36,6 +38,7 @@ const SAMPLE_SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "쿼카",
     memberCount: 120,
     logoUrl: null,
+    canEdit: true,
   },
   {
     schoolId: "4",
@@ -44,6 +47,7 @@ const SAMPLE_SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "수달",
     memberCount: 50,
     logoUrl: null,
+    canEdit: true,
   },
 ]
 
@@ -100,6 +104,7 @@ describe("extractChapters", () => {
         chapterName: null,
         memberCount: 0,
         logoUrl: null,
+        canEdit: true,
       },
     ]
 
@@ -174,6 +179,7 @@ describe("sortSchools", () => {
         chapterName: null,
         memberCount: 0,
         logoUrl: null,
+        canEdit: true,
       },
       ...SAMPLE_SCHOOLS,
       {
@@ -183,6 +189,7 @@ describe("sortSchools", () => {
         chapterName: null,
         memberCount: 0,
         logoUrl: null,
+        canEdit: true,
       },
     ]
 
@@ -222,6 +229,7 @@ describe("getSchoolPage", () => {
     chapterName: i % 2 === 0 ? "수달" : "쿼카",
     memberCount: 100 - i,
     logoUrl: null,
+    canEdit: true,
   }))
 
   it("한 쪽에 18개씩 나누어 반환한다", () => {

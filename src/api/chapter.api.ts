@@ -1,6 +1,5 @@
 import { type ChapterAssignment, type ChapterInput } from "./chapter.types"
-import { applyChapterAssignments } from "./school.api"
-import { MOCK_SCHOOLS } from "./school.mock"
+import { applyChapterAssignments, MOCK_SCHOOLS } from "./school.mock"
 
 // 지부 조회·저장 API가 아직 없어 화면 흐름만 mock으로 연결한다.
 // 지부 API가 나오면 ENDPOINTS에 경로를 추가하고 이 파일의 함수만 실제 요청으로 바꾼다.
@@ -25,7 +24,7 @@ function buildInitialChapters(): ChapterAssignment[] {
   return [...byId.values()]
 }
 
-// 지부 저장 결과가 목록과 학교 관리 화면에 바로 보이도록 모듈 안에 들고 있는다. 새로고침하면 처음 값으로 돌아간다
+// 지부 저장 결과가 목록과 학교 관리 화면(VITE_API_MOCK)에 바로 보이도록 모듈 안에 들고 있는다. 새로고침하면 처음 값으로 돌아간다
 let mockChapters: ChapterAssignment[] = buildInitialChapters()
 let createdChapterCount = 0
 

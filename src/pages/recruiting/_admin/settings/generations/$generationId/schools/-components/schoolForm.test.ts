@@ -16,6 +16,7 @@ const VALID: SchoolFormValues = {
   schoolName: "한국공학대학교",
   shortName: "한공대",
   logoUrl: "https://example.com/logo.png",
+  logoFile: null,
   instagramUrl: "https://instagram.com/umc_tuk",
   youtubeUrl: "https://youtube.com/@umc_tuk",
   kakaoUrl: "https://open.kakao.com/o/umc_tuk",
@@ -82,12 +83,14 @@ describe("validateSchoolForm", () => {
 })
 
 describe("toSchoolInput", () => {
-  it("모든 문자열 필드의 앞뒤 공백을 제거하고 logoUrl은 그대로 유지한다", () => {
+  it("모든 문자열 필드의 앞뒤 공백을 제거하고 logoUrl과 logoFile은 그대로 유지한다", () => {
+    const logoFile = new File(["png"], "logo.png", { type: "image/png" })
     expect(
       toSchoolInput({
         schoolName: "  한국공학대학교  ",
         shortName: " 한공대\t",
         logoUrl: "blob:https://example.com/1234",
+        logoFile,
         instagramUrl: "  https://instagram.com/umc_tuk  ",
         youtubeUrl: "\nhttps://youtube.com/@umc_tuk ",
         kakaoUrl: "  https://open.kakao.com/o/umc_tuk",
@@ -97,6 +100,7 @@ describe("toSchoolInput", () => {
       schoolName: "한국공학대학교",
       shortName: "한공대",
       logoUrl: "blob:https://example.com/1234",
+      logoFile,
       instagramUrl: "https://instagram.com/umc_tuk",
       youtubeUrl: "https://youtube.com/@umc_tuk",
       kakaoUrl: "https://open.kakao.com/o/umc_tuk",
@@ -117,12 +121,14 @@ describe("toSchoolInput", () => {
 
 describe("toSchoolFormValues", () => {
   it("상세 응답에서 schoolId, 지부, 인원수 등 입력 외 필드를 제외한다", () => {
+    const { logoFile: _logoFile, ...fields } = VALID
     const detail: SchoolDetail = {
       schoolId: "school-1",
       chapterId: "chapter-1",
       chapterName: "Leo",
       memberCount: 24,
-      ...VALID,
+      canEdit: true,
+      ...fields,
     }
 
     const result = toSchoolFormValues(detail)
@@ -131,6 +137,7 @@ describe("toSchoolFormValues", () => {
     expect("chapterId" in result).toBe(false)
     expect("chapterName" in result).toBe(false)
     expect("memberCount" in result).toBe(false)
+    expect("canEdit" in result).toBe(false)
   })
 })
 
@@ -148,6 +155,10 @@ describe("isSchoolFormDirty", () => {
       { ...VALID, shortName: "가천대" },
       { ...VALID, logoUrl: null },
       { ...VALID, logoUrl: "https://example.com/other.svg" },
+      {
+        ...VALID,
+        logoFile: new File(["svg"], "other.svg", { type: "image/svg+xml" }),
+      },
       { ...VALID, instagramUrl: "" },
       { ...VALID, youtubeUrl: "https://youtube.com/@other" },
       { ...VALID, kakaoUrl: "https://open.kakao.com/o/other" },

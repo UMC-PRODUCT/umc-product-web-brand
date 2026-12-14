@@ -3,7 +3,6 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon } from "@umc-product/icons"
 import { useToast } from "@umc-product/react"
 
-import { schoolApi } from "@/api/school.api"
 import { type SchoolInput } from "@/api/school.types"
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
@@ -11,6 +10,7 @@ import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
 import { schoolKeys } from "../-api/schools.queries"
+import { useSchoolActions } from "../-api/useSchools"
 import {
   SCHOOL_CREATED_MESSAGE,
   SCHOOL_TOAST_WIDTH,
@@ -40,9 +40,10 @@ function NewSchoolPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
+  const { create } = useSchoolActions(generationId)
 
   const createSchool = async (input: SchoolInput) => {
-    await schoolApi.create(generationId, input)
+    await create(input)
     await queryClient.invalidateQueries({ queryKey: schoolKeys.all })
     // Figma 학교 등록 완료 토스트: 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({

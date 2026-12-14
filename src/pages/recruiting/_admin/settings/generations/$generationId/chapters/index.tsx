@@ -9,7 +9,8 @@ import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHead
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
-import { schoolKeys, schoolsQuery } from "../schools/-api/schools.queries"
+import { schoolKeys } from "../schools/-api/schools.queries"
+import { useSchoolList } from "../schools/-api/useSchools"
 import { chapterKeys, chaptersQuery } from "./-api/chapters.queries"
 import {
   CHAPTER_DUPLICATE_MESSAGE,
@@ -47,7 +48,7 @@ function ChaptersPage() {
   const queryClient = useQueryClient()
   const canEdit = getSettingsAccess(viewer, "chapters") === "edit"
 
-  const schoolsResult = useQuery(schoolsQuery(generationId))
+  const schoolsResult = useSchoolList(generationId)
   const chaptersResult = useQuery(chaptersQuery(generationId))
 
   const isPending = schoolsResult.isPending || chaptersResult.isPending
@@ -202,7 +203,7 @@ function ChaptersPage() {
           onRenameChapter={renameChapter}
           onResetChapter={resetChapter}
           onRestoreChapter={restoreChapter}
-          schools={schoolsResult.data}
+          schools={schoolsResult.data ?? []}
           unassignedSchools={unassignedSchools}
         />
       )}
