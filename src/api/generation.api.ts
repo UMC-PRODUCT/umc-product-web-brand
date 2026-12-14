@@ -95,7 +95,6 @@ export const generationApi = {
     return toGeneration(data.result)
   },
 
-  // 서버에 복구 API가 없어 "되돌리기"는 이 요청을 늦춰 보내는 식으로 처리한다 (generationDeleteQueue.ts)
   remove: async (
     gisuId: string,
     challengerRoleId: string | null,

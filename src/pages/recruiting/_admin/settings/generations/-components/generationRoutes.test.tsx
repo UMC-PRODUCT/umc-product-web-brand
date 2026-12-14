@@ -17,10 +17,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { generationApi } from "@/api/generation.api"
 import { type Generation, type GenerationDetail } from "@/api/generation.types"
-import {
-  GENERATION_UNDO_DELETE_DELAY_MS,
-  resetGenerationDeleteQueue,
-} from "@/api/generationDeleteQueue"
 import { memberApi } from "@/api/member.api"
 import { type MyInfo } from "@/api/member.types"
 import { type RecruitingRole } from "@/pages/recruiting/-permission/roles"
@@ -164,9 +160,6 @@ beforeAll(() => {
 
 afterEach(() => {
   viewerRole.current = "HQ_LEAD"
-  // 삭제 예약은 모듈에 남으므로 테스트마다 비운다
-  act(() => resetGenerationDeleteQueue())
-  vi.useRealTimers()
   vi.resetAllMocks()
   vi.spyOn(window, "scrollTo").mockImplementation(() => {})
 })
@@ -576,71 +569,44 @@ describe("기수 관리 화면 삭제", () => {
     endTime: "23:59",
   }
 
-  // 삭제하기를 누르면 목록으로 이동하고, 삭제 예약 중인 11기는 목록에서 숨긴다
-  async function deleteEleventh() {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+  it("삭제하기를 누르면 즉시 삭제 요청을 보내고 되돌리기 없는 토스트와 함께 목록으로 이동한다", async () => {
+    vi.mocked(generationApi.remove).mockImplementation(async () => {
+      vi.mocked(generationApi.list).mockResolvedValue([TENTH])
+    })
     const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
-    vi.mocked(generationApi.list).mockResolvedValue([
-      ...SAMPLE_GENERATIONS,
-      TENTH,
-    ])
 
     fireEvent.click(await screen.findByRole("button", { name: "기수 삭제" }))
     fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
-    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
-    expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
-    expect(await toastText("기수가 삭제되었어요.")).toBeVisible()
-    return router
-  }
-
-  it("되돌리기를 누르면 삭제 요청을 보내지 않고 기수 관리 화면으로 돌아온다", async () => {
-    const router = await deleteEleventh()
-
-    const deletedToast = (await toastText("기수가 삭제되었어요.")).closest(
-      ".umc-toast",
-    ) as HTMLElement
-    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 버튼을 찾는다
-    fireEvent.click(within(deletedToast).getByText("되돌리기"))
-
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`${LIST_PATH}/11`),
-    )
-    await act(() =>
-      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
-    )
-    expect(generationApi.remove).not.toHaveBeenCalled()
-  })
-
-  it("되돌리지 않으면 토스트 시간이 지난 뒤 삭제 요청을 보낸다", async () => {
-    vi.mocked(generationApi.remove).mockImplementation(async () => {
-      vi.mocked(generationApi.list).mockResolvedValue([TENTH])
-    })
-    await deleteEleventh()
-
-    expect(generationApi.remove).not.toHaveBeenCalled()
-    await act(() =>
-      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
-    )
-
     await waitFor(() =>
       expect(generationApi.remove).toHaveBeenCalledWith("11", "101"),
     )
-    expect(screen.getByText("UMC 10기")).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe(LIST_PATH))
+    const deletedToast = (await toastText("기수가 삭제되었어요.")).closest(
+      ".umc-toast",
+    ) as HTMLElement
+    expect(deletedToast).toBeVisible()
+    expect(within(deletedToast).queryByText("되돌리기")).not.toBeInTheDocument()
+    // error 토스트는 aria-hidden으로 닫기 버튼의 접근성 이름이 비어 속성으로 확인한다
+    expect(
+      deletedToast.querySelector('button[aria-label="닫기"]'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText("UMC 10기")).toBeInTheDocument()
     expect(screen.queryByText("UMC 11기")).not.toBeInTheDocument()
+    // 삭제한 기수의 상세를 다시 조회해 404를 내지 않는다
+    expect(generationApi.detail).toHaveBeenCalledTimes(1)
   })
 
-  it("삭제 요청이 거절되면 서버 문구를 토스트로 알리고 목록에 기수를 다시 보여 준다", async () => {
+  it("삭제 요청이 거절되면 서버 문구를 토스트로 알리고 기수 관리 화면에 머문다", async () => {
     const message = "연결된 모집 시즌이 있어 기수를 삭제할 수 없어요."
     vi.mocked(generationApi.remove).mockRejectedValue(serverError(409, message))
-    await deleteEleventh()
+    const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
 
-    await act(() =>
-      vi.advanceTimersByTimeAsync(GENERATION_UNDO_DELETE_DELAY_MS),
-    )
+    fireEvent.click(await screen.findByRole("button", { name: "기수 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
 
     expect(await toastText(message)).toBeVisible()
-    expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`${LIST_PATH}/11`)
+    expect(screen.getByRole("textbox", { name: "기수" })).toHaveValue("11")
   })
 })

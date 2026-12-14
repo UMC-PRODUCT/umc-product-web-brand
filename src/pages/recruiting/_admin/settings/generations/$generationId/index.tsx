@@ -15,11 +15,6 @@ import {
   type GenerationDetail,
   type GenerationUpdateInput,
 } from "@/api/generation.types"
-import {
-  cancelGenerationDelete,
-  GENERATION_UNDO_DELETE_DELAY_MS,
-  scheduleGenerationDelete,
-} from "@/api/generationDeleteQueue"
 import { myInfoQuery } from "@/api/member.queries"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
@@ -121,51 +116,32 @@ function GenerationPage() {
   }
 
   const removeGeneration = async () => {
-    const roleId = challengerRoleId ?? null
-    let undoToastId: string | undefined
-    // 서버에 복구 API가 없어 되돌리기 토스트가 떠 있는 동안 삭제 요청을 미룬다
-    scheduleGenerationDelete({
-      gisuId: generationId,
-      onCommit: async () => {
-        // 마우스를 올려 토스트가 더 오래 떠 있어도 요청을 보낸 뒤에는 되돌리기를 내린다
-        if (undoToastId !== undefined) toast.close(undoToastId)
-        await generationApi.remove(generationId, roleId)
-        await refreshGenerations()
-      },
-      onError: (deleteError) => {
-        toast.show({
-          message: getActionErrorMessage(
-            deleteError,
-            GENERATION_DELETE_FAILED_MESSAGE,
-          ),
-          color: "error",
-          icon: <WarningIcon weight="fill" />,
-          width: GENERATION_TOAST_WIDTH,
-        })
-        void refreshGenerations()
-      },
-    })
-    // Figma 4-1. 삭제하기 클릭시 _ Toast: Toast Bottom Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
-    undoToastId = toast.show({
-      message: GENERATION_DELETED_MESSAGE,
-      color: "error",
-      icon: <CheckCircleIcon weight="fill" />,
-      duration: GENERATION_UNDO_DELETE_DELAY_MS,
-      action: {
-        label: "되돌리기",
-        onClick: () => {
-          // 삭제 요청을 보내기 전이면 취소하고 보던 기수 관리 화면으로 돌아온다
-          if (cancelGenerationDelete(generationId)) {
-            void navigate({
-              to: "/recruiting/settings/generations/$generationId",
-              params: { generationId },
-            })
-          }
-        },
-      },
-      width: GENERATION_TOAST_WIDTH,
-    })
-    await navigate({ to: GENERATION_LIST_PATH })
+    try {
+      await generationApi.remove(generationId, challengerRoleId ?? null)
+      // 삭제한 기수의 상세 캐시를 비우고 목록으로 이동한 뒤 갱신해 404 재조회를 막는다
+      queryClient.removeQueries({
+        queryKey: generationKeys.detail(generationId, challengerRoleId),
+      })
+      // Figma 1788:115752 4-1. 삭제하기 클릭시 _ Toast: Toast Bottom Type=Error, 채운 체크 아이콘, 닫기 버튼
+      toast.show({
+        message: GENERATION_DELETED_MESSAGE,
+        color: "error",
+        icon: <CheckCircleIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
+      await navigate({ to: GENERATION_LIST_PATH })
+      await refreshGenerations()
+    } catch (deleteError) {
+      toast.show({
+        message: getActionErrorMessage(
+          deleteError,
+          GENERATION_DELETE_FAILED_MESSAGE,
+        ),
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+        width: GENERATION_TOAST_WIDTH,
+      })
+    }
   }
 
   const renderBody = () => {

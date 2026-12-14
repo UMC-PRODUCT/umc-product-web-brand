@@ -139,7 +139,6 @@ export function updateMockGeneration(
   return updated
 }
 
-// 되돌리기는 삭제 요청을 늦춰 보내는 방식(generationDeleteQueue.ts)이라 복구 mock은 두지 않는다
 export function removeMockGeneration(id: string): void {
   sampleGenerations = sampleGenerations.filter((item) => item.id !== id)
   samplePartsByGisuId.delete(id)
