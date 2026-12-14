@@ -1,18 +1,22 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { AddIcon, ResetIcon, WarningIcon } from "@umc-product/icons"
 import { Button, useToast } from "@umc-product/react"
 import { useCallback, useState } from "react"
 
-import { ChapterNameDuplicateError, chapterApi } from "@/api/chapter.api"
+import {
+  ChapterAssignmentsConflictError,
+  ChapterNameDuplicateError,
+} from "@/api/chapter.api"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
-import { schoolKeys } from "../schools/-api/schools.queries"
-import { useSchoolList } from "../schools/-api/useSchools"
-import { chapterKeys, chaptersQuery } from "./-api/chapters.queries"
 import {
+  useChapterAssignmentActions,
+  useChapterAssignments,
+} from "./-api/useChapterAssignments"
+import {
+  CHAPTER_CONFLICT_MESSAGE,
   CHAPTER_DUPLICATE_MESSAGE,
   CHAPTER_SAVE_FAILED_MESSAGE,
   CHAPTER_TOAST_WIDTH,
@@ -45,14 +49,12 @@ function ChaptersPage() {
   const { viewer } = Route.useRouteContext()
   const { generationId } = Route.useParams()
   const toast = useToast()
-  const queryClient = useQueryClient()
   const canEdit = getSettingsAccess(viewer, "chapters") === "edit"
 
-  const schoolsResult = useSchoolList(generationId)
-  const chaptersResult = useQuery(chaptersQuery(generationId))
+  const assignmentsResult = useChapterAssignments(generationId)
+  const actions = useChapterAssignmentActions(generationId)
 
-  const isPending = schoolsResult.isPending || chaptersResult.isPending
-  const isError = schoolsResult.isError || chaptersResult.isError
+  const { isPending, isError } = assignmentsResult
   const isReady = !isPending && !isError
 
   const [isSaving, setIsSaving] = useState(false)
@@ -66,7 +68,7 @@ function ChaptersPage() {
     hasEmptyName,
     duplicateName,
     isChapterDirty,
-    getChapterInputs,
+    getSaveInput,
     addChapter,
     renameChapter,
     moveSchool,
@@ -75,7 +77,7 @@ function ChaptersPage() {
     resetChapter,
     resetAll,
     commitSaved,
-  } = useChapterDraft(generationId, chaptersResult.data, schoolsResult.data)
+  } = useChapterDraft(generationId, assignmentsResult.data)
 
   const handleFocusHandled = useCallback(() => {
     setFocusChapterKey(null)
@@ -101,24 +103,33 @@ function ChaptersPage() {
       return
     }
 
-    setIsSaving(true)
-    try {
-      const saved = await chapterApi.save(generationId, getChapterInputs())
-      commitSaved(saved)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: chapterKeys.all }),
-        queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
-      ])
-    } catch (error) {
+    const showError = (message: string) =>
       toast.show({
-        message:
-          error instanceof ChapterNameDuplicateError
-            ? CHAPTER_DUPLICATE_MESSAGE
-            : CHAPTER_SAVE_FAILED_MESSAGE,
+        message,
         color: "error",
         icon: <WarningIcon weight="fill" />,
         width: CHAPTER_TOAST_WIDTH,
       })
+
+    setIsSaving(true)
+    try {
+      commitSaved(await actions.save(getSaveInput()))
+    } catch (error) {
+      if (error instanceof ChapterAssignmentsConflictError) {
+        // 다른 운영진이 먼저 저장했거나 학교 참여가 바뀌었다. 편집 기준을 최신 배정으로 바꿔야 다시 저장할 수 있다
+        try {
+          commitSaved(await actions.reload())
+          showError(CHAPTER_CONFLICT_MESSAGE)
+        } catch {
+          showError(CHAPTER_SAVE_FAILED_MESSAGE)
+        }
+      } else {
+        showError(
+          error instanceof ChapterNameDuplicateError
+            ? CHAPTER_DUPLICATE_MESSAGE
+            : CHAPTER_SAVE_FAILED_MESSAGE,
+        )
+      }
     } finally {
       setIsSaving(false)
     }
@@ -203,7 +214,7 @@ function ChaptersPage() {
           onRenameChapter={renameChapter}
           onResetChapter={resetChapter}
           onRestoreChapter={restoreChapter}
-          schools={schoolsResult.data ?? []}
+          schools={assignmentsResult.data?.schools ?? []}
           unassignedSchools={unassignedSchools}
         />
       )}

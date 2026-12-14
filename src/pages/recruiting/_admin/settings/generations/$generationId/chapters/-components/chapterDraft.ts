@@ -1,5 +1,9 @@
-import { type ChapterAssignment, type ChapterInput } from "@/api/chapter.types"
-import { type SchoolSummary } from "@/api/school.types"
+import {
+  type ChapterAssignment,
+  type ChapterAssignments,
+  type ChapterSaveInput,
+  type ChapterSchool,
+} from "@/api/chapter.types"
 
 export interface DraftChapter {
   key: string
@@ -14,6 +18,8 @@ export interface RemovedChapterSnapshot {
 }
 
 export interface ChapterDraftState {
+  // 마지막으로 받은 배정의 편집 버전. 저장할 때 그대로 보낸다
+  revision: string
   saved: DraftChapter[]
   draft: DraftChapter[]
   nextClientKey: number
@@ -56,25 +62,30 @@ export function toDraftChapters(
   })
 }
 
+type SavedAssignments = Pick<ChapterAssignments, "revision" | "chapters">
+
 export function createChapterDraftState(
-  assignments: readonly ChapterAssignment[],
+  assignments: SavedAssignments,
   validSchoolIds?: ReadonlySet<string>,
 ): ChapterDraftState {
-  const initial = toDraftChapters(assignments, validSchoolIds)
+  const initial = toDraftChapters(assignments.chapters, validSchoolIds)
   return {
+    revision: assignments.revision,
     saved: initial.map(cloneDraftChapter),
     draft: initial.map(cloneDraftChapter),
     nextClientKey: 1,
   }
 }
 
+// 저장 결과나 다시 받은 최신 배정으로 편집 기준과 화면을 함께 바꾼다
 export function syncSavedChapters(
   state: ChapterDraftState,
-  assignments: readonly ChapterAssignment[],
+  assignments: SavedAssignments,
   validSchoolIds?: ReadonlySet<string>,
 ): ChapterDraftState {
-  const next = toDraftChapters(assignments, validSchoolIds)
+  const next = toDraftChapters(assignments.chapters, validSchoolIds)
   return {
+    revision: assignments.revision,
     saved: next.map(cloneDraftChapter),
     draft: next.map(cloneDraftChapter),
     nextClientKey: state.nextClientKey,
@@ -288,10 +299,10 @@ export function findDuplicateName(
   return null
 }
 
-export function partitionSchools(
-  schools: readonly SchoolSummary[],
+export function partitionSchools<School extends ChapterSchool>(
+  schools: readonly School[],
   draft: readonly DraftChapter[],
-): { unassigned: SchoolSummary[]; assigned: SchoolSummary[] } {
+): { unassigned: School[]; assigned: School[] } {
   const assignedIds = new Set<string>()
   for (const chapter of draft) {
     for (const schoolId of chapter.schoolIds) {
@@ -299,8 +310,8 @@ export function partitionSchools(
     }
   }
 
-  const unassigned: SchoolSummary[] = []
-  const assigned: SchoolSummary[] = []
+  const unassigned: School[] = []
+  const assigned: School[] = []
   for (const school of schools) {
     if (assignedIds.has(school.schoolId)) {
       assigned.push(school)
@@ -312,15 +323,26 @@ export function partitionSchools(
   return { unassigned, assigned }
 }
 
-export function toChapterInputs(
-  draft: readonly DraftChapter[],
+// 저장 요청. 마지막으로 받은 지부 중 편집 화면에 없는 지부는 삭제할 지부로 보낸다
+export function toChapterSaveInput(
+  state: ChapterDraftState,
   validSchoolIds?: ReadonlySet<string>,
-): ChapterInput[] {
-  return draft.map((chapter) => ({
-    chapterId: chapter.chapterId,
-    chapterName: chapter.chapterName.trim(),
-    schoolIds: validSchoolIds
-      ? chapter.schoolIds.filter((id) => validSchoolIds.has(id))
-      : [...chapter.schoolIds],
-  }))
+): ChapterSaveInput {
+  const keptIds = new Set(state.draft.map((chapter) => chapter.chapterId))
+  return {
+    revision: state.revision,
+    chapters: state.draft.map((chapter) => ({
+      key: chapter.key,
+      chapterId: chapter.chapterId,
+      chapterName: chapter.chapterName.trim(),
+      schoolIds: validSchoolIds
+        ? chapter.schoolIds.filter((id) => validSchoolIds.has(id))
+        : [...chapter.schoolIds],
+    })),
+    deletedChapterIds: state.saved.flatMap((chapter) =>
+      chapter.chapterId === null || keptIds.has(chapter.chapterId)
+        ? []
+        : [chapter.chapterId],
+    ),
+  }
 }

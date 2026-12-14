@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 
-import { type ChapterAssignment } from "@/api/chapter.types"
-import { type SchoolSummary } from "@/api/school.types"
+import { type ChapterAssignments } from "@/api/chapter.types"
 
 import {
   addChapter,
@@ -20,15 +19,21 @@ import {
   resetChapter,
   restoreChapter,
   syncSavedChapters,
-  toChapterInputs,
+  toChapterSaveInput,
 } from "./chapterDraft"
 
+const EMPTY_ASSIGNMENTS: ChapterAssignments = {
+  revision: "",
+  chapters: [],
+  schools: [],
+}
+
+// 배정 응답의 학교(참여 학교 전체)만 편집 대상으로 삼는다
 export function useChapterDraft(
   generationId: string,
-  initialChapters: readonly ChapterAssignment[] | undefined,
-  schools: readonly SchoolSummary[] | undefined,
+  assignments: ChapterAssignments | undefined,
 ) {
-  const schoolList = schools ?? []
+  const schoolList = assignments?.schools ?? EMPTY_ASSIGNMENTS.schools
   const validSchoolIds = useMemo(
     () => new Set(schoolList.map((school) => school.schoolId)),
     [schoolList],
@@ -36,7 +41,7 @@ export function useChapterDraft(
   const validSchoolIdsRef = useRef(validSchoolIds)
   validSchoolIdsRef.current = validSchoolIds
 
-  const isDataReady = initialChapters !== undefined && schools !== undefined
+  const isDataReady = assignments !== undefined
   const [syncedKey, setSyncedKey] = useState<{
     generationId: string
     initialized: boolean
@@ -46,7 +51,7 @@ export function useChapterDraft(
   })
 
   const [state, setState] = useState<ChapterDraftState>(() =>
-    createChapterDraftState(initialChapters ?? [], validSchoolIds),
+    createChapterDraftState(assignments ?? EMPTY_ASSIGNMENTS, validSchoolIds),
   )
   // React 19에서 setState updater는 렌더 시점으로 지연될 수 있으므로, 동기 반환값(addedKey, removed snapshot) 계산에 최신 상태를 참조한다
   const stateRef = useRef(state)
@@ -58,7 +63,10 @@ export function useChapterDraft(
     (!syncedKey.initialized && isDataReady)
   ) {
     setSyncedKey({ generationId, initialized: isDataReady })
-    const next = createChapterDraftState(initialChapters ?? [], validSchoolIds)
+    const next = createChapterDraftState(
+      assignments ?? EMPTY_ASSIGNMENTS,
+      validSchoolIds,
+    )
     stateRef.current = next
     setState(next)
   }
@@ -108,14 +116,11 @@ export function useChapterDraft(
     setState((current) => resetAll(current))
   }, [])
 
-  const commitSaved = useCallback(
-    (assignments: readonly ChapterAssignment[]) => {
-      setState((current) =>
-        syncSavedChapters(current, assignments, validSchoolIdsRef.current),
-      )
-    },
-    [],
-  )
+  // 저장 결과나 다시 받은 최신 배정으로 편집 기준을 바꾼다. 학교 목록도 바뀔 수 있어 그 응답의 학교로 거른다
+  const commitSaved = useCallback((next: ChapterAssignments) => {
+    const nextSchoolIds = new Set(next.schools.map((school) => school.schoolId))
+    setState((current) => syncSavedChapters(current, next, nextSchoolIds))
+  }, [])
 
   const dirty = useMemo(() => isDirty(state), [state])
   const emptyName = useMemo(() => hasEmptyName(state.draft), [state.draft])
@@ -133,9 +138,9 @@ export function useChapterDraft(
     [state],
   )
 
-  const getChapterInputs = useCallback(
-    () => toChapterInputs(state.draft, validSchoolIdsRef.current),
-    [state.draft],
+  const getSaveInput = useCallback(
+    () => toChapterSaveInput(state, validSchoolIdsRef.current),
+    [state],
   )
 
   return {
@@ -146,7 +151,7 @@ export function useChapterDraft(
     hasEmptyName: emptyName,
     duplicateName,
     isChapterDirty: checkChapterDirty,
-    getChapterInputs,
+    getSaveInput,
     addChapter: handleAddChapter,
     renameChapter: handleRenameChapter,
     moveSchool: handleMoveSchool,

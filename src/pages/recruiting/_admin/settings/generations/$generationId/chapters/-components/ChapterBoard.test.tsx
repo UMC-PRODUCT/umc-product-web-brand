@@ -23,12 +23,14 @@ import {
   vi,
 } from "vitest"
 
-import { chapterApi } from "@/api/chapter.api"
+import { ChapterAssignmentsConflictError, chapterApi } from "@/api/chapter.api"
+import { resetMockChapterAssignments } from "@/api/chapter.mock"
 import { schoolApi } from "@/api/school.api"
 import { type RoleAssignment } from "@/pages/recruiting/-permission/roles"
 import { routeTree } from "@/routeTree.gen"
 
 import {
+  CHAPTER_CONFLICT_MESSAGE,
   CHAPTER_DELETED_MESSAGE,
   CHAPTER_DUPLICATE_MESSAGE,
   CHAPTER_SAVE_FAILED_MESSAGE,
@@ -47,7 +49,7 @@ vi.mock("@/pages/recruiting/_admin/-guard/load-admin-access", () => ({
 vi.mock("@/components/recruiting/AdminHeader", () => ({
   AdminHeader: () => null,
 }))
-// 학교 목록 훅은 내 정보로 직책 ID를 고른 뒤 요청한다. 슈퍼 관리자로 두어 직책 쿼리 없이 mock 목록을 받는다
+// 지부 배정 훅은 내 정보로 직책 ID를 고른 뒤 요청한다. 슈퍼 관리자로 두어 직책 쿼리 없이 mock 배정을 받는다
 vi.mock("@/api/member.api", () => ({
   memberApi: {
     getMe: async () => ({
@@ -99,20 +101,17 @@ beforeAll(() => {
   }))
 })
 
-let initialChaptersSnapshot: Awaited<ReturnType<typeof chapterApi.list>> = []
-
-beforeEach(async () => {
-  // 학교 API는 VITE_API_MOCK=true일 때만 지부 mock과 같은 학교 목록을 돌려준다
+beforeEach(() => {
+  // 지부 배정·학교 API는 VITE_API_MOCK=true일 때 같은 학교 mock을 쓴다
   vi.stubEnv("VITE_API_MOCK", "true")
   vi.spyOn(window, "scrollTo").mockImplementation(() => {})
-  initialChaptersSnapshot = await chapterApi.list("11")
 })
 
-afterEach(async () => {
+afterEach(() => {
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
   viewerAssignments.current = [{ role: "HQ_ADMIN" }]
-  await chapterApi.save("11", initialChaptersSnapshot)
+  resetMockChapterAssignments()
 })
 
 describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
@@ -261,6 +260,31 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     expect(screen.getByRole("button", { name: "저장하기" })).toBeEnabled()
   })
 
+  it("편집 버전이 충돌하면 최신 배정을 다시 받아 편집 기준을 바꾸고 안내 토스트를 띄운다", async () => {
+    vi.spyOn(chapterApi, "save").mockRejectedValueOnce(
+      new ChapterAssignmentsConflictError("conflict"),
+    )
+    const listSpy = vi.spyOn(chapterApi, "list")
+    await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+
+    const firstInput = (await screen.findAllByLabelText("지부명"))[0]
+    expect(firstInput).toBeDefined()
+    if (!firstInput) return
+    expect(listSpy).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(firstInput, { target: { value: "충돌 테스트" } })
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+
+    expect(
+      await screen.findByText(CHAPTER_CONFLICT_MESSAGE, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeInTheDocument()
+    expect(listSpy).toHaveBeenCalledTimes(2)
+    expect(firstInput).toHaveValue("수달")
+    expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled()
+  })
+
   it("지부 정보를 불러오지 못하면 오류 안내를 보여 준다", async () => {
     vi.spyOn(chapterApi, "list").mockRejectedValueOnce(new Error("fail"))
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
@@ -270,7 +294,7 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     )
   })
 
-  it("새 지부 이름을 입력하고 저장하면 기준 상태가 갱신되고 학교 목록 mock에도 반영된다", async () => {
+  it("지부명을 바꿔 저장하면 기준 상태가 갱신되고 학교 목록 mock에도 반영된다", async () => {
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
 
     const firstInput = (await screen.findAllByLabelText("지부명"))[0]

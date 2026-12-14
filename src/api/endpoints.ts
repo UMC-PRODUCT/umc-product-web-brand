@@ -8,6 +8,8 @@ const curriculumsPath = (gisuId: string) =>
   `/recruiting/admin/gisus/${gisuId}/curriculums`
 const schoolsPath = (gisuId: string) =>
   `/recruiting/admin/gisus/${gisuId}/schools`
+const chapterAssignmentsPath = (gisuId: string) =>
+  `/recruiting/admin/gisus/${gisuId}/chapter-assignments`
 const schoolLogoUploadsPath = (gisuId: string) =>
   `/recruiting/admin/gisus/${gisuId}/school-logo-uploads`
 
@@ -48,5 +50,9 @@ export const ENDPOINTS = {
     // 로고 업로드 완료 확인. 준비할 때와 같은 schoolId 쿼리를 붙인다
     logoConfirmation: (gisuId: string, fileId: string) =>
       `${schoolLogoUploadsPath(gisuId)}/${fileId}/confirmation`,
+  },
+  chapter: {
+    // 지부별 학교 배정 조회(GET)와 일괄 저장(PUT)
+    assignments: chapterAssignmentsPath,
   },
 } as const

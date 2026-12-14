@@ -12,7 +12,7 @@ import { CheckCircleIcon, WarningTriangleIcon } from "@umc-product/icons"
 import { Dialog, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { type SchoolSummary } from "@/api/school.types"
+import { type ChapterSchool } from "@/api/chapter.types"
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion"
 
 import {
@@ -31,6 +31,9 @@ export const CHAPTER_DELETED_MESSAGE = "지부가 삭제되었어요."
 export const CHAPTER_DUPLICATE_MESSAGE = "이미 있는 지부 이름이에요."
 export const CHAPTER_SAVE_FAILED_MESSAGE =
   "지부를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+// 편집 버전 충돌(409 ORGANIZATION-0103) 뒤 최신 배정으로 바꿨을 때. 시안에 없는 문구다
+export const CHAPTER_CONFLICT_MESSAGE =
+  "다른 곳에서 지부 배정이 바뀌어 최신 내용을 불러왔어요. 다시 배정해 주세요."
 // Figma Toast Bottom은 폭 400 고정이다
 export const CHAPTER_TOAST_WIDTH = 400
 
@@ -76,10 +79,10 @@ function getSchoolDragData(
 }
 
 interface ChapterBoardProps {
-  schools: readonly SchoolSummary[]
+  schools: readonly ChapterSchool[]
   chapters: readonly DraftChapter[]
-  unassignedSchools: readonly SchoolSummary[]
-  assignedSchools: readonly SchoolSummary[]
+  unassignedSchools: readonly ChapterSchool[]
+  assignedSchools: readonly ChapterSchool[]
   canEdit: boolean
   isChapterDirty: (key: string) => boolean
   focusChapterKey: string | null
@@ -202,7 +205,7 @@ export function ChapterBoard({
         {chapters.map((chapter) => {
           const chapterSchools = chapter.schoolIds
             .map((schoolId) => schoolById.get(schoolId))
-            .filter((school): school is SchoolSummary => school !== undefined)
+            .filter((school): school is ChapterSchool => school !== undefined)
 
           return (
             <ChapterCard

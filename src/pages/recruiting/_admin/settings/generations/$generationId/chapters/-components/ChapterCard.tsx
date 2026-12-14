@@ -3,7 +3,7 @@ import { MenuIcon, ResetIcon, TrashIcon } from "@umc-product/icons"
 import { IconButton, TextButton } from "@umc-product/react"
 import { type RefCallback } from "react"
 
-import { type SchoolSummary } from "@/api/school.types"
+import { type ChapterSchool } from "@/api/chapter.types"
 import { cn } from "@/utils/cn"
 
 import { type DraftChapter } from "./chapterDraft"
@@ -22,7 +22,7 @@ export function getAccessibleChapterName(chapterName: string): string {
 
 interface ChapterCardProps {
   chapter: DraftChapter
-  schools: readonly SchoolSummary[]
+  schools: readonly ChapterSchool[]
   canEdit: boolean
   isDirty: boolean
   inputRef?: RefCallback<HTMLInputElement>

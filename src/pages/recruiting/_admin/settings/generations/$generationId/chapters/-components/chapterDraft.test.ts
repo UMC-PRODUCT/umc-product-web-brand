@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { type ChapterAssignment } from "@/api/chapter.types"
-import { type SchoolSummary } from "@/api/school.types"
+import {
+  type ChapterAssignments,
+  type ChapterSchool,
+} from "@/api/chapter.types"
 
 import {
   addChapter,
@@ -18,48 +20,40 @@ import {
   resetChapter,
   restoreChapter,
   syncSavedChapters,
-  toChapterInputs,
+  toChapterSaveInput,
 } from "./chapterDraft"
 
-const makeSchool = (
-  schoolId: string,
-  schoolName: string,
-  chapterId: string | null = null,
-  chapterName: string | null = null,
-): SchoolSummary => ({
-  schoolId,
-  schoolName,
-  chapterId,
-  chapterName,
-  memberCount: 10,
-  logoUrl: null,
-  canEdit: true,
-})
-
-const SCHOOLS: readonly SchoolSummary[] = [
-  makeSchool("101", "숙명여자대학교", "1", "수달"),
-  makeSchool("102", "성신여자대학교", "1", "수달"),
-  makeSchool("201", "가톨릭대학교", "2", "아홀로틀"),
-  makeSchool("301", "가천대학교", null, null),
+const SCHOOLS: readonly ChapterSchool[] = [
+  { schoolId: "101", schoolName: "숙명여자대학교" },
+  { schoolId: "102", schoolName: "성신여자대학교" },
+  { schoolId: "201", schoolName: "가톨릭대학교" },
+  { schoolId: "301", schoolName: "가천대학교" },
 ]
 
 const VALID_IDS = new Set(SCHOOLS.map((school) => school.schoolId))
 
-const INITIAL_CHAPTERS: readonly ChapterAssignment[] = [
-  { chapterId: "1", chapterName: "수달", schoolIds: ["101", "102"] },
-  { chapterId: "2", chapterName: "아홀로틀", schoolIds: ["201"] },
-]
+const INITIAL_CHAPTERS: ChapterAssignments = {
+  revision: "rev-1",
+  chapters: [
+    { chapterId: "1", chapterName: "수달", schoolIds: ["101", "102"] },
+    { chapterId: "2", chapterName: "아홀로틀", schoolIds: ["201"] },
+  ],
+  schools: [...SCHOOLS],
+}
 
 describe("chapterDraft", () => {
   it("초기화할 때 학교 목록에 없는 schoolId는 무시한다", () => {
     const state = createChapterDraftState(
-      [
-        {
-          chapterId: "1",
-          chapterName: "수달",
-          schoolIds: ["101", "missing-school", "101"],
-        },
-      ],
+      {
+        revision: "rev-1",
+        chapters: [
+          {
+            chapterId: "1",
+            chapterName: "수달",
+            schoolIds: ["101", "missing-school", "101"],
+          },
+        ],
+      },
       VALID_IDS,
     )
 
@@ -103,7 +97,8 @@ describe("chapterDraft", () => {
     // 다른 이름으로 바꾸면 중복이 해소된다
     state = renameChapter(state, added.addedKey, "쿼카")
     expect(findDuplicateName(state.draft)).toBeNull()
-    expect(toChapterInputs(state.draft, VALID_IDS)[2]).toEqual({
+    expect(toChapterSaveInput(state, VALID_IDS).chapters[2]).toEqual({
+      key: added.addedKey,
       chapterId: null,
       chapterName: "쿼카",
       schoolIds: [],
@@ -237,17 +232,44 @@ describe("chapterDraft", () => {
 
     const synced = syncSavedChapters(
       edited,
-      [
-        ...INITIAL_CHAPTERS,
-        {
-          chapterId: "created-chapter-1",
-          chapterName: "티라노",
-          schoolIds: [],
-        },
-      ],
+      {
+        revision: "rev-2",
+        chapters: [
+          ...INITIAL_CHAPTERS.chapters,
+          { chapterId: "6", chapterName: "티라노", schoolIds: [] },
+        ],
+      },
       VALID_IDS,
     )
     expect(isDirty(synced)).toBe(false)
     expect(synced.draft).toHaveLength(3)
+    expect(synced.revision).toBe("rev-2")
+  })
+
+  it("저장 요청에 편집 버전, 새 지부의 임시 키, 지운 지부 ID를 담는다", () => {
+    let state = createChapterDraftState(INITIAL_CHAPTERS, VALID_IDS)
+    state = removeChapter(state, "2").state
+    const added = addChapter(state)
+    state = renameChapter(added.state, added.addedKey, "  티라노 ")
+    state = moveSchool(state, "201", added.addedKey, VALID_IDS)
+
+    expect(toChapterSaveInput(state, VALID_IDS)).toEqual({
+      revision: "rev-1",
+      chapters: [
+        {
+          key: "1",
+          chapterId: "1",
+          chapterName: "수달",
+          schoolIds: ["101", "102"],
+        },
+        {
+          key: added.addedKey,
+          chapterId: null,
+          chapterName: "티라노",
+          schoolIds: ["201"],
+        },
+      ],
+      deletedChapterIds: ["2"],
+    })
   })
 })

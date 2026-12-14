@@ -1,7 +1,7 @@
 import { useDraggable } from "@dnd-kit/core"
 import { DraggableChip, type DraggableChipColor } from "@umc-product/react"
 
-import { type SchoolSummary } from "@/api/school.types"
+import { type ChapterSchool } from "@/api/chapter.types"
 import { cn } from "@/utils/cn"
 
 export interface SchoolDragData {
@@ -12,7 +12,7 @@ export interface SchoolDragData {
 
 interface SchoolChipProps {
   dragId: string
-  school: SchoolSummary
+  school: ChapterSchool
   color: DraggableChipColor
   canEdit: boolean
   sourceChapterKey: string | null
@@ -50,7 +50,7 @@ export function SchoolChip({
 
 interface DraggableSchoolChipProps {
   dragId: string
-  school: SchoolSummary
+  school: ChapterSchool
   color: DraggableChipColor
   sourceChapterKey: string | null
 }

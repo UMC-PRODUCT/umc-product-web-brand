@@ -6,7 +6,7 @@ import {
 } from "./school.types"
 
 // VITE_API_MOCK=true일 때 쓰는 기수별 학교 목록 mock 데이터 (5개 지부, 38개 학교).
-// 지부 API가 아직 mock이라 지부 관리 화면도 이 목록을 쓴다
+// 지부 배정 mock(chapter.mock.ts)도 학교의 소속 지부를 이 목록에서 읽고 바꾼다
 const MOCK_SCHOOL_SUMMARIES: readonly Omit<SchoolSummary, "canEdit">[] = [
   // 수달 (8)
   {
@@ -431,7 +431,8 @@ export function createMockSchool(input: SchoolInput): void {
     ...mockSchools,
     {
       ...fields,
-      schoolId: `created-${createdCount}`,
+      // 서버 ID처럼 숫자 문자열로 둔다. 지부 배정 저장 요청은 학교 ID를 숫자로 보낸다
+      schoolId: String(9000 + createdCount),
       chapterId: null,
       chapterName: null,
       memberCount: 0,
@@ -471,7 +472,7 @@ export function removeMockSchool(schoolId: string): void {
   mockSchools = mockSchools.filter((school) => school.schoolId !== schoolId)
 }
 
-// 지부 관리 mock 저장 시 학교 목록의 지부 탭과 소속 지부 표시가 함께 바뀌도록 동기화한다
+// 지부 배정 mock 저장 시 학교 목록의 지부 탭과 소속 지부 표시가 함께 바뀌도록 동기화한다
 export function applyChapterAssignments(
   assignments: readonly ChapterAssignment[],
 ): void {
@@ -496,47 +497,4 @@ export function applyChapterAssignments(
       chapterName: assigned?.chapterName ?? null,
     }
   })
-}
-
-// 로그인한 운영진의 소속 학교를 mock 목록에 맞춘다. 서버가 주는 학교 ID(member/me)는 mock ID(101 등)와 달라
-// 그대로 두면 본인 학교를 찾지 못해 학교 역할도 모든 학교를 읽기 전용으로 본다.
-// 같은 이름의 mock 학교가 있으면 그 학교의 ID를 서버 ID로 바꾸고 바꾸기 전 ID를 돌려준다. 없으면 새로 넣는다.
-// 지부 API가 나오면 이 함수와 호출부(viewerSchool.mock.ts)를 지운다
-export function adoptViewerSchool(school: {
-  schoolId: string
-  schoolName: string | null
-}): string | null {
-  if (mockSchools.some(({ schoolId }) => schoolId === school.schoolId)) {
-    return null
-  }
-
-  const schoolName = school.schoolName?.trim() || null
-  const sameName = schoolName
-    ? mockSchools.find((mock) => mock.schoolName.trim() === schoolName)
-    : undefined
-  if (sameName) {
-    mockSchools = mockSchools.map((mock) =>
-      mock === sameName ? { ...mock, schoolId: school.schoolId } : mock,
-    )
-    return sameName.schoolId
-  }
-
-  mockSchools = [
-    ...mockSchools,
-    {
-      schoolId: school.schoolId,
-      schoolName: schoolName ?? "소속 학교",
-      shortName: "",
-      chapterId: null,
-      chapterName: null,
-      memberCount: 0,
-      logoUrl: null,
-      canEdit: true,
-      instagramUrl: "",
-      youtubeUrl: "",
-      kakaoUrl: "",
-      memo: "",
-    },
-  ]
-  return null
 }
