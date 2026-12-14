@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   canEditSchool,
+  canManageNotice,
   canViewPage,
   getHeadcountScope,
   getManageAccess,
@@ -67,7 +68,7 @@ describe("getManageAccess", () => {
     ["HQ_ADMIN", hqAdmin, "edit", "read"],
     ["CHAPTER_ADMIN", chapterAdmin, "edit", "edit"],
     ["SCHOOL_ADMIN", schoolAdmin, "edit", "edit"],
-    ["SCHOOL_STAFF", schoolStaff, "none", "none"],
+    ["SCHOOL_STAFF", schoolStaff, "none", "edit"],
   ])(
     "%s는 모집 문항 설정이 %s, 모집 목록 보기가 %s다",
     (_, viewer, questions, notices) => {
@@ -200,10 +201,50 @@ describe("canEditSchool", () => {
   })
 })
 
+describe("canManageNotice", () => {
+  it.each([
+    ["SUPER_ADMIN", superAdmin],
+    ["HQ_LEAD", hqLead],
+    ["HQ_ADMIN", hqAdmin],
+  ])("%s는 어떤 학교 공고도 관리하지 않는다", (_, viewer) => {
+    expect(canManageNotice(viewer, OWN_SCHOOL)).toBe(false)
+  })
+
+  it.each([
+    ["SCHOOL_ADMIN", schoolAdmin],
+    ["SCHOOL_STAFF", schoolStaff],
+  ])("%s는 본인 학교 공고만 관리한다", (_, viewer) => {
+    expect(canManageNotice(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canManageNotice(viewer, OTHER_SCHOOL)).toBe(false)
+  })
+
+  it("CHAPTER_ADMIN은 지부의 다른 학교가 아니라 본인 소속 학교 공고만 관리한다", () => {
+    const viewer = viewerOf({
+      role: "CHAPTER_ADMIN",
+      chapterId: OWN_CHAPTER,
+      schoolId: OWN_SCHOOL,
+    })
+
+    expect(canManageNotice(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canManageNotice(viewer, OTHER_SCHOOL)).toBe(false)
+    expect(canManageNotice(chapterAdmin, OWN_SCHOOL)).toBe(false)
+  })
+
+  it("중앙 운영진이 교내 회장을 겸하면 본인 학교 공고를 관리한다", () => {
+    const viewer = viewerOf(
+      { role: "HQ_ADMIN" },
+      { role: "SCHOOL_ADMIN", schoolId: OWN_SCHOOL },
+    )
+
+    expect(canManageNotice(viewer, OWN_SCHOOL)).toBe(true)
+    expect(canManageNotice(viewer, OTHER_SCHOOL)).toBe(false)
+  })
+})
+
 describe("canViewPage", () => {
-  it("교내 기타 운영진은 모집 문항 설정과 모집 목록 보기를 볼 수 없다", () => {
+  it("교내 기타 운영진은 모집 문항 설정만 볼 수 없다", () => {
     expect(canViewPage(schoolStaff, "questions")).toBe(false)
-    expect(canViewPage(schoolStaff, "notices")).toBe(false)
+    expect(canViewPage(schoolStaff, "notices")).toBe(true)
     expect(canViewPage(schoolStaff, "headcount")).toBe(true)
   })
 

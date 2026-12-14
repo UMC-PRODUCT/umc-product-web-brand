@@ -61,7 +61,7 @@ const MANAGE_ACCESS: Record<ManagePage, Record<RecruitingRole, PageAccess>> = {
     HQ_ADMIN: "read",
     CHAPTER_ADMIN: "edit",
     SCHOOL_ADMIN: "edit",
-    SCHOOL_STAFF: "none",
+    SCHOOL_STAFF: "edit",
   },
 }
 
@@ -150,6 +150,28 @@ function assignmentCanEditSchool(
     case "SCHOOL_STAFF":
       return assignment.schoolId === schoolId
   }
+}
+
+function assignmentCanManageNotice(
+  assignment: RoleAssignment,
+  schoolId: string,
+): boolean {
+  switch (assignment.role) {
+    case "SUPER_ADMIN":
+    case "HQ_LEAD":
+    case "HQ_ADMIN":
+      return false
+    case "CHAPTER_ADMIN":
+    case "SCHOOL_ADMIN":
+    case "SCHOOL_STAFF":
+      return assignment.schoolId === schoolId
+  }
+}
+
+export function canManageNotice(viewer: Viewer, schoolId: string): boolean {
+  return viewer.assignments.some((assignment) =>
+    assignmentCanManageNotice(assignment, schoolId),
+  )
 }
 
 export function canEditSchool(viewer: Viewer, schoolId: string): boolean {
