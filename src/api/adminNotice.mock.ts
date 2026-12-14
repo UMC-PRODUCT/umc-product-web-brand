@@ -193,3 +193,77 @@ export function createMockAdminNoticeDetail(
     content: noticeContent(notice.schoolName),
   }
 }
+
+interface RemovedNotice {
+  chapterId: string
+  index: number
+  notice: AdminNoticeSummary
+}
+
+export function createMockAdminNoticeStore() {
+  let chapters = createMockAdminNoticeChapters()
+  const removedNotices = new Map<string, RemovedNotice>()
+
+  const assertNoticeExists = (noticeId: string) => {
+    const exists = chapters.some(({ notices }) =>
+      notices.some((notice) => notice.noticeId === noticeId),
+    )
+    if (!exists) throw new Error(MOCK_NOTICE_NOT_FOUND_MESSAGE)
+  }
+
+  const setStatus = (noticeId: string, status: AdminNoticeStatus) => {
+    assertNoticeExists(noticeId)
+    chapters = chapters.map((chapter) => ({
+      ...chapter,
+      notices: chapter.notices.map((notice) =>
+        notice.noticeId === noticeId ? { ...notice, status } : notice,
+      ),
+    }))
+  }
+
+  return {
+    getChapters: (): AdminNoticeChapter[] => structuredClone(chapters),
+
+    close: (noticeId: string) => setStatus(noticeId, "CLOSED"),
+
+    reopen: (noticeId: string) => setStatus(noticeId, "OPEN"),
+
+    remove: (noticeId: string) => {
+      assertNoticeExists(noticeId)
+      chapters = chapters.map((chapter) => {
+        const index = chapter.notices.findIndex(
+          (notice) => notice.noticeId === noticeId,
+        )
+        const notice = chapter.notices[index]
+        if (!notice) return chapter
+        removedNotices.set(noticeId, {
+          chapterId: chapter.chapterId,
+          index,
+          notice,
+        })
+        return {
+          ...chapter,
+          notices: chapter.notices.filter((_, i) => i !== index),
+        }
+      })
+    },
+
+    restore: (noticeId: string) => {
+      const removed = removedNotices.get(noticeId)
+      if (!removed) throw new Error(MOCK_NOTICE_NOT_FOUND_MESSAGE)
+      removedNotices.delete(noticeId)
+      chapters = chapters.map((chapter) =>
+        chapter.chapterId === removed.chapterId
+          ? {
+              ...chapter,
+              notices: chapter.notices.toSpliced(
+                removed.index,
+                0,
+                removed.notice,
+              ),
+            }
+          : chapter,
+      )
+    },
+  }
+}
