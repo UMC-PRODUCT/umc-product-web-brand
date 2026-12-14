@@ -66,13 +66,13 @@ const mockedRestoreNotice = vi.mocked(adminNoticeApi.restoreNotice)
 const NOTICES_PATH = "/recruiting/manage/notices"
 const HQ_LEAD: Viewer = { assignments: [{ role: "HQ_LEAD" }] }
 const SCHOOL_ADMIN: Viewer = {
-  assignments: [{ role: "SCHOOL_ADMIN", schoolId: "102" }],
+  assignments: [{ role: "SCHOOL_ADMIN", schoolId: "12" }],
 }
 const SCHOOL_STAFF: Viewer = {
-  assignments: [{ role: "SCHOOL_STAFF", schoolId: "101" }],
+  assignments: [{ role: "SCHOOL_STAFF", schoolId: "11" }],
 }
 const CHAPTER_ADMIN: Viewer = {
-  assignments: [{ role: "CHAPTER_ADMIN", chapterId: "1", schoolId: "103" }],
+  assignments: [{ role: "CHAPTER_ADMIN", chapterId: "1", schoolId: "13" }],
 }
 
 const MY_INFO: MyInfo = {
@@ -94,13 +94,14 @@ const MY_INFO: MyInfo = {
 
 function notice(
   noticeId: string,
+  schoolId: string,
   schoolName: string,
   status: AdminNoticeSummary["status"],
   round: number | null = null,
 ): AdminNoticeSummary {
   return {
     noticeId,
-    schoolId: noticeId,
+    schoolId,
     schoolName,
     title: `${schoolName} UMC 12기 ${round ? "추가" : "정규"} 모집`,
     round,
@@ -115,9 +116,9 @@ const CHAPTERS: AdminNoticeChapter[] = [
     chapterId: "1",
     chapterName: "수달",
     notices: [
-      notice("101", "중앙대학교", "CLOSED"),
-      notice("102", "숙명여자대학교", "OPEN"),
-      notice("103", "가톨릭대학교", "OPEN", 1),
+      notice("101", "11", "중앙대학교", "CLOSED"),
+      notice("102", "12", "숙명여자대학교", "OPEN"),
+      notice("103", "13", "가톨릭대학교", "OPEN", 1),
     ],
   },
   { chapterId: "2", chapterName: "캥거루", notices: [] },
