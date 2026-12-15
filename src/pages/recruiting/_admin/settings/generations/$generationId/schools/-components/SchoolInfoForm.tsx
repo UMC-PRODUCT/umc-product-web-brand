@@ -27,6 +27,7 @@ import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
 import {
+  getChangedSchoolFormFields,
   isSchoolFormDirty,
   mergeSchoolFormValues,
   SCHOOL_ERROR,
@@ -107,12 +108,20 @@ export function SchoolInfoForm({
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
 
   // 캐시로 폼을 먼저 연 뒤 재조회로 최신 값이 오면 고치지 않은 칸만 바꾼다.
-  // 그대로 두면 손대지 않은 칸(예: 다른 운영진이 고친 메모)이 옛 값으로 저장 요청에 실린다
+  // 그대로 두면 손대지 않은 칸(예: 다른 운영진이 고친 메모)이 옛 값으로 저장 요청에 실린다.
+  // 서버 값으로 채워진 칸은 직접 입력했을 때처럼 저장 오류를 지우고, 바뀌지 않은 칸의 오류는 둔다
   if (isSchoolFormDirty(baseValues, initialValues)) {
+    const merged = mergeSchoolFormValues(baseValues, initialValues, values)
+    const changedFields = getChangedSchoolFormFields(values, merged)
     setBaseValues(initialValues)
-    setValues((current) =>
-      mergeSchoolFormValues(baseValues, initialValues, current),
-    )
+    setValues(merged)
+    if (changedFields.some((field) => errors[field])) {
+      setErrors((current) => {
+        const next = { ...current }
+        for (const field of changedFields) delete next[field]
+        return next
+      })
+    }
   }
 
   const revokeCreatedObjectUrl = () => {

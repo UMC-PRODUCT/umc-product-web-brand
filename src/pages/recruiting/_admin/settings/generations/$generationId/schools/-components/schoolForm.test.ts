@@ -4,6 +4,7 @@ import { type SchoolDetail } from "@/api/school.types"
 
 import {
   EMPTY_SCHOOL_FORM,
+  getChangedSchoolFormFields,
   isSchoolFormDirty,
   mergeSchoolFormValues,
   SCHOOL_ERROR,
@@ -213,5 +214,28 @@ describe("mergeSchoolFormValues", () => {
       logoFile: file,
     })
     expect(mergeSchoolFormValues(VALID, LATEST, removed).logoUrl).toBeNull()
+  })
+})
+
+describe("getChangedSchoolFormFields", () => {
+  it("모든 칸이 같으면 빈 배열이다", () => {
+    expect(getChangedSchoolFormFields(VALID, { ...VALID })).toEqual([])
+  })
+
+  it("바뀐 칸만 폼 순서대로 돌려준다", () => {
+    expect(
+      getChangedSchoolFormFields(VALID, {
+        ...VALID,
+        memo: "새 메모",
+        schoolName: "새 이름",
+      }),
+    ).toEqual(["schoolName", "memo"])
+  })
+
+  it("재조회로 빈 로고가 채워지면 logoUrl을 바뀐 칸으로 본다", () => {
+    const before = { ...VALID, logoUrl: null }
+    const merged = mergeSchoolFormValues(before, VALID, before)
+
+    expect(getChangedSchoolFormFields(before, merged)).toEqual(["logoUrl"])
   })
 })

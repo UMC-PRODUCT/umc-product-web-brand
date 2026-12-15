@@ -543,7 +543,7 @@ describe("SchoolInfoForm 서버 값 갱신", () => {
     youtubeUrl: "https://youtube.com/@umc_tuk_new",
   }
 
-  function renderEditForm() {
+  function renderEditForm(initial: SchoolFormValues = EDIT_VALUES) {
     const onSubmit = vi.fn(async () => {})
     const renderWith = (initialValues: SchoolFormValues) => (
       <ToastProvider>
@@ -555,7 +555,7 @@ describe("SchoolInfoForm 서버 값 갱신", () => {
         />
       </ToastProvider>
     )
-    const view = render(renderWith(EDIT_VALUES))
+    const view = render(renderWith(initial))
     return {
       onSubmit,
       receive: (next: SchoolFormValues) => view.rerender(renderWith(next)),
@@ -587,6 +587,39 @@ describe("SchoolInfoForm 서버 값 갱신", () => {
 
     expect(textbox("메모 사항")).toHaveValue("입력 중인 메모")
     expect(textbox("Youtube")).toHaveValue(LATEST_VALUES.youtubeUrl)
+  })
+
+  it("저장 오류가 난 칸을 다시 받은 서버 값이 채우면 그 칸의 오류 표시를 지운다", async () => {
+    const { onSubmit, receive } = renderEditForm({
+      ...EDIT_VALUES,
+      logoUrl: null,
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    await waitFor(() =>
+      expect(logoFileInput()).toHaveAttribute("aria-invalid", "true"),
+    )
+
+    receive(EDIT_VALUES)
+
+    expect(logoFileInput()).not.toHaveAttribute("aria-invalid")
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("다시 받은 서버 값으로 바뀌지 않은 칸의 오류 표시는 그대로 둔다", async () => {
+    const { receive } = renderEditForm({ ...EDIT_VALUES, logoUrl: null })
+
+    changeField("공식 이름", "")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    await waitFor(() =>
+      expect(textbox("공식 이름")).toHaveAttribute("aria-invalid", "true"),
+    )
+
+    receive({ ...EDIT_VALUES, schoolName: "한국공학대학교(개명)" })
+
+    expect(textbox("공식 이름")).toHaveValue("")
+    expect(textbox("공식 이름")).toHaveAttribute("aria-invalid", "true")
+    expect(logoFileInput()).not.toHaveAttribute("aria-invalid")
   })
 
   it("초기화하면 마지막으로 받은 서버 값으로 되돌린다", async () => {

@@ -120,3 +120,13 @@ export function mergeSchoolFormValues(
   }
   return merged
 }
+
+// 병합 전후 값을 비교해 바뀐 칸을 돌려준다. 재조회 값이 채운 칸의 저장 오류를 지울 때 쓴다
+export function getChangedSchoolFormFields(
+  before: SchoolFormValues,
+  after: SchoolFormValues,
+): SchoolFormField[] {
+  return (Object.keys(EMPTY_SCHOOL_FORM) as SchoolFormField[]).filter(
+    (key) => before[key] !== after[key],
+  )
+}
