@@ -9,6 +9,7 @@ import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHead
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
+import { chapterKeys } from "../../chapters/-api/chapters.queries"
 import { schoolKeys } from "../-api/schools.queries"
 import { useSchoolActions } from "../-api/useSchools"
 import {
@@ -44,7 +45,13 @@ function NewSchoolPage() {
 
   const createSchool = async (input: SchoolInput) => {
     await create(input)
-    await queryClient.invalidateQueries({ queryKey: schoolKeys.all })
+    // 지부 관리 화면은 지부 배정 응답의 학교 목록을 쓰므로 그 캐시도 무효화한다
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
+      queryClient.invalidateQueries({
+        queryKey: chapterKeys.list(generationId),
+      }),
+    ])
     // Figma 학교 등록 완료 토스트: 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({
       message: SCHOOL_CREATED_MESSAGE,

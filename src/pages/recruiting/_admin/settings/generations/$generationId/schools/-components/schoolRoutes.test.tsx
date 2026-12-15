@@ -35,6 +35,7 @@ import {
 import { type RoleAssignment } from "@/pages/recruiting/-permission/roles"
 import { routeTree } from "@/routeTree.gen"
 
+import { chapterKeys } from "../../chapters/-api/chapters.queries"
 import {
   type SchoolDetailResult,
   type SchoolListResult,
@@ -493,6 +494,109 @@ describe("학교 상세 화면", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(SCHOOLS_PATH)
     })
+  })
+})
+
+describe("학교 변경 뒤 지부 배정 캐시", () => {
+  // 지부 관리 화면은 지부 배정 응답의 학교 목록을 쓰므로, 학교가 바뀌면 다시 받아야 한다
+  function seedChapterAssignments(router: { options: unknown }) {
+    const { queryClient } = (
+      router.options as { context: { queryClient: QueryClient } }
+    ).context
+    queryClient.setQueryData(chapterKeys.list("11"), {
+      revision: "rev-1",
+      chapters: [],
+      schools: [],
+    })
+    return () =>
+      queryClient.getQueryState(chapterKeys.list("11"))?.isInvalidated
+  }
+
+  it("학교를 수정하면 해당 기수의 지부 배정 캐시를 무효화한다", async () => {
+    const router = await renderAt(`${SCHOOLS_PATH}/101`, [{ role: "HQ_LEAD" }])
+    const isInvalidated = seedChapterAssignments(router)
+
+    fireEvent.change(await screen.findByLabelText("약칭"), {
+      target: { value: "숙대" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(SCHOOLS_PATH),
+    )
+    expect(isInvalidated()).toBe(true)
+  })
+
+  it("학교를 삭제하면 해당 기수의 지부 배정 캐시를 무효화한다", async () => {
+    const router = await renderAt(`${SCHOOLS_PATH}/101`, [{ role: "HQ_LEAD" }])
+    const isInvalidated = seedChapterAssignments(router)
+
+    fireEvent.click(await screen.findByRole("button", { name: "학교 삭제" }))
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(SCHOOLS_PATH),
+    )
+    expect(isInvalidated()).toBe(true)
+  })
+
+  it("학교를 등록하면 해당 기수의 지부 배정 캐시를 무효화한다", async () => {
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(
+      URL,
+      "createObjectURL",
+    )
+    const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
+      URL,
+      "revokeObjectURL",
+    )
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => "blob:new-school-logo"),
+    })
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    })
+    try {
+      const router = await renderAt(`${SCHOOLS_PATH}/new`, [
+        { role: "HQ_LEAD" },
+      ])
+      const isInvalidated = seedChapterAssignments(router)
+
+      fireEvent.change(await screen.findByLabelText("공식 이름"), {
+        target: { value: "한국대학교" },
+      })
+      fireEvent.change(screen.getByLabelText("약칭"), {
+        target: { value: "한국대" },
+      })
+      const fileInput =
+        document.querySelector<HTMLInputElement>("input[type='file']")
+      if (!fileInput) throw new Error("로고 파일 입력을 찾지 못했습니다")
+      fireEvent.change(fileInput, {
+        target: {
+          files: [new File(["logo"], "logo.png", { type: "image/png" })],
+        },
+      })
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe(SCHOOLS_PATH),
+      )
+      expect(isInvalidated()).toBe(true)
+    } finally {
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, "createObjectURL", originalCreateObjectURL)
+      } else {
+        Reflect.deleteProperty(URL, "createObjectURL")
+      }
+      if (originalRevokeObjectURL) {
+        Object.defineProperty(URL, "revokeObjectURL", originalRevokeObjectURL)
+      } else {
+        Reflect.deleteProperty(URL, "revokeObjectURL")
+      }
+    }
   })
 })
 

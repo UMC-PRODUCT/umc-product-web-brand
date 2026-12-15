@@ -408,6 +408,7 @@ const { data, isPending, isError } = useGenerationList()
 - 저장은 지부 생성·이름 변경·삭제와 학교 이동을 한 번에 보냅니다. 본문은 `revision`(조회 때 받은 편집 버전), `chapters`, `deletedChapterIds`입니다. 기존 지부는 `{ chapterId, name, schoolIds }`, 새 지부는 `{ temporaryKey, name, schoolIds }`로 보내고, 조회한 지부는 모두 `chapters`나 `deletedChapterIds` 중 한 곳에 한 번씩 들어가야 합니다. 응답은 저장 뒤 다시 조회한 결과(새 `revision`)라 화면은 이 응답으로 편집 기준을 바꿉니다.
 - 지부 오류: 조회 뒤 다른 사람이 배정을 바꿨거나 학교 참여가 바뀌면 `409 ORGANIZATION-0103`, 같은 이름의 지부는 `409 ORGANIZATION-0030`입니다. `chapterApi`가 각각 `ChapterAssignmentsConflictError`, `ChapterNameDuplicateError`로 바꿔 던집니다. 충돌하면 화면이 최신 배정을 다시 받아 편집 기준을 바꾸고 다시 배정하라는 토스트를 띄웁니다. 배정 형태 오류(`400 ORGANIZATION-0104`)와 학교 중복 배정(`409 ORGANIZATION-0029`)은 화면이 막고 있어 저장 실패 토스트로만 처리합니다.
 - 지부를 저장하면 지부 캐시를 저장 결과로 바꾸고 학교 캐시(`schoolKeys.all`, 목록·상세)를 무효화해 학교 화면의 지부명을 갱신합니다.
+- 반대로 학교를 등록·수정·삭제하면 학교 캐시와 함께 그 기수의 지부 배정 캐시(`chapterKeys.list(gisuId)`)를 무효화합니다. 지부 화면은 배정 응답의 학교 이름·목록을 쓰기 때문입니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보, 기수 목록)만 `src/api/<도메인>.queries.ts`에 둡니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 

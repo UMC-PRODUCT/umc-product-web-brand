@@ -13,6 +13,7 @@ import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHead
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
+import { chapterKeys } from "../../chapters/-api/chapters.queries"
 import { schoolKeys } from "../-api/schools.queries"
 import { useSchoolActions, useSchoolDetail } from "../-api/useSchools"
 import {
@@ -60,8 +61,14 @@ function SchoolDetailPage() {
   // 등록·수정 화면은 모두 "학교 등록", 읽기 전용 화면(Figma 2032:257628)은 "학교 정보"를 제목으로 쓴다
   const title = canEdit ? "학교 등록" : "학교 정보"
 
+  // 지부 관리 화면은 지부 배정 응답의 학교 이름·목록을 쓰므로 학교가 바뀌면 그 캐시도 무효화한다
   const refreshSchools = () =>
-    queryClient.invalidateQueries({ queryKey: schoolKeys.all })
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
+      queryClient.invalidateQueries({
+        queryKey: chapterKeys.list(generationId),
+      }),
+    ])
 
   const goToList = () =>
     navigate({
@@ -95,10 +102,16 @@ function SchoolDetailPage() {
     }
     // 보고 있는 상세 쿼리를 바로 다시 부르면 목록으로 가기 전에 "학교를 찾을 수 없어요."가 잠깐 보인다.
     // 무효 표시만 하고, 목록과 상세는 다시 열 때 불러온다
-    await queryClient.invalidateQueries({
-      queryKey: schoolKeys.all,
-      refetchType: "none",
-    })
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: schoolKeys.all,
+        refetchType: "none",
+      }),
+      queryClient.invalidateQueries({
+        queryKey: chapterKeys.list(generationId),
+        refetchType: "none",
+      }),
+    ])
     // Figma 학교 정보 삭제 토스트: 목록 위에 Type=Error, 채운 체크 아이콘
     toast.show({
       message: SCHOOL_DELETED_MESSAGE,
