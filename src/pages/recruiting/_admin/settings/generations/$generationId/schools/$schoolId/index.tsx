@@ -50,6 +50,8 @@ function SchoolDetailPage() {
   const queryClient = useQueryClient()
   const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
   const { data, isPending, error } = useSchoolDetail(generationId, schoolId)
+  // 일시적인 재조회 실패는 캐시한 상세로 폼을 유지한다. 학교가 지워져 찾을 수 없으면 캐시가 있어도 안내로 바꾼다
+  const isNotFound = error instanceof SchoolNotFoundError
   const { update, remove } = useSchoolActions(generationId)
 
   const canEdit = data?.canEdit ?? false
@@ -126,13 +128,13 @@ function SchoolDetailPage() {
         >
           학교 정보를 불러오고 있어요.
         </p>
-      ) : !data ? (
+      ) : !data || isNotFound ? (
         <div className="flex flex-col items-center gap-(--umc-spacing-gap-16) py-16">
           <p
             className="text-center text-body-1-medium text-neutral-weak-500"
             role="alert"
           >
-            {error instanceof SchoolNotFoundError
+            {isNotFound
               ? "학교를 찾을 수 없어요."
               : "학교 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
           </p>

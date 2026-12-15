@@ -458,6 +458,24 @@ describe("학교 상세 화면", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("상세 데이터가 있어도 재조회에서 학교를 찾지 못하면 폼 대신 미발견 안내를 보여 준다", async () => {
+    setDetailResult({
+      data: SAMPLE_DETAIL,
+      isPending: false,
+      isError: true,
+      error: new SchoolNotFoundError("학교를 찾을 수 없어요."),
+    })
+    await renderAt(`${SCHOOLS_PATH}/101`, [{ role: "HQ_LEAD" }])
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "학교를 찾을 수 없어요.",
+    )
+    expect(screen.queryByLabelText("공식 이름")).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "학교 목록으로 돌아가기" }),
+    ).toBeInTheDocument()
+  })
+
   it("없는 학교 ID로 들어오면 미발견 안내와 목록 이동 버튼을 보여 준다", async () => {
     setDetailResult({
       data: undefined,
