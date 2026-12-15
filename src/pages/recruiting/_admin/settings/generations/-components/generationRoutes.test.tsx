@@ -505,8 +505,9 @@ describe("기수 관리 화면 수정", () => {
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
     expect(
-      await screen.findByText("현재 마지막 기수는 11기예요."),
+      await screen.findByRole("button", { name: "기수 삭제" }),
     ).toBeInTheDocument()
+    expect(generationApi.list).toHaveBeenCalled()
     vi.mocked(generationApi.list).mockImplementation(async () => [saved])
 
     change("파트 01 이름", "Server")
@@ -648,8 +649,9 @@ describe("기수 관리 화면 삭제", () => {
     const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
     // 기존 목록 캐시([ELEVENTH])가 채워진 상태에서 삭제를 시작한다
     expect(
-      await screen.findByText("현재 마지막 기수는 11기예요."),
+      await screen.findByRole("button", { name: "기수 삭제" }),
     ).toBeInTheDocument()
+    expect(generationApi.list).toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole("button", { name: "기수 삭제" }))
     fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))

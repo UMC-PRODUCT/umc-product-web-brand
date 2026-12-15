@@ -3,14 +3,15 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon } from "@umc-product/icons"
 import { useToast } from "@umc-product/react"
 
-import { schoolApi } from "@/api/school.api"
 import { type SchoolInput } from "@/api/school.types"
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
+import { chapterKeys } from "../../chapters/-api/chapters.queries"
 import { schoolKeys } from "../-api/schools.queries"
+import { useSchoolActions } from "../-api/useSchools"
 import {
   SCHOOL_CREATED_MESSAGE,
   SCHOOL_TOAST_WIDTH,
@@ -40,10 +41,17 @@ function NewSchoolPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
+  const { create } = useSchoolActions(generationId)
 
   const createSchool = async (input: SchoolInput) => {
-    await schoolApi.create(generationId, input)
-    await queryClient.invalidateQueries({ queryKey: schoolKeys.all })
+    await create(input)
+    // 지부 관리 화면은 지부 배정 응답의 학교 목록을 쓰므로 그 캐시도 무효화한다
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
+      queryClient.invalidateQueries({
+        queryKey: chapterKeys.list(generationId),
+      }),
+    ])
     // Figma 학교 등록 완료 토스트: 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({
       message: SCHOOL_CREATED_MESSAGE,

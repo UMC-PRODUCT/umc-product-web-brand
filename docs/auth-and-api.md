@@ -234,7 +234,7 @@ export function hasStoredSsoToken(): boolean {
 
 - SUPER_ADMIN은 기수별 직책이 아니라서 `challengerRoles`가 빈 배열이어도 `isSuperAdmin`이 `true`일 수 있습니다.
 - `challengerRoles`는 활성 기수의 직책만 줍니다. 지난 기수의 역할은 `challengerHistory`에 있습니다.
-- ID는 문자열로 옵니다(`"gisuId": "6"`). 서버의 `Long`이 문자열로 직렬화되므로 프론트 타입도 `string`으로 둡니다.
+- ID는 문자열로 옵니다(`"gisuId": "6"`). 서버가 모든 숫자를 문자열로 직렬화하므로(`WRITE_NUMBERS_AS_STRINGS`) 프론트 타입도 `string`으로 둡니다.
 
 서버 역할과 리크루팅 권한 함수(`src/pages/recruiting/-permission/`, #212)의 역할 대응입니다.
 
@@ -398,6 +398,17 @@ const { data, isPending, isError } = useGenerationList()
 - 기수 관리 화면의 상세 조회·수정·삭제는 `/recruiting/admin/gisus/{gisuId}`를 쓰고, 직책 ID는 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다. 대상 기수의 직책을 먼저 쓰고, 없으면 총괄·부총괄 직책으로 대신합니다. 수정·삭제 버튼은 상세 응답의 `canEdit`·`canEditParts`·`canDelete`를 따르며, 활동이 종료된 과거 기수(`now >= endAt`)는 `SUPER_ADMIN`·`HQ_LEAD`도 읽기 전용으로 보여 줍니다.
 - 활동 파트는 기수를 만들 때 `parts: [{ name }]`으로 함께 등록하고, 상세 응답의 `parts`(등록 순서, 없으면 `[]`)로 받습니다. 파트 이름 수정 가능 여부는 `canEditParts`를 따르며, 수정 화면에서 파트를 더하거나 지우는 API는 없습니다. `PATCH`에서는 기수 정보(`generation`·`startAt`·`endAt`) 중 하나라도 바뀌면 세 값을 함께 보내고, 활동 파트는 이름이 바뀐 파트만 `parts: [{ partId, name }]`로 담습니다. 운영 중인 기수는 `canEdit: false`, `canEditParts: true`라서 `parts: [{ partId, name }]`만 보내야 합니다. `generation`·`startAt`·`endAt`가 하나라도 있으면 `409 ORGANIZATION-0101`로 거절됩니다. 빈 이름과 중복 이름은 `400 RECRUITING-0600`입니다.
 - 기수 삭제는 확인 모달에서 확인하면 즉시 `DELETE` 요청을 보내고, 성공 시 목록으로 이동해 닫기 버튼이 있는 삭제 완료 토스트를 띄웁니다.
+- 학교 관리 화면은 `/recruiting/admin/gisus/{gisuId}/schools`를 쓰고, 직책 ID는 기수 관리와 같은 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다. 화면은 `schoolApi`를 직접 부르지 않고 `schools/-api/useSchools.ts`의 훅(`useSchoolList`, `useSchoolDetail`, `useSchoolActions`)만 씁니다. 훅은 내 정보를 받기 전에는 요청하지 않습니다.
+- 학교 목록은 `size=100`으로 모든 페이지를 받아 배열로 돌려줍니다. 검색·정렬·지부 탭·페이지 나눔은 화면이 합니다.
+- 학교 로고는 업로드 준비(`POST /school-logo-uploads`) → 받은 `uploadUrl`로 `uploadMethod`·`headers` 그대로 파일 전송 → 완료 확인(`PUT /school-logo-uploads/{fileId}/confirmation`) 순서로 올리고, 받은 `fileId`를 등록·수정 본문의 `logoFileId`로 보냅니다. 기존 학교 편집이면 준비·완료 요청에 같은 `schoolId` 쿼리를 붙입니다. 파일 전송은 저장소(S3) 주소라 `api` 인스턴스 대신 `fetch`로 보내 `Authorization` 헤더가 붙지 않게 합니다.
+- 새 학교 등록은 로고가 필수입니다. `PATCH`에서 보내지 않은 필드(`null`)는 유지되고, 빈 문자열·빈 배열은 비웁니다. 로고를 바꾸지 않으면 `logoFileId`를 보내지 않습니다. 링크는 입력한 것만 `links: [{ title, type, url }]`로 보냅니다(`title`·`url`이 비면 서버가 거절).
+- 학교 오류: 등록 시 같은 이름의 학교와 삭제할 수 없는 학교(지부 배정·모집 시즌 연결)는 `409 ORGANIZATION-0102`, 없는 학교는 `404 ORGANIZATION-0018`입니다. `schoolApi`가 각각 `SchoolDuplicateError`, `SchoolDeleteConflictError`, `SchoolNotFoundError`로 바꿔 던집니다. 학교 삭제는 학교 자체가 아니라 그 기수의 참여만 해제합니다.
+- 지부 관리 화면은 `/recruiting/admin/gisus/{gisuId}/chapter-assignments`를 쓰고, 직책 ID는 학교 관리와 같은 `selectGenerationDetailRoleId(me, gisuId)`로 고릅니다(지부장은 지부 직책). 화면은 `chapters/-api/useChapterAssignments.ts`의 훅만 쓰고, 학교 목록 API 대신 배정 응답의 학교(`chapters[].schools`, `unassignedSchools`)를 씁니다. 그래서 지부 화면과 학교 목록의 지부가 같은 서버 데이터에서 나옵니다.
+- 조회(`GET`)는 중앙 운영진과 지부장, 저장(`PUT`)은 중앙 운영진만 됩니다(지부장 저장은 403). 지부장 화면은 시안대로 읽기 전용입니다.
+- 저장은 지부 생성·이름 변경·삭제와 학교 이동을 한 번에 보냅니다. 본문은 `revision`(조회 때 받은 편집 버전), `chapters`, `deletedChapterIds`입니다. 기존 지부는 `{ chapterId, name, schoolIds }`, 새 지부는 `{ temporaryKey, name, schoolIds }`로 보내고, 조회한 지부는 모두 `chapters`나 `deletedChapterIds` 중 한 곳에 한 번씩 들어가야 합니다. 응답은 저장 뒤 다시 조회한 결과(새 `revision`)라 화면은 이 응답으로 편집 기준을 바꿉니다.
+- 지부 오류: 조회 뒤 다른 사람이 배정을 바꿨거나 학교 참여가 바뀌면 `409 ORGANIZATION-0103`, 같은 이름의 지부는 `409 ORGANIZATION-0030`입니다. `chapterApi`가 각각 `ChapterAssignmentsConflictError`, `ChapterNameDuplicateError`로 바꿔 던집니다. 충돌하면 화면이 최신 배정을 다시 받아 편집 기준을 바꾸고 다시 배정하라는 토스트를 띄웁니다. 배정 형태 오류(`400 ORGANIZATION-0104`)와 학교 중복 배정(`409 ORGANIZATION-0029`)은 화면이 막고 있어 저장 실패 토스트로만 처리합니다.
+- 지부를 저장하면 지부 캐시를 저장 결과로 바꾸고 학교 캐시(`schoolKeys.all`, 목록·상세)를 무효화해 학교 화면의 지부명을 갱신합니다.
+- 반대로 학교를 등록·수정·삭제하면 학교 캐시와 함께 그 기수의 지부 배정 캐시(`chapterKeys.list(gisuId)`)를 무효화합니다. 지부 화면은 배정 응답의 학교 이름·목록을 쓰기 때문입니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보, 기수 목록)만 `src/api/<도메인>.queries.ts`에 둡니다.
 - 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 
@@ -405,7 +416,7 @@ const { data, isPending, isError } = useGenerationList()
 
 **리크루팅에서 쓰는 API는 모두 v2로 새로 개발됩니다.** 그래서 `baseURL`을 `/api/v2`로 고정하고, 경로 표에는 `/api/v2` 뒤의 경로만 적습니다.
 
-- 2026-12-02 기준 서버에는 학교(`/api/v1/schools`), 지부(`/api/v1/chapters`), 기수 목록(`/api/v1/gisu`)처럼 v1만 있는 API가 있습니다. 이 API들은 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
+- 기수(`/recruiting/admin/gisus`), 기수별 학교(`/recruiting/admin/gisus/{gisuId}/schools`), 기수별 지부 배정(`/recruiting/admin/gisus/{gisuId}/chapter-assignments`)은 v2에 연결했습니다. v1만 있는 API는 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
 - v1 API는 이 클라이언트로 부르지 않습니다. 꼭 필요해지면 `baseURL`을 요청마다 덮어쓰지 말고 팀과 먼저 정합니다.
 - SSO 요청(`/api/v1/auth/...`)은 패키지가 따로 보내므로 `baseURL`과 관계없습니다. 그래서 Vite 프록시는 `/api/v2`가 아니라 `/api` 전체를 넘깁니다([API 프록시](#api-프록시)).
 - 서버의 [API 호환성 정책](https://github.com/UMC-PRODUCT/umc-product-server/blob/main/docs/guides/API_호환성_정책.md)에 따라 지원이 끝나는 API는 삭제 예정 릴리스가 공지됩니다. 최종 기준은 dev 서버의 Swagger입니다.
@@ -414,6 +425,7 @@ const { data, isPending, isError } = useGenerationList()
 
 - mock은 **`src/api/<도메인>.api.ts`의 API 함수 안에서만** 씁니다. 화면에서 mock 파일을 직접 불러오지 않습니다. 서버 API가 나오면 함수 안의 분기만 지우면 됩니다.
 - mock 응답은 서버의 응답 타입과 같은 모양으로 만듭니다. 실제 지원자 이름, 연락처 같은 개인정보를 넣지 않습니다.
+- 학교와 지부 배정 mock(`school.mock.ts`, `chapter.mock.ts`)은 같은 학교 목록을 나눠 써서, mock에서 지부를 저장하면 학교 목록의 지부명도 바뀝니다. 로그인한 운영진의 실제 소속 학교를 mock 목록에 넣지 않습니다. mock 모드의 학교 편집 가능 여부는 mock의 `canEdit` 값을 따릅니다.
 - `VITE_API_MOCK`은 빌드할 때 상수로 바뀌므로, 값이 없는 운영 빌드에서는 mock 코드가 번들에서 빠집니다. 켜려면 `.env.local`에 `VITE_API_MOCK=true`를 넣고 `pnpm dev`를 다시 시작합니다.
 - **내 정보(역할)와 로그인은 mock하지 않습니다.** 운영진 화면 진입과 권한 판단에 쓰이므로 서버가 판단한 값만 씁니다. 권한별 화면은 역할별 테스트 계정으로 확인합니다.
 
@@ -422,7 +434,8 @@ const { data, isPending, isError } = useGenerationList()
 - 지금은 응답 타입을 **서버 DTO를 보고 직접 씁니다.** dev 서버의 OpenAPI 스키마(`/docs-json`)가 인증 없이 열리지 않아(2026-12-02 기준 401) 타입 생성 스크립트는 아직 넣지 않았습니다([확인이 필요한 것](#11-확인이-필요한-것)).
 - 응답 타입은 런타임 코드가 없는 `<도메인>.types.ts`에 둡니다([운영진 화면 진입 가드](#운영진-화면-진입-가드)의 번들 설명 참고).
 - 직접 쓴 타입에는 근거가 되는 서버 DTO 이름을 주석으로 남기고, 화면에서 쓰는 필드만 넣습니다(예: `src/api/member.types.ts`의 `MyInfo`는 `MemberSummaryV2Response`).
-- 서버의 `Long`은 문자열로 옵니다. ID와 기수(`generation`)도 `string`으로 둡니다.
+- 서버는 응답의 **모든 숫자**를 문자열로 직렬화합니다(`JacksonConfig`의 `WRITE_NUMBERS_AS_STRINGS`). ID와 기수(`generation`)뿐 아니라 인원 수(`memberCount`), 페이지 값(`page`, `size`, `totalElements`, `totalPages`)도 `string`으로 두고, 계산이 필요하면 API 함수 안에서 `Number()`로 바꿉니다. boolean과 `null`은 그대로 옵니다.
+- 요청 본문의 `Long` 필드는 숫자로 보냅니다(예: 모집 인원 저장의 `schoolId`, 지부 배정 저장의 `chapterId`·`schoolIds`). 테스트 fixture도 실제 직렬화 형태(숫자는 문자열)로 씁니다.
 - umc-product-web-v2에 커밋된 `api.d.ts`는 지금 서버와 다르므로 참고하지 않습니다. 예를 들어 그 파일에 있는 `/api/v1/gisu/all`과 v1 커리큘럼 경로는 현재 서버에 없습니다.
 - 화면에서 쓰는 모양이 서버 응답과 다르면, API 함수 안에서 바꿔서 돌려줍니다. 화면 컴포넌트가 서버 필드 이름에 묶이지 않게 하기 위해서입니다.
 

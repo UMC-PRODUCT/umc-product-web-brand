@@ -1,4 +1,8 @@
-import { WarningIcon, WarningTriangleIcon } from "@umc-product/icons"
+import {
+  CheckCircleIcon,
+  WarningIcon,
+  WarningTriangleIcon,
+} from "@umc-product/icons"
 import {
   Button,
   Dialog,
@@ -17,12 +21,15 @@ import {
   useState,
 } from "react"
 
-import { SchoolCreateError, SchoolUpdateError } from "@/api/school.api"
+import { SchoolDuplicateError } from "@/api/school.api"
 import { type SchoolInput } from "@/api/school.types"
 import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
 import {
+  getChangedSchoolFormFields,
+  isSchoolFormDirty,
+  mergeSchoolFormValues,
   SCHOOL_ERROR,
   SCHOOL_LOGO_ACCEPT,
   SCHOOL_LOGO_MAX_SIZE,
@@ -35,10 +42,14 @@ import {
   validateSchoolForm,
 } from "./schoolForm"
 
-// 등록·수정·삭제 성공 토스트는 라우트에서 띄운다. 문구 기준을 이 파일 상단에 모아 둔다
+// 등록·수정·삭제 토스트는 라우트와 폼에서 띄운다. 문구 기준을 이 파일 상단에 모아 둔다
 export const SCHOOL_CREATED_MESSAGE = "학교 등록이 완료되었어요."
 export const SCHOOL_UPDATED_MESSAGE = "학교 정보 수정이 완료되었어요."
 export const SCHOOL_DELETED_MESSAGE = "학교 정보가 삭제되었어요."
+export const SCHOOL_DELETE_ASSIGNED_MESSAGE =
+  "지부에 배정된 학교는 삭제할 수 없어요. 지부 관리에서 배정을 해제해 주세요."
+export const SCHOOL_DELETE_FAILED_MESSAGE =
+  "학교를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요."
 export const SCHOOL_DUPLICATE_MESSAGE = "이미 등록된 학교예요."
 export const SCHOOL_SAVE_FAILED_MESSAGE =
   "학교 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
@@ -54,15 +65,8 @@ interface SchoolInfoFormProps {
   canDelete?: boolean
   onSubmit: (input: SchoolInput) => Promise<void>
   onDelete?: () => Promise<void>
-}
-
-// 이름이 겹친 학교는 등록·수정 API가 같은 문구로 거절한다. 그 밖의 실패는 다시 시도하라고 안내한다
-function getSaveErrorMessage(error: unknown): string {
-  const isDuplicate =
-    (error instanceof SchoolCreateError ||
-      error instanceof SchoolUpdateError) &&
-    error.message === SCHOOL_DUPLICATE_MESSAGE
-  return isDuplicate ? SCHOOL_DUPLICATE_MESSAGE : SCHOOL_SAVE_FAILED_MESSAGE
+  // 읽기 전용 상세 하단의 확인 버튼을 눌렀을 때 실행한다
+  onConfirm?: () => void
 }
 
 // Figma 학교 등록(1665:261544)·학교 상세 수정(1705:283220)·다른 학교 상세(2032:257628) 폼 카드와 아래 버튼 줄
@@ -73,6 +77,7 @@ export function SchoolInfoForm({
   canDelete = false,
   onSubmit,
   onDelete,
+  onConfirm,
 }: SchoolInfoFormProps) {
   const toast = useToast()
   const formRef = useRef<HTMLFormElement>(null)
@@ -96,9 +101,28 @@ export function SchoolInfoForm({
   }
 
   const [values, setValues] = useState<SchoolFormValues>(initialValues)
+  // 마지막으로 받은 서버 값. 초기화와 재조회 병합의 기준이다
+  const [baseValues, setBaseValues] = useState<SchoolFormValues>(initialValues)
   const [errors, setErrors] = useState<SchoolFormErrors>({})
   const [dialog, setDialog] = useState<"reset" | "delete" | null>(null)
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
+
+  // 캐시로 폼을 먼저 연 뒤 재조회로 최신 값이 오면 고치지 않은 칸만 바꾼다.
+  // 그대로 두면 손대지 않은 칸(예: 다른 운영진이 고친 메모)이 옛 값으로 저장 요청에 실린다.
+  // 서버 값으로 채워진 칸은 직접 입력했을 때처럼 저장 오류를 지우고, 바뀌지 않은 칸의 오류는 둔다
+  if (isSchoolFormDirty(baseValues, initialValues)) {
+    const merged = mergeSchoolFormValues(baseValues, initialValues, values)
+    const changedFields = getChangedSchoolFormFields(values, merged)
+    setBaseValues(initialValues)
+    setValues(merged)
+    if (changedFields.some((field) => errors[field])) {
+      setErrors((current) => {
+        const next = { ...current }
+        for (const field of changedFields) delete next[field]
+        return next
+      })
+    }
+  }
 
   const revokeCreatedObjectUrl = () => {
     if (createdObjectUrlRef.current) {
@@ -140,7 +164,7 @@ export function SchoolInfoForm({
   }
 
   const handleTextChange = (
-    field: Exclude<SchoolFormField, "logoUrl">,
+    field: Exclude<SchoolFormField, "logoUrl" | "logoFile">,
     nextValue: string,
   ) => {
     setValues((current) => ({ ...current, [field]: nextValue }))
@@ -151,13 +175,13 @@ export function SchoolInfoForm({
     revokeCreatedObjectUrl()
     const nextUrl = URL.createObjectURL(file)
     createdObjectUrlRef.current = nextUrl
-    setValues((current) => ({ ...current, logoUrl: nextUrl }))
+    setValues((current) => ({ ...current, logoUrl: nextUrl, logoFile: file }))
     clearError("logoUrl")
   }
 
   const handleLogoRemove = () => {
     revokeCreatedObjectUrl()
-    setValues((current) => ({ ...current, logoUrl: null }))
+    setValues((current) => ({ ...current, logoUrl: null, logoFile: null }))
   }
 
   const handleLogoReject = ({ reason }: ImageThumbnailEditorRejection) => {
@@ -192,21 +216,21 @@ export function SchoolInfoForm({
     }
 
     setPending("save")
-    // 라우트가 onSubmit 안에서 목록으로 이동하면 await 완료 전에 폼이 언마운트되므로, 호출 전에 소유권을 넘겨 언마운트 정리가 object URL을 해제하지 못하게 막는다
-    const submittedObjectUrl = createdObjectUrlRef.current
-    createdObjectUrlRef.current = null
     try {
       await onSubmit(toSchoolInput(values))
     } catch (error) {
-      // 저장에 실패하면 소유권을 되돌려 이후 교체·삭제·초기화·언마운트 시 해제한다
-      if (submittedObjectUrl && createdObjectUrlRef.current === null) {
-        createdObjectUrlRef.current = submittedObjectUrl
-      }
-      // Figma Toast Bottom Type=Error: 중복 학교명 또는 일반 저장 실패 알림
+      // Figma Toast Bottom Type=Error(1665:261936): 중복 학교는 채운 CheckCircleIcon, 그 밖의 실패는 WarningIcon
+      const isDuplicate = error instanceof SchoolDuplicateError
       toast.show({
-        message: getSaveErrorMessage(error),
+        message: isDuplicate
+          ? SCHOOL_DUPLICATE_MESSAGE
+          : SCHOOL_SAVE_FAILED_MESSAGE,
         color: "error",
-        icon: <WarningIcon weight="fill" />,
+        icon: isDuplicate ? (
+          <CheckCircleIcon weight="fill" />
+        ) : (
+          <WarningIcon weight="fill" />
+        ),
         width: SCHOOL_TOAST_WIDTH,
       })
     } finally {
@@ -216,7 +240,7 @@ export function SchoolInfoForm({
 
   const reset = () => {
     revokeCreatedObjectUrl()
-    setValues(initialValues)
+    setValues(baseValues)
     setErrors({})
   }
 
@@ -544,23 +568,38 @@ export function SchoolInfoForm({
             </Button>
           )}
           <div className="ml-auto flex items-center gap-(--umc-spacing-gap-12)">
-            <Button
-              color="neutral"
-              disabled={readOnly || pending !== null}
-              onClick={() => setDialog("reset")}
-              size="md"
-              variant="weak"
-            >
-              초기화
-            </Button>
-            <Button
-              disabled={readOnly || (pending !== null && pending !== "save")}
-              isLoading={pending === "save"}
-              size="md"
-              type="submit"
-            >
-              저장
-            </Button>
+            {readOnly ? (
+              // Figma 타 학교 상세(2032:257628) 하단: 초기화·저장 대신 오른쪽에 확인 버튼(Brand Fill, md) 하나
+              <Button
+                color="brand"
+                onClick={onConfirm}
+                size="md"
+                type="button"
+                variant="fill"
+              >
+                확인
+              </Button>
+            ) : (
+              <>
+                <Button
+                  color="neutral"
+                  disabled={pending !== null}
+                  onClick={() => setDialog("reset")}
+                  size="md"
+                  variant="weak"
+                >
+                  초기화
+                </Button>
+                <Button
+                  disabled={pending !== null && pending !== "save"}
+                  isLoading={pending === "save"}
+                  size="md"
+                  type="submit"
+                >
+                  저장
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </form>

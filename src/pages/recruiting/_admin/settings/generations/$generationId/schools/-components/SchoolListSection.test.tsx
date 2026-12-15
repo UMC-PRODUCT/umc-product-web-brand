@@ -42,6 +42,7 @@ const SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "수달",
     memberCount: 72,
     logoUrl: null,
+    canEdit: true,
   },
   {
     schoolId: "102",
@@ -50,6 +51,7 @@ const SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "수달",
     memberCount: 94,
     logoUrl: null,
+    canEdit: true,
   },
   {
     schoolId: "401",
@@ -58,6 +60,7 @@ const SCHOOLS: readonly SchoolSummary[] = [
     chapterName: "쿼카",
     memberCount: 89,
     logoUrl: null,
+    canEdit: true,
   },
 ]
 

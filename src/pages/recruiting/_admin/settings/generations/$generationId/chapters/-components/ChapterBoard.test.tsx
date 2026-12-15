@@ -23,12 +23,14 @@ import {
   vi,
 } from "vitest"
 
-import { chapterApi } from "@/api/chapter.api"
+import { ChapterAssignmentsConflictError, chapterApi } from "@/api/chapter.api"
+import { resetMockChapterAssignments } from "@/api/chapter.mock"
 import { schoolApi } from "@/api/school.api"
 import { type RoleAssignment } from "@/pages/recruiting/-permission/roles"
 import { routeTree } from "@/routeTree.gen"
 
 import {
+  CHAPTER_CONFLICT_MESSAGE,
   CHAPTER_DELETED_MESSAGE,
   CHAPTER_DUPLICATE_MESSAGE,
   CHAPTER_SAVE_FAILED_MESSAGE,
@@ -46,6 +48,22 @@ vi.mock("@/pages/recruiting/_admin/-guard/load-admin-access", () => ({
 }))
 vi.mock("@/components/recruiting/AdminHeader", () => ({
   AdminHeader: () => null,
+}))
+// 지부 배정 훅은 내 정보로 직책 ID를 고른 뒤 요청한다. 슈퍼 관리자로 두어 직책 쿼리 없이 mock 배정을 받는다
+vi.mock("@/api/member.api", () => ({
+  memberApi: {
+    getMe: async () => ({
+      id: "1",
+      name: "운영진",
+      nickname: null,
+      schoolId: null,
+      schoolName: null,
+      profileImageLink: null,
+      isSuperAdmin: true,
+      currentGisuMemberInfo: null,
+      challengerRoles: [],
+    }),
+  },
 }))
 
 const GENERATION_PATH = "/recruiting/settings/generations/11"
@@ -83,17 +101,17 @@ beforeAll(() => {
   }))
 })
 
-let initialChaptersSnapshot: Awaited<ReturnType<typeof chapterApi.list>> = []
-
-beforeEach(async () => {
+beforeEach(() => {
+  // 지부 배정·학교 API는 VITE_API_MOCK=true일 때 같은 학교 mock을 쓴다
+  vi.stubEnv("VITE_API_MOCK", "true")
   vi.spyOn(window, "scrollTo").mockImplementation(() => {})
-  initialChaptersSnapshot = await chapterApi.list("11")
 })
 
-afterEach(async () => {
+afterEach(() => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   viewerAssignments.current = [{ role: "HQ_ADMIN" }]
-  await chapterApi.save("11", initialChaptersSnapshot)
+  resetMockChapterAssignments()
 })
 
 describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
@@ -155,7 +173,7 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     expect(saveSpy).not.toHaveBeenCalled()
   })
 
-  it("지부를 삭제하면 확인 모달을 거쳐 카드가 빠지고 토스트 되돌리기로 복원된다", async () => {
+  it("지부를 삭제하면 확인 모달을 거쳐 카드가 빠지고 되돌리기 없는 삭제 토스트를 띄운다", async () => {
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
 
     const deleteButton = await screen.findByRole("button", {
@@ -187,13 +205,9 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     const deletedToast = deletedMessage.closest<HTMLElement>(".umc-toast")
     expect(deletedToast).toHaveAttribute("data-color", "error")
     if (!deletedToast) return
-    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 버튼을 찾는다
-    fireEvent.click(within(deletedToast).getByText("되돌리기"))
-
-    await waitFor(() => {
-      expect(screen.getAllByLabelText("지부명")).toHaveLength(5)
-    })
-    expect(screen.getAllByLabelText("지부명")[0]).toHaveValue("수달")
+    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 찾는다
+    expect(within(deletedToast).queryByText("되돌리기")).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText("지부명")).toHaveLength(4)
   })
 
   it("카드별 초기화와 헤더 초기화가 변경된 지부를 마지막 저장 상태로 되돌린다", async () => {
@@ -242,6 +256,31 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     expect(screen.getByRole("button", { name: "저장하기" })).toBeEnabled()
   })
 
+  it("편집 버전이 충돌하면 최신 배정을 다시 받아 편집 기준을 바꾸고 안내 토스트를 띄운다", async () => {
+    vi.spyOn(chapterApi, "save").mockRejectedValueOnce(
+      new ChapterAssignmentsConflictError("conflict"),
+    )
+    const listSpy = vi.spyOn(chapterApi, "list")
+    await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+
+    const firstInput = (await screen.findAllByLabelText("지부명"))[0]
+    expect(firstInput).toBeDefined()
+    if (!firstInput) return
+    expect(listSpy).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(firstInput, { target: { value: "충돌 테스트" } })
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+
+    expect(
+      await screen.findByText(CHAPTER_CONFLICT_MESSAGE, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeInTheDocument()
+    expect(listSpy).toHaveBeenCalledTimes(2)
+    expect(firstInput).toHaveValue("수달")
+    expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled()
+  })
+
   it("지부 정보를 불러오지 못하면 오류 안내를 보여 준다", async () => {
     vi.spyOn(chapterApi, "list").mockRejectedValueOnce(new Error("fail"))
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
@@ -251,7 +290,7 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     )
   })
 
-  it("새 지부 이름을 입력하고 저장하면 기준 상태가 갱신되고 학교 목록 mock에도 반영된다", async () => {
+  it("지부명을 바꿔 저장하면 기준 상태가 갱신되고 학교 목록 mock에도 반영된다", async () => {
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
 
     const firstInput = (await screen.findAllByLabelText("지부명"))[0]
@@ -275,10 +314,133 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
       expect(saveButton).toBeDisabled()
     })
 
-    const schools = await schoolApi.list("11")
+    const schools = await schoolApi.list("11", null)
     expect(
       schools.find((school) => school.schoolId === "101")?.chapterName,
     ).toBe("수달 개편")
+  })
+})
+
+describe("지부 관리 화면 - 다시 들어왔을 때", () => {
+  it("다른 화면에 다녀온 사이 바뀐 지부명과 편집 버전을 편집 전 화면에 반영한다", async () => {
+    const router = await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+    expect((await screen.findAllByLabelText("지부명"))[0]).toHaveValue("수달")
+
+    // 다른 운영진이 그사이 지부명을 바꿨다
+    const originalList = chapterApi.list
+    vi.spyOn(chapterApi, "list").mockImplementation(async (...args) => {
+      const latest = await originalList(...args)
+      return {
+        ...latest,
+        revision: `${latest.revision}-next`,
+        chapters: latest.chapters.map((chapter) =>
+          chapter.chapterName === "수달"
+            ? { ...chapter, chapterName: "수달 개편" }
+            : chapter,
+        ),
+      }
+    })
+    const saveSpy = vi.spyOn(chapterApi, "save")
+
+    await act(async () => router.history.push(GENERATION_PATH))
+    // 지부 화면이 사라진 뒤 다시 들어온다
+    await waitFor(() =>
+      expect(screen.queryByText("UMC 참여 학교")).not.toBeInTheDocument(),
+    )
+    await act(async () => router.history.push(CHAPTERS_PATH))
+
+    await waitFor(() =>
+      expect(screen.getAllByLabelText("지부명")[0]).toHaveValue("수달 개편"),
+    )
+    expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled()
+
+    fireEvent.change(screen.getAllByLabelText("지부명")[1] as HTMLElement, {
+      target: { value: "아홀로틀 개편" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
+    expect(saveSpy.mock.calls[0]?.[2].revision).toMatch(/-next$/)
+  })
+})
+
+describe("지부 관리 화면 - 지부 삭제 저장", () => {
+  it("삭제한 지부를 저장하면 그 지부 ID를 삭제 목록에 담아 보내고 토스트에는 되돌리기가 없다", async () => {
+    const saveSpy = vi.spyOn(chapterApi, "save")
+    await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+
+    fireEvent.click(await screen.findByRole("button", { name: "수달 삭제" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제하기" }))
+    const deletedToast = (
+      await screen.findByText(CHAPTER_DELETED_MESSAGE, {
+        selector: ".umc-toast__message",
+      })
+    ).closest<HTMLElement>(".umc-toast")
+    if (!deletedToast) throw new Error("삭제 토스트가 없습니다")
+    expect(within(deletedToast).queryByText("되돌리기")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
+    const input = saveSpy.mock.calls[0]?.[2]
+    expect(input?.deletedChapterIds).toHaveLength(1)
+    expect(input?.chapters.map((chapter) => chapter.chapterName)).not.toContain(
+      "수달",
+    )
+  })
+})
+
+describe("지부 관리 화면 - 저장 응답을 기다리는 동안", () => {
+  // 저장 요청을 붙잡아 두었다가 release()를 부르면 mock 저장을 그대로 진행한다
+  function holdNextSave() {
+    const originalSave = chapterApi.save
+    let release: () => void = () => {}
+    const saveSpy = vi
+      .spyOn(chapterApi, "save")
+      .mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return originalSave(...args)
+      })
+    return { saveSpy, release: () => release() }
+  }
+
+  it("지부명 입력·카드 초기화·삭제·학교 이동을 막고, 응답 뒤 화면은 저장한 값이다", async () => {
+    const { saveSpy, release } = holdNextSave()
+    await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+
+    const [firstInput, secondInput] = await screen.findAllByLabelText("지부명")
+    if (!firstInput || !secondInput) throw new Error("지부명 입력이 없습니다")
+    fireEvent.change(firstInput, { target: { value: "수달 개편" } })
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
+
+    fireEvent.change(firstInput, { target: { value: "저장 중 입력" } })
+    fireEvent.change(secondInput, { target: { value: "저장 중 다른 입력" } })
+    expect(firstInput).toHaveValue("수달 개편")
+    expect(firstInput).toHaveAttribute("readonly")
+    expect(secondInput).toHaveValue("아홀로틀")
+    expect(
+      screen.getByRole("button", { name: "수달 개편 초기화" }),
+    ).toBeDisabled()
+    expect(screen.getByRole("button", { name: "아홀로틀 삭제" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "지부 생성" })).toBeDisabled()
+    // dnd-kit은 드래그를 막은 칩에 aria-disabled를 붙인다
+    const chips = Array.from(
+      document.querySelectorAll("[aria-roledescription='draggable']"),
+    )
+    expect(chips.length).toBeGreaterThan(0)
+    for (const chip of chips) {
+      expect(chip).toHaveAttribute("aria-disabled", "true")
+    }
+
+    await act(async () => release())
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled(),
+    )
+    expect(firstInput).toHaveValue("수달 개편")
+    expect(firstInput).not.toHaveAttribute("readonly")
+    expect(secondInput).toHaveValue("아홀로틀")
   })
 })
 

@@ -1,20 +1,24 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { CheckCircleIcon } from "@umc-product/icons"
+import { CheckCircleIcon, WarningIcon } from "@umc-product/icons"
 import { Button, useToast } from "@umc-product/react"
 
-import { SchoolNotFoundError, schoolApi } from "@/api/school.api"
+import {
+  SchoolDeleteConflictError,
+  SchoolNotFoundError,
+} from "@/api/school.api"
 import { type SchoolInput } from "@/api/school.types"
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
-import {
-  canEditSchool,
-  getSettingsAccess,
-} from "@/pages/recruiting/-permission/permission"
+import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
 
-import { schoolDetailQuery, schoolKeys } from "../-api/schools.queries"
+import { chapterKeys } from "../../chapters/-api/chapters.queries"
+import { schoolKeys } from "../-api/schools.queries"
+import { useSchoolActions, useSchoolDetail } from "../-api/useSchools"
 import {
+  SCHOOL_DELETE_ASSIGNED_MESSAGE,
+  SCHOOL_DELETE_FAILED_MESSAGE,
   SCHOOL_DELETED_MESSAGE,
   SCHOOL_TOAST_WIDTH,
   SCHOOL_UPDATED_MESSAGE,
@@ -28,6 +32,17 @@ export const Route = createFileRoute(
   component: SchoolDetailPage,
 })
 
+function getDeleteErrorMessage(
+  error: unknown,
+  chapterId: string | null,
+): string {
+  if (error instanceof SchoolDeleteConflictError) {
+    if (chapterId !== null) return SCHOOL_DELETE_ASSIGNED_MESSAGE
+    return error.message || SCHOOL_DELETE_FAILED_MESSAGE
+  }
+  return SCHOOL_DELETE_FAILED_MESSAGE
+}
+
 function SchoolDetailPage() {
   const { viewer } = Route.useRouteContext()
   const { generationId, schoolId } = Route.useParams()
@@ -35,18 +50,25 @@ function SchoolDetailPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
-  const { data, isPending, isError, error } = useQuery(
-    schoolDetailQuery(generationId, schoolId),
-  )
+  const { data, isPending, error } = useSchoolDetail(generationId, schoolId)
+  // 일시적인 재조회 실패는 캐시한 상세로 폼을 유지한다. 학교가 지워져 찾을 수 없으면 캐시가 있어도 안내로 바꾼다
+  const isNotFound = error instanceof SchoolNotFoundError
+  const { update, remove } = useSchoolActions(generationId)
 
-  const canEdit = canEditSchool(viewer, schoolId)
+  const canEdit = data?.canEdit ?? false
   // 학교 삭제는 학교 관리 화면 전체를 편집할 수 있는 권한에만 둔다. 본인 학교만 고칠 수 있으면 삭제 버튼이 없다 (Figma 소속 학교 상세)
   const canDelete = getSettingsAccess(viewer, "schools") === "edit"
   // 등록·수정 화면은 모두 "학교 등록", 읽기 전용 화면(Figma 2032:257628)은 "학교 정보"를 제목으로 쓴다
   const title = canEdit ? "학교 등록" : "학교 정보"
 
+  // 지부 관리 화면은 지부 배정 응답의 학교 이름·목록을 쓰므로 학교가 바뀌면 그 캐시도 무효화한다
   const refreshSchools = () =>
-    queryClient.invalidateQueries({ queryKey: schoolKeys.all })
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: schoolKeys.all }),
+      queryClient.invalidateQueries({
+        queryKey: chapterKeys.list(generationId),
+      }),
+    ])
 
   const goToList = () =>
     navigate({
@@ -54,18 +76,8 @@ function SchoolDetailPage() {
       params: { generationId },
     })
 
-  // 되돌리면 학교를 다시 살리고 보던 학교 상세 화면으로 돌아온다
-  const undoRemove = async () => {
-    await schoolApi.restore(generationId, schoolId)
-    await refreshSchools()
-    await navigate({
-      to: "/recruiting/settings/generations/$generationId/schools/$schoolId",
-      params: { generationId, schoolId },
-    })
-  }
-
   const updateSchool = async (input: SchoolInput) => {
-    await schoolApi.update(generationId, schoolId, input)
+    await update(schoolId, input)
     await refreshSchools()
     // Figma 학교 정보 수정 완료 토스트: 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({
@@ -77,19 +89,34 @@ function SchoolDetailPage() {
   }
 
   const removeSchool = async () => {
-    await schoolApi.remove(generationId, schoolId)
+    try {
+      await remove(schoolId)
+    } catch (deleteError) {
+      toast.show({
+        message: getDeleteErrorMessage(deleteError, data?.chapterId ?? null),
+        color: "error",
+        icon: <WarningIcon weight="fill" />,
+        width: SCHOOL_TOAST_WIDTH,
+      })
+      return
+    }
     // 보고 있는 상세 쿼리를 바로 다시 부르면 목록으로 가기 전에 "학교를 찾을 수 없어요."가 잠깐 보인다.
     // 무효 표시만 하고, 목록과 상세는 다시 열 때 불러온다
-    await queryClient.invalidateQueries({
-      queryKey: schoolKeys.all,
-      refetchType: "none",
-    })
-    // Figma 학교 정보 삭제 토스트: 목록 위에 Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: schoolKeys.all,
+        refetchType: "none",
+      }),
+      queryClient.invalidateQueries({
+        queryKey: chapterKeys.list(generationId),
+        refetchType: "none",
+      }),
+    ])
+    // Figma 학교 정보 삭제 토스트: 목록 위에 Type=Error, 채운 체크 아이콘
     toast.show({
       message: SCHOOL_DELETED_MESSAGE,
       color: "error",
       icon: <CheckCircleIcon weight="fill" />,
-      action: { label: "되돌리기", onClick: () => void undoRemove() },
       width: SCHOOL_TOAST_WIDTH,
     })
     await goToList()
@@ -107,20 +134,20 @@ function SchoolDetailPage() {
         breadcrumbs={[...layoutBreadcrumbs, { label: title }]}
         title={title}
       />
-      {isPending ? (
+      {!data && isPending ? (
         <p
           className="py-16 text-center text-body-1-medium text-neutral-weak-500"
           role="status"
         >
           학교 정보를 불러오고 있어요.
         </p>
-      ) : isError || !data ? (
+      ) : !data || isNotFound ? (
         <div className="flex flex-col items-center gap-(--umc-spacing-gap-16) py-16">
           <p
             className="text-center text-body-1-medium text-neutral-weak-500"
             role="alert"
           >
-            {error instanceof SchoolNotFoundError
+            {isNotFound
               ? "학교를 찾을 수 없어요."
               : "학교 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
           </p>
@@ -140,6 +167,7 @@ function SchoolDetailPage() {
           initialValues={toSchoolFormValues(data)}
           key={schoolId}
           mode="edit"
+          onConfirm={() => void goToList()}
           onDelete={canDelete ? removeSchool : undefined}
           onSubmit={updateSchool}
         />

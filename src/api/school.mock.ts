@@ -1,7 +1,13 @@
-import { type SchoolDetail, type SchoolSummary } from "./school.types"
+import { type ChapterAssignment } from "./chapter.types"
+import {
+  type SchoolDetail,
+  type SchoolInput,
+  type SchoolSummary,
+} from "./school.types"
 
-// 서버 v2 학교 목록 API가 준비되기 전까지 쓰는 기수별 학교 목록 mock 데이터 (5개 지부, 38개 학교)
-const MOCK_SCHOOL_SUMMARIES: readonly SchoolSummary[] = [
+// VITE_API_MOCK=true일 때 쓰는 기수별 학교 목록 mock 데이터 (5개 지부, 38개 학교).
+// 지부 배정 mock(chapter.mock.ts)도 학교의 소속 지부를 이 목록에서 읽고 바꾼다
+const MOCK_SCHOOL_SUMMARIES: readonly Omit<SchoolSummary, "canEdit">[] = [
   // 수달 (8)
   {
     schoolId: "101",
@@ -321,6 +327,7 @@ const MOCK_SCHOOL_SUMMARIES: readonly SchoolSummary[] = [
 export const MOCK_SCHOOLS: readonly SchoolDetail[] = MOCK_SCHOOL_SUMMARIES.map(
   (school) => ({
     ...school,
+    canEdit: true,
     shortName: school.schoolName.replace("대학교", "대"),
     instagramUrl: "",
     youtubeUrl: "",
@@ -328,3 +335,178 @@ export const MOCK_SCHOOLS: readonly SchoolDetail[] = MOCK_SCHOOL_SUMMARIES.map(
     memo: "",
   }),
 )
+
+// 등록·수정·삭제가 목록에 바로 보이도록 모듈 안에 들고 있는다. 새로고침하면 처음 값으로 돌아간다
+let mockSchools: SchoolDetail[] = MOCK_SCHOOLS.map((school) => ({ ...school }))
+let createdCount = 0
+
+// 서버 오류 코드(ORGANIZATION-0018, 0102)를 mock에서 흉내 낼 때 쓰는 결과. school.api.ts가 오류 클래스로 바꾼다
+export type MockSchoolFailure = "notFound" | "duplicate" | "deleteConflict"
+
+export class MockSchoolError extends Error {
+  constructor(
+    readonly failure: MockSchoolFailure,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+export function toSchoolSummary({
+  schoolId,
+  schoolName,
+  chapterId,
+  chapterName,
+  memberCount,
+  logoUrl,
+  canEdit,
+}: SchoolDetail): SchoolSummary {
+  return {
+    schoolId,
+    schoolName,
+    chapterId,
+    chapterName,
+    memberCount,
+    logoUrl,
+    canEdit,
+  }
+}
+
+// mock이 만든 로고 URL. 로고를 다시 바꾸거나 학교를 지우면 해제한다
+const ownedLogoUrls = new Set<string>()
+
+// mock은 업로드 대신 새 로고 파일로 자기 객체 URL을 만들어 저장한다.
+// 폼의 미리보기 URL은 폼이 사라질 때 해제되므로 그대로 저장하지 않는다.
+// createObjectURL이 없는 환경(jsdom 테스트)에서는 폼이 준 URL을 쓴다
+function toMockLogoUrl(input: SchoolInput): string | null {
+  if (input.logoFile === null || typeof URL.createObjectURL !== "function") {
+    return input.logoUrl
+  }
+  const url = URL.createObjectURL(input.logoFile)
+  ownedLogoUrls.add(url)
+  return url
+}
+
+function releaseMockLogoUrl(url: string | null): void {
+  if (url === null || !ownedLogoUrls.delete(url)) return
+  if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url)
+}
+
+function toMockFields(input: SchoolInput) {
+  const { logoFile: _logoFile, ...fields } = input
+  return {
+    ...fields,
+    schoolName: input.schoolName.trim(),
+    logoUrl: toMockLogoUrl(input),
+  }
+}
+
+export function listMockSchools(): SchoolSummary[] {
+  return mockSchools.map(toSchoolSummary)
+}
+
+export function getMockSchool(schoolId: string): SchoolDetail {
+  const found = mockSchools.find((school) => school.schoolId === schoolId)
+  if (!found) throw new MockSchoolError("notFound", "학교를 찾을 수 없어요.")
+  return { ...found }
+}
+
+function normalizeSchoolName(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+// 서버처럼 대소문자와 앞뒤 공백을 무시하고 같은 이름이 있으면 거절한다. 수정은 자기 자신을 빼고 비교한다
+function assertUniqueSchoolName(name: string, exceptSchoolId?: string): void {
+  const normalized = normalizeSchoolName(name)
+  if (
+    mockSchools.some(
+      (school) =>
+        school.schoolId !== exceptSchoolId &&
+        normalizeSchoolName(school.schoolName) === normalized,
+    )
+  ) {
+    throw new MockSchoolError(
+      "duplicate",
+      "같은 이름의 학교가 있어요. 기존 학교를 선택해주세요.",
+    )
+  }
+}
+
+export function createMockSchool(input: SchoolInput): void {
+  assertUniqueSchoolName(input.schoolName)
+  // 거절할 등록에는 로고 URL을 만들지 않도록 이름을 먼저 검사한다
+  const fields = toMockFields(input)
+  createdCount += 1
+  mockSchools = [
+    ...mockSchools,
+    {
+      ...fields,
+      // 서버 ID처럼 숫자 문자열로 둔다. 지부 배정 저장 요청은 학교 ID를 숫자로 보낸다
+      schoolId: String(9000 + createdCount),
+      chapterId: null,
+      chapterName: null,
+      memberCount: 0,
+      canEdit: true,
+    },
+  ]
+}
+
+export function updateMockSchool(schoolId: string, input: SchoolInput): void {
+  const existing = getMockSchool(schoolId)
+  // 거절할 수정에는 로고 URL을 만들지 않도록 이름을 먼저 검사한다
+  assertUniqueSchoolName(input.schoolName, schoolId)
+  const fields = toMockFields(input)
+  if (fields.logoUrl !== existing.logoUrl) releaseMockLogoUrl(existing.logoUrl)
+  mockSchools = mockSchools.map((school) =>
+    school.schoolId === schoolId
+      ? {
+          ...fields,
+          schoolId,
+          chapterId: existing.chapterId,
+          chapterName: existing.chapterName,
+          memberCount: existing.memberCount,
+          canEdit: existing.canEdit,
+        }
+      : school,
+  )
+}
+
+// 서버는 지부에 배정된 학교의 기수 참여를 해제하지 않는다 (ORGANIZATION-0102)
+export function removeMockSchool(schoolId: string): void {
+  const existing = getMockSchool(schoolId)
+  if (existing.chapterId !== null) {
+    throw new MockSchoolError(
+      "deleteConflict",
+      "이미 등록됐거나 배정된 학교의 기수 참여를 변경할 수 없어요.",
+    )
+  }
+  releaseMockLogoUrl(existing.logoUrl)
+  mockSchools = mockSchools.filter((school) => school.schoolId !== schoolId)
+}
+
+// 지부 배정 mock 저장 시 학교 목록의 지부 탭과 소속 지부 표시가 함께 바뀌도록 동기화한다
+export function applyChapterAssignments(
+  assignments: readonly ChapterAssignment[],
+): void {
+  const chapterBySchoolId = new Map<
+    string,
+    { chapterId: string; chapterName: string }
+  >()
+  for (const chapter of assignments) {
+    for (const schoolId of chapter.schoolIds) {
+      chapterBySchoolId.set(schoolId, {
+        chapterId: chapter.chapterId,
+        chapterName: chapter.chapterName,
+      })
+    }
+  }
+
+  mockSchools = mockSchools.map((school) => {
+    const assigned = chapterBySchoolId.get(school.schoolId)
+    return {
+      ...school,
+      chapterId: assigned?.chapterId ?? null,
+      chapterName: assigned?.chapterName ?? null,
+    }
+  })
+}

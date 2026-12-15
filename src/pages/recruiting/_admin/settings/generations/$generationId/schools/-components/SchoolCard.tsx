@@ -8,7 +8,7 @@ interface SchoolCardProps {
   generationId: string
 }
 
-// Figma Recruiting /School Card (default / Hover). 누르면 해당 학교 페이지로 이동하며 편집·읽기 전용 여부는 라우트가 권한으로 결정한다
+// Figma Recruiting /School Card (default / Hover). 누르면 해당 학교 페이지로 이동하며 편집·읽기 전용 여부는 상세 응답의 canEdit으로 결정한다
 export function SchoolCard({ school, generationId }: SchoolCardProps) {
   return (
     <Link

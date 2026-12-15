@@ -1,84 +1,135 @@
-import { type ChapterAssignment, type ChapterInput } from "./chapter.types"
-import { applyChapterAssignments } from "./school.api"
-import { MOCK_SCHOOLS } from "./school.mock"
+import {
+  getMockChapterAssignments,
+  MockChapterError,
+  replaceMockChapterAssignments,
+} from "./chapter.mock"
+import {
+  type ChapterAssignments,
+  type ChapterAssignmentsV2Response,
+  type ChapterAssignmentV2Request,
+  type ChapterSaveInput,
+  type ReplaceChapterAssignmentsV2Request,
+} from "./chapter.types"
+import { api } from "./client"
+import { ENDPOINTS } from "./endpoints"
+import { getServerErrorCode, getServerErrorMessage } from "./errors"
+import { type ApiResponse } from "./response"
 
-// 지부 조회·저장 API가 아직 없어 화면 흐름만 mock으로 연결한다.
-// 지부 API가 나오면 ENDPOINTS에 경로를 추가하고 이 파일의 함수만 실제 요청으로 바꾼다.
-
+// 같은 기수에 같은 이름의 지부가 있다 (409 ORGANIZATION-0030)
 export class ChapterNameDuplicateError extends Error {}
+// 조회한 뒤 다른 사람이 배정을 바꿨거나 학교 참여가 바뀌었다 (409 ORGANIZATION-0103). message는 서버 문장
+export class ChapterAssignmentsConflictError extends Error {}
 
-function buildInitialChapters(): ChapterAssignment[] {
-  const byId = new Map<string, ChapterAssignment>()
-  for (const school of MOCK_SCHOOLS) {
-    if (school.chapterId === null || school.chapterName === null) continue
-    const existing = byId.get(school.chapterId)
-    if (existing) {
-      existing.schoolIds.push(school.schoolId)
-    } else {
-      byId.set(school.chapterId, {
-        chapterId: school.chapterId,
-        chapterName: school.chapterName,
-        schoolIds: [school.schoolId],
-      })
-    }
-  }
-  return [...byId.values()]
+// 서버 오류 코드 (OrganizationErrorCode)
+const CHAPTER_NAME_DUPLICATED_CODE = "ORGANIZATION-0030"
+const CHAPTER_ASSIGNMENTS_CONFLICT_CODE = "ORGANIZATION-0103"
+
+const CHAPTER_NAME_DUPLICATED_MESSAGE = "이미 있는 지부 이름이에요."
+const CHAPTER_ASSIGNMENTS_CONFLICT_MESSAGE =
+  "지부 배정이 변경됐어요. 다시 조회한 뒤 저장해주세요."
+
+const isMock = () => import.meta.env.VITE_API_MOCK === "true"
+
+function roleParams(challengerRoleId: string | null) {
+  return challengerRoleId === null ? {} : { params: { challengerRoleId } }
 }
 
-// 지부 저장 결과가 목록과 학교 관리 화면에 바로 보이도록 모듈 안에 들고 있는다. 새로고침하면 처음 값으로 돌아간다
-let mockChapters: ChapterAssignment[] = buildInitialChapters()
-let createdChapterCount = 0
-
-function cloneChapter(chapter: ChapterAssignment): ChapterAssignment {
+export function toChapterAssignments(
+  response: ChapterAssignmentsV2Response,
+): ChapterAssignments {
+  const toSchool = ({
+    schoolId,
+    schoolName,
+  }: ChapterAssignmentsV2Response["unassignedSchools"][number]) => ({
+    schoolId: String(schoolId),
+    schoolName,
+  })
   return {
-    chapterId: chapter.chapterId,
-    chapterName: chapter.chapterName,
-    schoolIds: [...chapter.schoolIds],
+    revision: response.revision,
+    chapters: response.chapters.map((chapter) => ({
+      chapterId: String(chapter.chapterId),
+      chapterName: chapter.chapterName,
+      schoolIds: chapter.schools.map(({ schoolId }) => String(schoolId)),
+    })),
+    schools: [
+      ...response.unassignedSchools.map(toSchool),
+      ...response.chapters.flatMap((chapter) => chapter.schools.map(toSchool)),
+    ],
   }
+}
+
+// 서버 Long 필드는 숫자로 보낸다 (quotaSaveRequest와 같은 방식)
+export function toReplaceRequest(
+  input: ChapterSaveInput,
+): ReplaceChapterAssignmentsV2Request {
+  return {
+    revision: input.revision,
+    chapters: input.chapters.map((chapter): ChapterAssignmentV2Request => {
+      const name = chapter.chapterName.trim()
+      const schoolIds = chapter.schoolIds.map(Number)
+      return chapter.chapterId === null
+        ? { temporaryKey: chapter.key, name, schoolIds }
+        : { chapterId: Number(chapter.chapterId), name, schoolIds }
+    }),
+    deletedChapterIds: input.deletedChapterIds.map(Number),
+  }
+}
+
+function toChapterError(error: unknown): unknown {
+  if (error instanceof MockChapterError) {
+    if (error.failure === "duplicate")
+      return new ChapterNameDuplicateError(error.message)
+    if (error.failure === "conflict")
+      return new ChapterAssignmentsConflictError(error.message)
+    return error
+  }
+  const code = getServerErrorCode(error)
+  if (code === CHAPTER_NAME_DUPLICATED_CODE) {
+    return new ChapterNameDuplicateError(
+      getServerErrorMessage(error) ?? CHAPTER_NAME_DUPLICATED_MESSAGE,
+    )
+  }
+  if (code === CHAPTER_ASSIGNMENTS_CONFLICT_CODE) {
+    return new ChapterAssignmentsConflictError(
+      getServerErrorMessage(error) ?? CHAPTER_ASSIGNMENTS_CONFLICT_MESSAGE,
+    )
+  }
+  return error
 }
 
 export const chapterApi = {
-  list: async (_generationId: string): Promise<ChapterAssignment[]> =>
-    mockChapters.map(cloneChapter),
-
-  save: async (
-    _generationId: string,
-    chapters: ChapterInput[],
-  ): Promise<ChapterAssignment[]> => {
-    const seenNames = new Set<string>()
-    for (const chapter of chapters) {
-      const normalized = chapter.chapterName.trim()
-      if (seenNames.has(normalized)) {
-        throw new ChapterNameDuplicateError("이미 있는 지부 이름이에요.")
-      }
-      seenNames.add(normalized)
-    }
-
-    const nextChapters: ChapterAssignment[] = chapters.map((chapter) => {
-      let chapterId = chapter.chapterId
-      if (chapterId === null) {
-        createdChapterCount += 1
-        chapterId = `created-chapter-${createdChapterCount}`
-      }
-      return {
-        chapterId,
-        chapterName: chapter.chapterName.trim(),
-        schoolIds: [...chapter.schoolIds],
-      }
-    })
-
-    mockChapters = nextChapters
-    applyChapterAssignments(nextChapters)
-    return nextChapters.map(cloneChapter)
+  // 지부별 학교, 배정 대기 학교, 편집 버전. 중앙 운영진과 지부장이 볼 수 있다
+  list: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+  ): Promise<ChapterAssignments> => {
+    if (isMock()) return toChapterAssignments(getMockChapterAssignments())
+    const { data } = await api.get<ApiResponse<ChapterAssignmentsV2Response>>(
+      ENDPOINTS.chapter.assignments(gisuId),
+      roleParams(challengerRoleId),
+    )
+    return toChapterAssignments(data.result)
   },
-}
 
-// adoptViewerSchool이 mock 학교 ID를 서버 ID로 바꿨을 때 지부 배정도 같은 학교를 가리키게 한다
-export function renameChapterSchoolId(fromId: string, toId: string): void {
-  mockChapters = mockChapters.map((chapter) => ({
-    ...chapter,
-    schoolIds: chapter.schoolIds.map((schoolId) =>
-      schoolId === fromId ? toId : schoolId,
-    ),
-  }))
+  // 지부 생성·이름 변경·삭제와 학교 배정을 한 번에 저장하고 저장된 결과를 돌려준다. 중앙 운영진만 저장할 수 있다
+  save: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    input: ChapterSaveInput,
+  ): Promise<ChapterAssignments> => {
+    const request = toReplaceRequest(input)
+    try {
+      if (isMock()) {
+        return toChapterAssignments(replaceMockChapterAssignments(request))
+      }
+      const { data } = await api.put<ApiResponse<ChapterAssignmentsV2Response>>(
+        ENDPOINTS.chapter.assignments(gisuId),
+        request,
+        roleParams(challengerRoleId),
+      )
+      return toChapterAssignments(data.result)
+    } catch (error) {
+      throw toChapterError(error)
+    }
+  },
 }

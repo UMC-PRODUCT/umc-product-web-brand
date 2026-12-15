@@ -4,7 +4,9 @@ import { type SchoolDetail } from "@/api/school.types"
 
 import {
   EMPTY_SCHOOL_FORM,
+  getChangedSchoolFormFields,
   isSchoolFormDirty,
+  mergeSchoolFormValues,
   SCHOOL_ERROR,
   type SchoolFormValues,
   toSchoolFormValues,
@@ -16,6 +18,7 @@ const VALID: SchoolFormValues = {
   schoolName: "한국공학대학교",
   shortName: "한공대",
   logoUrl: "https://example.com/logo.png",
+  logoFile: null,
   instagramUrl: "https://instagram.com/umc_tuk",
   youtubeUrl: "https://youtube.com/@umc_tuk",
   kakaoUrl: "https://open.kakao.com/o/umc_tuk",
@@ -82,12 +85,14 @@ describe("validateSchoolForm", () => {
 })
 
 describe("toSchoolInput", () => {
-  it("모든 문자열 필드의 앞뒤 공백을 제거하고 logoUrl은 그대로 유지한다", () => {
+  it("모든 문자열 필드의 앞뒤 공백을 제거하고 logoUrl과 logoFile은 그대로 유지한다", () => {
+    const logoFile = new File(["png"], "logo.png", { type: "image/png" })
     expect(
       toSchoolInput({
         schoolName: "  한국공학대학교  ",
         shortName: " 한공대\t",
         logoUrl: "blob:https://example.com/1234",
+        logoFile,
         instagramUrl: "  https://instagram.com/umc_tuk  ",
         youtubeUrl: "\nhttps://youtube.com/@umc_tuk ",
         kakaoUrl: "  https://open.kakao.com/o/umc_tuk",
@@ -97,6 +102,7 @@ describe("toSchoolInput", () => {
       schoolName: "한국공학대학교",
       shortName: "한공대",
       logoUrl: "blob:https://example.com/1234",
+      logoFile,
       instagramUrl: "https://instagram.com/umc_tuk",
       youtubeUrl: "https://youtube.com/@umc_tuk",
       kakaoUrl: "https://open.kakao.com/o/umc_tuk",
@@ -117,12 +123,14 @@ describe("toSchoolInput", () => {
 
 describe("toSchoolFormValues", () => {
   it("상세 응답에서 schoolId, 지부, 인원수 등 입력 외 필드를 제외한다", () => {
+    const { logoFile: _logoFile, ...fields } = VALID
     const detail: SchoolDetail = {
       schoolId: "school-1",
       chapterId: "chapter-1",
       chapterName: "Leo",
       memberCount: 24,
-      ...VALID,
+      canEdit: true,
+      ...fields,
     }
 
     const result = toSchoolFormValues(detail)
@@ -131,6 +139,7 @@ describe("toSchoolFormValues", () => {
     expect("chapterId" in result).toBe(false)
     expect("chapterName" in result).toBe(false)
     expect("memberCount" in result).toBe(false)
+    expect("canEdit" in result).toBe(false)
   })
 })
 
@@ -148,6 +157,10 @@ describe("isSchoolFormDirty", () => {
       { ...VALID, shortName: "가천대" },
       { ...VALID, logoUrl: null },
       { ...VALID, logoUrl: "https://example.com/other.svg" },
+      {
+        ...VALID,
+        logoFile: new File(["svg"], "other.svg", { type: "image/svg+xml" }),
+      },
       { ...VALID, instagramUrl: "" },
       { ...VALID, youtubeUrl: "https://youtube.com/@other" },
       { ...VALID, kakaoUrl: "https://open.kakao.com/o/other" },
@@ -165,5 +178,64 @@ describe("isSchoolFormDirty", () => {
         schoolName: `${VALID.schoolName} `,
       }),
     ).toBe(true)
+  })
+})
+
+describe("mergeSchoolFormValues", () => {
+  const LATEST: SchoolFormValues = {
+    ...VALID,
+    shortName: "한국공대",
+    logoUrl: "https://example.com/new-logo.png",
+    memo: "다른 운영진이 고친 메모",
+  }
+
+  it("고치지 않은 칸은 새 서버 값으로 바꾸고 고친 칸은 유지한다", () => {
+    const current = { ...VALID, memo: "입력 중인 메모" }
+
+    expect(mergeSchoolFormValues(VALID, LATEST, current)).toEqual({
+      ...LATEST,
+      memo: "입력 중인 메모",
+    })
+  })
+
+  it("로고를 고치지 않았으면 새 서버 로고를 쓴다", () => {
+    expect(mergeSchoolFormValues(VALID, LATEST, { ...VALID }).logoUrl).toBe(
+      LATEST.logoUrl,
+    )
+  })
+
+  it("새 로고 파일을 골랐거나 로고를 지웠으면 로고를 유지한다", () => {
+    const file = new File(["png"], "logo.png", { type: "image/png" })
+    const picked = { ...VALID, logoUrl: "blob:picked", logoFile: file }
+    const removed = { ...VALID, logoUrl: null }
+
+    expect(mergeSchoolFormValues(VALID, LATEST, picked)).toMatchObject({
+      logoUrl: "blob:picked",
+      logoFile: file,
+    })
+    expect(mergeSchoolFormValues(VALID, LATEST, removed).logoUrl).toBeNull()
+  })
+})
+
+describe("getChangedSchoolFormFields", () => {
+  it("모든 칸이 같으면 빈 배열이다", () => {
+    expect(getChangedSchoolFormFields(VALID, { ...VALID })).toEqual([])
+  })
+
+  it("바뀐 칸만 폼 순서대로 돌려준다", () => {
+    expect(
+      getChangedSchoolFormFields(VALID, {
+        ...VALID,
+        memo: "새 메모",
+        schoolName: "새 이름",
+      }),
+    ).toEqual(["schoolName", "memo"])
+  })
+
+  it("재조회로 빈 로고가 채워지면 logoUrl을 바뀐 칸으로 본다", () => {
+    const before = { ...VALID, logoUrl: null }
+    const merged = mergeSchoolFormValues(before, VALID, before)
+
+    expect(getChangedSchoolFormFields(before, merged)).toEqual(["logoUrl"])
   })
 })

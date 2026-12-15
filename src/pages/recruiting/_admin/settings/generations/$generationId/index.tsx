@@ -8,7 +8,6 @@ import { generationApi } from "@/api/generation.api"
 import {
   generationDetailQuery,
   generationKeys,
-  getLastGeneration,
   selectGenerationDetailRoleId,
 } from "@/api/generation.queries"
 import {
@@ -20,7 +19,6 @@ import { isGenerationEnded } from "@/api/generationPeriod"
 import { myInfoQuery } from "@/api/member.queries"
 import { GENERATION_LIST_PATH } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
-import { useGenerationList } from "@/components/recruiting/useGenerationList"
 import { useGenerationNumber } from "@/components/recruiting/useGenerationNumber"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 import { cn } from "@/utils/cn"
@@ -94,7 +92,6 @@ function GenerationPage() {
     refetch,
     isRefetching,
   } = useQuery(generationDetailQuery(generationId, challengerRoleId))
-  const { data: generations } = useGenerationList()
   const refreshGenerations = () =>
     queryClient.invalidateQueries({ queryKey: generationKeys.all })
 
@@ -237,7 +234,6 @@ function GenerationPage() {
           initialParts={detail.parts}
           initialValues={toFormValues(detail)}
           key={generationId}
-          lastGeneration={generations ? getLastGeneration(generations) : ""}
           onDelete={removeGeneration}
           onSave={saveGeneration}
         />

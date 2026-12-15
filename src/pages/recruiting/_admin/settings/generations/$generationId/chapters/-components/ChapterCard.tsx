@@ -3,7 +3,7 @@ import { MenuIcon, ResetIcon, TrashIcon } from "@umc-product/icons"
 import { IconButton, TextButton } from "@umc-product/react"
 import { type RefCallback } from "react"
 
-import { type SchoolSummary } from "@/api/school.types"
+import { type ChapterSchool } from "@/api/chapter.types"
 import { cn } from "@/utils/cn"
 
 import { type DraftChapter } from "./chapterDraft"
@@ -22,8 +22,10 @@ export function getAccessibleChapterName(chapterName: string): string {
 
 interface ChapterCardProps {
   chapter: DraftChapter
-  schools: readonly SchoolSummary[]
+  schools: readonly ChapterSchool[]
   canEdit: boolean
+  // 저장 중: 입력은 읽기 전용, 버튼은 비활성, 학교는 옮길 수 없다
+  disabled?: boolean
   isDirty: boolean
   inputRef?: RefCallback<HTMLInputElement>
   onRename: (name: string) => void
@@ -36,6 +38,7 @@ export function ChapterCard({
   chapter,
   schools,
   canEdit,
+  disabled = false,
   isDirty,
   inputRef,
   onRename,
@@ -44,7 +47,7 @@ export function ChapterCard({
 }: ChapterCardProps) {
   const { isOver, setNodeRef } = useDroppable({
     id: toChapterDropId(chapter.key),
-    disabled: !canEdit,
+    disabled: !canEdit || disabled,
   })
 
   const accessibleName = getAccessibleChapterName(chapter.chapterName)
@@ -81,7 +84,7 @@ export function ChapterCard({
               )}
               onChange={(event) => onRename(event.target.value)}
               placeholder="지부명을 입력해 주세요"
-              readOnly={!canEdit}
+              readOnly={!canEdit || disabled}
               ref={inputRef}
               type="text"
               value={chapter.chapterName}
@@ -97,7 +100,7 @@ export function ChapterCard({
                   "gap-[2px]! [--umc-text-button-font-size:var(--umc-typography-label-5-medium-font-size)] [--umc-text-button-font-weight:var(--umc-typography-label-5-medium-font-weight)] [--umc-text-button-icon-size:14px] [--umc-text-button-letter-spacing:var(--umc-typography-label-5-medium-letter-spacing)] [--umc-text-button-line-height:var(--umc-typography-label-5-medium-line-height)]",
                 )}
                 color="neutral"
-                disabled={!canEdit}
+                disabled={!canEdit || disabled}
                 leadingIcon={<ResetIcon />}
                 onClick={onReset}
                 size="xs"
@@ -110,7 +113,7 @@ export function ChapterCard({
               aria-label={`${accessibleName} 삭제`}
               className="[--umc-icon-button-bg:transparent] [--umc-icon-button-fg:var(--umc-color-icon-neutral-weak-400)]"
               color="neutral"
-              disabled={!canEdit}
+              disabled={!canEdit || disabled}
               icon={<TrashIcon />}
               onClick={onDeleteRequest}
               size="sm"
@@ -142,6 +145,7 @@ export function ChapterCard({
               <SchoolChip
                 canEdit={canEdit}
                 color="neutral"
+                disabled={disabled}
                 dragId={`chapter:${chapter.key}:${school.schoolId}`}
                 school={school}
                 sourceChapterKey={chapter.key}

@@ -55,7 +55,6 @@ function renderForm(
       <GenerationInfoForm
         canEdit
         initialValues={VALUES}
-        lastGeneration="11"
         onDelete={onDelete}
         {...props}
         onSave={onSave}
@@ -278,11 +277,9 @@ describe("GenerationInfoForm 편집", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }))
 
     expect(input("기수")).toHaveAttribute("aria-invalid", "true")
-    // 칸 아래는 원래 안내 문구를 그대로 둔다
-    expect(screen.getByText("현재 마지막 기수는 11기예요.")).toBeVisible()
     // 토스트가 사라져도 화면 낭독기로 이유를 들을 수 있다
     expect(input("기수")).toHaveAccessibleDescription(
-      `현재 마지막 기수는 11기예요. ${GENERATION_ERROR.required}`,
+      expect.stringContaining(GENERATION_ERROR.required),
     )
     // 토스트는 화면 낭독기용 알림 영역에도 같은 문구를 넣어 보이는 문구만 찾는다
     expect(
@@ -478,6 +475,12 @@ describe("GenerationInfoForm 새 기수 생성", () => {
         selector: ".umc-toast__message",
       }),
     ).toBeVisible()
+  })
+
+  it("기수 관리 화면에는 마지막 기수 안내를 두지 않는다", () => {
+    renderForm()
+
+    expect(screen.queryByText(/현재 마지막 기수는/)).not.toBeInTheDocument()
   })
 
   it("마지막 기수를 모르면 기수 칸 아래 안내를 비운다", () => {

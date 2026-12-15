@@ -12,6 +12,7 @@ export const EMPTY_SCHOOL_FORM: SchoolFormValues = {
   schoolName: "",
   shortName: "",
   logoUrl: null,
+  logoFile: null,
   instagramUrl: "",
   youtubeUrl: "",
   kakaoUrl: "",
@@ -37,12 +38,13 @@ export const SCHOOL_LOGO_REJECT_MESSAGE: Record<"type" | "size", string> = {
 // 기획 결정으로 메모는 최대 200자까지 입력할 수 있다
 export const SCHOOL_MEMO_MAX_LENGTH = 200
 
-// 상세 응답에서 폼 입력 필드만 추려 수정 화면 초깃값으로 쓴다
+// 상세 응답에서 폼 입력 필드만 추려 수정 화면 초깃값으로 쓴다. 새로 고른 로고 파일은 없다
 export function toSchoolFormValues(detail: SchoolDetail): SchoolFormValues {
   return {
     schoolName: detail.schoolName,
     shortName: detail.shortName,
     logoUrl: detail.logoUrl,
+    logoFile: null,
     instagramUrl: detail.instagramUrl,
     youtubeUrl: detail.youtubeUrl,
     kakaoUrl: detail.kakaoUrl,
@@ -50,12 +52,14 @@ export function toSchoolFormValues(detail: SchoolDetail): SchoolFormValues {
   }
 }
 
-// 외부 링크는 별도 형식·도메인 검사 없이 입력한 값을 앞뒤 공백만 정리해 저장한다
+// 외부 링크는 별도 형식·도메인 검사 없이 입력한 값을 앞뒤 공백만 정리해 저장한다.
+// 로고 파일은 그대로 넘겨 API 함수가 업로드한다
 export function toSchoolInput(values: SchoolFormValues): SchoolInput {
   return {
     schoolName: values.schoolName.trim(),
     shortName: values.shortName.trim(),
     logoUrl: values.logoUrl,
+    logoFile: values.logoFile,
     instagramUrl: values.instagramUrl.trim(),
     youtubeUrl: values.youtubeUrl.trim(),
     kakaoUrl: values.kakaoUrl.trim(),
@@ -84,5 +88,45 @@ export function isSchoolFormDirty(
 ): boolean {
   return (Object.keys(EMPTY_SCHOOL_FORM) as SchoolFormField[]).some(
     (key) => initial[key] !== current[key],
+  )
+}
+
+const TEXT_FIELDS = [
+  "schoolName",
+  "shortName",
+  "instagramUrl",
+  "youtubeUrl",
+  "kakaoUrl",
+  "memo",
+] as const satisfies readonly SchoolFormField[]
+
+// 폼을 연 뒤 서버 값을 다시 받았을 때 편집 중인 값과 합친다.
+// 사용자가 고치지 않은 칸(이전 서버 값 그대로)만 새 서버 값으로 바꾸고, 고친 칸은 그대로 둔다.
+// 로고는 새 파일을 골랐거나 지웠으면 고친 것으로 보고 logoUrl·logoFile을 함께 유지한다
+export function mergeSchoolFormValues(
+  previousBase: SchoolFormValues,
+  nextBase: SchoolFormValues,
+  current: SchoolFormValues,
+): SchoolFormValues {
+  const merged: SchoolFormValues = { ...current }
+  for (const field of TEXT_FIELDS) {
+    if (current[field] === previousBase[field]) merged[field] = nextBase[field]
+  }
+  const logoUntouched =
+    current.logoFile === null && current.logoUrl === previousBase.logoUrl
+  if (logoUntouched) {
+    merged.logoUrl = nextBase.logoUrl
+    merged.logoFile = nextBase.logoFile
+  }
+  return merged
+}
+
+// 병합 전후 값을 비교해 바뀐 칸을 돌려준다. 재조회 값이 채운 칸의 저장 오류를 지울 때 쓴다
+export function getChangedSchoolFormFields(
+  before: SchoolFormValues,
+  after: SchoolFormValues,
+): SchoolFormField[] {
+  return (Object.keys(EMPTY_SCHOOL_FORM) as SchoolFormField[]).filter(
+    (key) => before[key] !== after[key],
   )
 }

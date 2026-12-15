@@ -1,11 +1,10 @@
-import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { useGenerationNumber } from "@/components/recruiting/useGenerationNumber"
 import { cn } from "@/utils/cn"
 
-import { schoolsQuery } from "./-api/schools.queries"
+import { useSchoolList } from "./-api/useSchools"
 import { SchoolListSection } from "./-components/SchoolListSection"
 import { parseSchoolSearch, type SchoolSearch } from "./-components/schoolList"
 
@@ -22,11 +21,7 @@ function SchoolsPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const generation = useGenerationNumber(generationId)
-  const {
-    data: schools = [],
-    isPending,
-    isError,
-  } = useQuery(schoolsQuery(generationId))
+  const { data: schools = [], isPending, isError } = useSchoolList(generationId)
 
   const changeSearch = (next: SchoolSearch) =>
     navigate({ search: next, replace: true, resetScroll: false })

@@ -12,7 +12,7 @@ import { CheckCircleIcon, WarningTriangleIcon } from "@umc-product/icons"
 import { Dialog, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { type SchoolSummary } from "@/api/school.types"
+import { type ChapterSchool } from "@/api/chapter.types"
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion"
 
 import {
@@ -20,7 +20,7 @@ import {
   ChapterCard,
   getAccessibleChapterName,
 } from "./ChapterCard"
-import { type DraftChapter, type RemovedChapterSnapshot } from "./chapterDraft"
+import { type DraftChapter } from "./chapterDraft"
 import { SchoolChipOverlay, type SchoolDragData } from "./SchoolChip"
 import { POOL_DROP_ID, SchoolPoolPanel } from "./SchoolPoolPanel"
 
@@ -31,6 +31,9 @@ export const CHAPTER_DELETED_MESSAGE = "지부가 삭제되었어요."
 export const CHAPTER_DUPLICATE_MESSAGE = "이미 있는 지부 이름이에요."
 export const CHAPTER_SAVE_FAILED_MESSAGE =
   "지부를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+// 편집 버전 충돌(409 ORGANIZATION-0103) 뒤 최신 배정으로 바꿨을 때. 시안에 없는 문구다
+export const CHAPTER_CONFLICT_MESSAGE =
+  "다른 곳에서 지부 배정이 바뀌어 최신 내용을 불러왔어요. 다시 배정해 주세요."
 // Figma Toast Bottom은 폭 400 고정이다
 export const CHAPTER_TOAST_WIDTH = 400
 
@@ -76,19 +79,21 @@ function getSchoolDragData(
 }
 
 interface ChapterBoardProps {
-  schools: readonly SchoolSummary[]
+  schools: readonly ChapterSchool[]
   chapters: readonly DraftChapter[]
-  unassignedSchools: readonly SchoolSummary[]
-  assignedSchools: readonly SchoolSummary[]
+  unassignedSchools: readonly ChapterSchool[]
+  assignedSchools: readonly ChapterSchool[]
   canEdit: boolean
+  // 저장 응답을 기다리는 동안 편집 입력을 막는다. 읽기 전용과 달리 화면 구성은 그대로 둔다
+  disabled?: boolean
   isChapterDirty: (key: string) => boolean
   focusChapterKey: string | null
   onFocusHandled: () => void
   onRenameChapter: (key: string, name: string) => void
   onMoveSchool: (schoolId: string, toKey: string | null) => void
   onResetChapter: (key: string) => void
-  onRemoveChapter: (key: string) => RemovedChapterSnapshot | null
-  onRestoreChapter: (snapshot: RemovedChapterSnapshot) => void
+  // 실제로 지웠으면 true. 저장 중처럼 지우지 못했으면 삭제 토스트를 띄우지 않는다
+  onRemoveChapter: (key: string) => boolean
 }
 
 export function ChapterBoard({
@@ -97,6 +102,7 @@ export function ChapterBoard({
   unassignedSchools,
   assignedSchools,
   canEdit,
+  disabled = false,
   isChapterDirty,
   focusChapterKey,
   onFocusHandled,
@@ -104,7 +110,6 @@ export function ChapterBoard({
   onMoveSchool,
   onResetChapter,
   onRemoveChapter,
-  onRestoreChapter,
 }: ChapterBoardProps) {
   const toast = useToast()
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -170,20 +175,17 @@ export function ChapterBoard({
 
   const handleConfirmDelete = () => {
     if (!deletingChapterKey) return
-    const snapshot = onRemoveChapter(deletingChapterKey)
+    const removed = onRemoveChapter(deletingChapterKey)
     setDeletingChapterKey(null)
-    if (!snapshot) return
+    if (!removed) return
 
-    // Figma 1714:354829 지부 삭제 토스트: Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
+    // Figma 1714:354829 지부 삭제 토스트: Type=Error, 채운 체크 아이콘.
+    // 시안의 "되돌리기" 버튼은 기획 결정으로 두지 않는다 (확인 모달: 삭제한 지부는 되돌릴 수 없어요.)
     toast.show({
       message: CHAPTER_DELETED_MESSAGE,
       color: "error",
       icon: <CheckCircleIcon weight="fill" />,
       width: CHAPTER_TOAST_WIDTH,
-      action: {
-        label: "되돌리기",
-        onClick: () => onRestoreChapter(snapshot),
-      },
     })
   }
 
@@ -194,6 +196,7 @@ export function ChapterBoard({
         assignedChapterKeyBySchoolId={assignedChapterKeyBySchoolId}
         assignedSchools={assignedSchools}
         canEdit={canEdit}
+        disabled={disabled}
         unassignedSchools={unassignedSchools}
       />
 
@@ -202,12 +205,13 @@ export function ChapterBoard({
         {chapters.map((chapter) => {
           const chapterSchools = chapter.schoolIds
             .map((schoolId) => schoolById.get(schoolId))
-            .filter((school): school is SchoolSummary => school !== undefined)
+            .filter((school): school is ChapterSchool => school !== undefined)
 
           return (
             <ChapterCard
               canEdit={canEdit}
               chapter={chapter}
+              disabled={disabled}
               inputRef={(node) => {
                 if (node) {
                   inputRefs.current.set(chapter.key, node)
