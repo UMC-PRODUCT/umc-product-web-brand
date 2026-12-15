@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { renderHook, waitFor } from "@testing-library/react"
+import { act, renderHook, waitFor } from "@testing-library/react"
 import { type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -115,5 +115,76 @@ describe("useChapterAssignments", () => {
       client.getQueryState(schoolKeys.detail(GENERATION_ID, "3"))
         ?.isInvalidated,
     ).toBe(true)
+  })
+
+  describe("진행 중인 조회와 겹칠 때", () => {
+    const latest: ChapterAssignments = {
+      ...assignments,
+      revision: "rev-3",
+      chapters: [{ chapterId: "12", chapterName: "수달 지부", schoolIds: [] }],
+    }
+
+    // 첫 조회를 붙잡아 두었다가 저장·재조회가 끝난 뒤 옛 배정으로 끝낸다
+    async function renderWithPendingList() {
+      vi.mocked(memberApi.getMe).mockResolvedValue({
+        ...chapterPresident,
+        isSuperAdmin: true,
+      })
+      let finishStaleList: (value: ChapterAssignments) => void = () => {}
+      vi.mocked(chapterApi.list).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishStaleList = resolve
+          }),
+      )
+      const { client, wrapper } = setup()
+      const { result } = renderHook(
+        () => ({
+          query: useChapterAssignments(GENERATION_ID),
+          actions: useChapterAssignmentActions(GENERATION_ID),
+        }),
+        { wrapper },
+      )
+      await waitFor(() => expect(chapterApi.list).toHaveBeenCalledTimes(1))
+      const finishStale = async () => {
+        await act(async () => {
+          finishStaleList(assignments)
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+      }
+      return { client, result, finishStale }
+    }
+
+    it("저장이 먼저 끝나면 늦게 끝난 옛 조회가 저장 결과를 덮어쓰지 않는다", async () => {
+      vi.mocked(chapterApi.save).mockResolvedValue(latest)
+      const { client, result, finishStale } = await renderWithPendingList()
+
+      await act(() =>
+        result.current.actions.save({
+          revision: "rev-2",
+          chapters: [],
+          deletedChapterIds: [],
+        }),
+      )
+      await finishStale()
+
+      expect(client.getQueryData(chapterKeys.list(GENERATION_ID))).toEqual(
+        latest,
+      )
+      expect(result.current.query.data).toEqual(latest)
+    })
+
+    it("최신 배정을 다시 받은 뒤 늦게 끝난 옛 조회가 결과를 덮어쓰지 않는다", async () => {
+      const { client, result, finishStale } = await renderWithPendingList()
+      vi.mocked(chapterApi.list).mockResolvedValueOnce(latest)
+
+      await act(() => result.current.actions.reload())
+      await finishStale()
+
+      expect(client.getQueryData(chapterKeys.list(GENERATION_ID))).toEqual(
+        latest,
+      )
+      expect(result.current.query.data).toEqual(latest)
+    })
   })
 })

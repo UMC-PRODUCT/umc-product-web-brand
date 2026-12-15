@@ -55,6 +55,14 @@ export function useChapterAssignmentActions(
         generationId,
       )
 
+    // 저장·재조회 결과를 캐시에 넣기 전에 진행 중인 조회를 취소한다.
+    // 그보다 먼저 시작한 조회가 늦게 끝나면 캐시를 옛 편집 버전으로 되돌리기 때문이다
+    const replaceAssignments = async (next: ChapterAssignments) => {
+      const queryKey = chapterKeys.list(generationId)
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, next)
+    }
+
     return {
       save: async (input) => {
         const saved = await chapterApi.save(
@@ -62,7 +70,7 @@ export function useChapterAssignmentActions(
           await resolveRoleId(),
           input,
         )
-        queryClient.setQueryData(chapterKeys.list(generationId), saved)
+        await replaceAssignments(saved)
         await queryClient.invalidateQueries({ queryKey: schoolKeys.all })
         return saved
       },
@@ -71,7 +79,7 @@ export function useChapterAssignmentActions(
           generationId,
           await resolveRoleId(),
         )
-        queryClient.setQueryData(chapterKeys.list(generationId), latest)
+        await replaceAssignments(latest)
         // 학교 참여가 바뀌어 충돌했을 수 있어 학교 캐시도 다시 받게 한다
         await queryClient.invalidateQueries({ queryKey: schoolKeys.all })
         return latest
