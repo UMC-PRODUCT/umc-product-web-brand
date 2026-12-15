@@ -70,13 +70,20 @@ describe("getSettingsNavigation", () => {
 })
 
 describe("getManageNavigation", () => {
-  it("교내 기타 운영진은 모집 관리 > 모집 인원 계산만 본다", () => {
+  it("교내 기타 운영진은 모집 문항 설정 없이 모집 목록 보기와 모집 인원 계산을 본다", () => {
     const items = getManageNavigation(
       viewer({ role: "SCHOOL_STAFF", schoolId: "1" }),
     )
 
-    expect(labels(items)).toEqual(["모집 관리", "모집 인원 계산"])
-    expect(hrefs(items)).toEqual(["/recruiting/manage/headcount"])
+    expect(labels(items)).toEqual([
+      "모집 관리",
+      "모집 목록 보기",
+      "모집 인원 계산",
+    ])
+    expect(hrefs(items)).toEqual([
+      "/recruiting/manage/notices",
+      "/recruiting/manage/headcount",
+    ])
   })
 
   it.each([

@@ -193,3 +193,40 @@ export function createMockAdminNoticeDetail(
     content: noticeContent(notice.schoolName),
   }
 }
+
+export function createMockAdminNoticeStore() {
+  let chapters = createMockAdminNoticeChapters()
+
+  const assertNoticeExists = (noticeId: string) => {
+    const exists = chapters.some(({ notices }) =>
+      notices.some((notice) => notice.noticeId === noticeId),
+    )
+    if (!exists) throw new Error(MOCK_NOTICE_NOT_FOUND_MESSAGE)
+  }
+
+  const setStatus = (noticeId: string, status: AdminNoticeStatus) => {
+    assertNoticeExists(noticeId)
+    chapters = chapters.map((chapter) => ({
+      ...chapter,
+      notices: chapter.notices.map((notice) =>
+        notice.noticeId === noticeId ? { ...notice, status } : notice,
+      ),
+    }))
+  }
+
+  return {
+    getChapters: (): AdminNoticeChapter[] => structuredClone(chapters),
+
+    close: (noticeId: string) => setStatus(noticeId, "CLOSED"),
+
+    remove: (noticeId: string) => {
+      assertNoticeExists(noticeId)
+      chapters = chapters.map((chapter) => ({
+        ...chapter,
+        notices: chapter.notices.filter(
+          (notice) => notice.noticeId !== noticeId,
+        ),
+      }))
+    },
+  }
+}
