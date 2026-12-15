@@ -22,6 +22,9 @@
 | 지원자용 `GET /api/v2/recruiting/notices/open`, `/notices/closed` | 운영진 목록을 대신할 수 없습니다. 지부별 묶음, 학교 id, 마감 전 상태가 없습니다 |
 | 지원자용 `GET /api/v2/recruiting/notices/{noticeId}` | 요청 2를 대신할 수 있는지 확인합니다 |
 | 운영진용 모집 공고 목록, 마감, 삭제 | 없습니다. 요청 1, 3, 4로 새로 요청합니다 |
+| 지원자용 `GET /api/v2/recruiting/notices/{noticeId}/application-form` | 모집 문항 설정의 저장 모양을 이 응답에 맞춰 요청합니다(요청 6, 9) |
+| 운영진용 `GET /api/v2/recruiting/admin/gisus/{gisuId}` | `startAt`, `endAt`은 기수 활동 기간입니다. 공식 리크루팅 기간은 없어서 요청 7로 요청합니다 |
+| 운영진용 지원서 양식, 문항 저장, 공고 게시 | 없습니다. 요청 5~10으로 새로 요청합니다 |
 
 ## 요청 목록
 
@@ -31,6 +34,12 @@
 | 2 | 모집 목록 보기 | 운영진용 모집 공고 상세 | 요청 전 |
 | 3 | 모집 목록 보기 | 모집 공고 마감 | 요청 전 |
 | 4 | 모집 목록 보기 | 모집 공고 삭제 | 요청 전 |
+| 5 | 모집 문항 설정 | 중앙 공통 양식과 공고 템플릿 조회 | 요청 전 |
+| 6 | 모집 문항 설정 | 중앙 공통 양식과 공고 템플릿 저장 | 요청 전 |
+| 7 | 모집 문항 설정 | 기수의 공식 리크루팅 기간 | 요청 전 |
+| 8 | 모집 문항 설정 | 학교 모집 공고 만들기(기본 정보) | 요청 전 |
+| 9 | 모집 문항 설정 | 학교 모집 공고의 지원서 양식 저장 | 요청 전 |
+| 10 | 모집 문항 설정 | 학교 모집 공고 본문 저장과 게시 | 요청 전 |
 
 ## 모집 목록 보기
 
@@ -115,3 +124,77 @@
 
 - 이미 마감된 공고의 메뉴에도 "모집 마감"이 보입니다([교내 회장단 메뉴 열림](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1826-325029)). 지금 화면은 마감된 공고에서 이 항목을 누를 수 없게 했습니다
 - "수정하기"가 여는 화면이 모집 문항 설정인지 확인이 필요합니다. 지금은 `/recruiting/manage/questions`로 이동만 합니다
+
+## 모집 문항 설정
+
+- 화면 주소: `/recruiting/manage/questions`
+- Figma 섹션: [모집 문항 설정/ 수정중](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1994-231937). 2026-12-15 기준으로 시안을 고치는 중이라 이 요청도 시안에 맞춰 바뀔 수 있습니다
+- 코드 위치: `src/api/applicationForm.types.ts`, `src/api/applicationForm.mock.ts`(지원자용 양식 응답 기준)
+
+### 시안에서 읽은 기획 의도
+
+| 역할 | 단계 | 하는 일 |
+| --- | --- | --- |
+| 중앙 이상 | 모집 문항 → 모집 공고 | 모든 학교가 함께 쓰는 문항과 공고 본문 템플릿을 저장합니다 |
+| 지부장, 교내 회장 | 기본 정보 → 모집 문항 → 모집 공고 | 학교 공고의 모집 정보와 일정을 정하고 문항과 본문을 채워 게시합니다 |
+
+- 중앙 모집 문항은 "기본 문항"(이름, 생년월일, 성별, 노션 이메일, 디스코드 이메일)과 사용 토글이 있는 "수정가능부분 (선택 사항)" 섹션으로 나뉩니다([중앙 모집 문항](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2001-163250))
+- 문항은 끌어서 순서를 바꾸고 필수 여부를 고르고 지웁니다. 섹션도 추가하고 지웁니다. 카드 위에 "최근 수정" 시각이 보입니다
+- 중앙 저장 모달은 "저장한 모집 공고는 각 학교에 공통으로 제공됩니다."라고 안내합니다([저장 모달](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2585-143629))
+- 기본 정보에서 지부, 모집 학교, 모집 유형(정규 모집, 추가모집), 모집 파트, 공고 제목 꼬리말, 서류와 면접의 기간과 결과 발표일을 정합니다([기본 정보](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1832-245041))
+- 일정은 공식 리크루팅 기간 안에서만 고릅니다. 기간 밖이면 날짜와 시간에 오류를 표시합니다([기간 밖 오류](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2662-153895))
+- 게시 모달은 "게시 후 지원자가 모집 공고를 확인할 수 있어요."라고 안내합니다([게시 모달](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2586-144265))
+- 실패 토스트: "변경 사항을 저장하지 못했어요", "문항을 삭제하지 못했어요", "작성하지 않은 항목이 있어요", "모집 공고를 게시하지 못했어요"([토스트](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2165-161991))
+
+### 시안 문항 메뉴와 API 문항 종류
+
+| 시안 | API `QuestionType` |
+| --- | --- |
+| 주관식, 장문형 | `SHORT_TEXT`, `LONG_TEXT` |
+| 단일 선택, 복수 선택 | `RADIO`, `CHECKBOX` |
+| 일정 선택 | `SCHEDULE` |
+| 파일업로드, 포트폴리오 | `FILE`, `PORTFOLIO` |
+| 캘린더(생년월일 같은 날짜 입력) | 없음 |
+| 없음 | `DROPDOWN` |
+
+### 5. 중앙 공통 양식과 공고 템플릿 조회
+
+- 근거: 중앙 모집 문항과 모집 공고 화면이 저장해 둔 내용과 "최근 수정" 시각을 불러옵니다
+- 제안: `GET /api/v2/recruiting/admin/gisus/{gisuId}/application-form-template`
+- 응답: 지원자용 양식 응답의 `sections`와 같은 모양에 `noticeContent`(공고 본문 템플릿)와 `updatedAt`을 더합니다. 기본 문항인지 알 수 있는 값(예: 문항의 `fixed`)과 선택 섹션의 사용 여부도 필요합니다
+
+### 6. 중앙 공통 양식과 공고 템플릿 저장
+
+- 근거: [저장 모달](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2585-143629), 실패 토스트 "변경 사항을 저장하지 못했어요"
+- 제안: `PUT /api/v2/recruiting/admin/gisus/{gisuId}/application-form-template`
+- 요청: 요청 5 응답에서 id를 뺀 전체 구조입니다. 새 문항은 id 없이 보내고 빠진 문항은 지운 것으로 봅니다. 문항을 하나씩 지우는 API가 따로 필요한지("문항을 삭제하지 못했어요") 함께 정합니다
+
+### 7. 기수의 공식 리크루팅 기간
+
+- 근거: 기본 정보 안내 문구 "공식 리크루팅 기간은 0000년 00월 00일 (00:00) - 0000년 00월 00일 (00:00) 이에요.", [기간 밖 오류](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2662-153895)
+- 제안: `GET /api/v2/recruiting/admin/gisus/{gisuId}` 응답에 `recruitingStartAt`, `recruitingEndAt`을 더합니다. 기수 설정의 새 기수 만들기에 같은 항목이 추가됐습니다
+
+### 8. 학교 모집 공고 만들기(기본 정보)
+
+- 근거: [기본 정보](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1832-245041)
+- 제안: `POST /api/v2/recruiting/admin/notices`, 고칠 때는 `PATCH /api/v2/recruiting/admin/notices/{noticeId}`
+- 요청: `schoolId`, 모집 유형(`REGULAR`, `ADDITIONAL`), 모집 파트(`ChallengerTrack` 목록), 제목 꼬리말, 서류 모집 시작과 끝, 서류 결과 발표, 면접 시작과 끝, 면접 결과 발표
+- 서버도 공식 리크루팅 기간 밖의 일정을 거절하고 `message`로 이유를 돌려주기를 요청합니다
+
+### 9. 학교 모집 공고의 지원서 양식 저장
+
+- 근거: 지부장, 교내 회장의 모집 문항 단계
+- 제안: `GET`, `PUT /api/v2/recruiting/admin/notices/{noticeId}/application-form`
+- 처음 열 때 요청 5의 중앙 양식을 복사해 주는지, 학교가 기본 문항을 고칠 수 있는지 기획 확인이 필요합니다
+
+### 10. 학교 모집 공고 본문 저장과 게시
+
+- 근거: [지부장, 교내 회장 모집 공고](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2165-228783), [게시 모달](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2586-144265), 미작성 토스트 "작성하지 않은 항목이 있어요"
+- 제안: 본문은 `PATCH /api/v2/recruiting/admin/notices/{noticeId}`의 `content`로 저장하고 게시는 `POST /api/v2/recruiting/admin/notices/{noticeId}/publish`로 합니다
+- 게시 전 필수 항목이 비었으면 서버가 빠진 항목을 알려 주기를 요청합니다. 화면은 "확인하기"로 그 단계로 이동합니다
+
+### 기획에 확인할 것
+
+- 시안의 "캘린더" 문항에 맞는 API 문항 종류가 없고 API의 `DROPDOWN`은 시안 메뉴에 없습니다
+- 학교가 중앙 기본 문항을 고치거나 지울 수 있는지, 선택 섹션만 켜고 끌 수 있는지
+- 중앙 화면은 단계마다 저장하는지, 마지막 저장 한 번으로 끝나는지
