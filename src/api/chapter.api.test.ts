@@ -42,7 +42,13 @@ const serverError = (status: number, code: string, message: string) =>
   })
 
 describe("chapterApi (서버 요청)", () => {
+  // 실행 환경의 VITE_API_MOCK과 관계없이 서버 요청 분기를 검사한다
+  beforeEach(() => {
+    vi.stubEnv("VITE_API_MOCK", "false")
+  })
+
   afterEach(() => {
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
   })
 
