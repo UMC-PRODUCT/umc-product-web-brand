@@ -461,6 +461,42 @@ describe("schoolApi (VITE_API_MOCK)", () => {
     })
   })
 
+  it("다른 학교와 같은 이름으로 수정하면 대소문자·앞뒤 공백과 상관없이 SchoolDuplicateError로 거절하고 값을 바꾸지 않는다", async () => {
+    const { schoolApi: mockSchoolApi } = mockApi
+    const before = await mockSchoolApi.detail(GISU_ID, null, "101")
+
+    await expect(
+      mockSchoolApi.update(
+        GISU_ID,
+        null,
+        "101",
+        schoolInput({ schoolName: "  중앙대학교  ", memo: "바뀌면 안 됨" }),
+      ),
+    ).rejects.toThrow(mockApi.SchoolDuplicateError)
+
+    expect(await mockSchoolApi.detail(GISU_ID, null, "101")).toEqual(before)
+    const names = (await mockSchoolApi.list(GISU_ID, null)).map(
+      (school) => school.schoolName,
+    )
+    expect(names.filter((name) => name === "중앙대학교")).toHaveLength(1)
+  })
+
+  it("자기 이름은 앞뒤 공백이 달라도 그대로 저장할 수 있다", async () => {
+    const { schoolApi: mockSchoolApi } = mockApi
+
+    await mockSchoolApi.update(
+      GISU_ID,
+      null,
+      "101",
+      schoolInput({ schoolName: " 숙명여자대학교 ", memo: "메모 갱신" }),
+    )
+
+    expect(await mockSchoolApi.detail(GISU_ID, null, "101")).toMatchObject({
+      schoolName: "숙명여자대학교",
+      memo: "메모 갱신",
+    })
+  })
+
   it("지부에 배정된 학교는 SchoolDeleteConflictError로, 미배정 학교는 삭제한다", async () => {
     const { schoolApi: mockSchoolApi } = mockApi
 

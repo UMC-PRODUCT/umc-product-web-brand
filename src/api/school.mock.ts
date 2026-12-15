@@ -411,12 +411,18 @@ export function getMockSchool(schoolId: string): SchoolDetail {
   return { ...found }
 }
 
-// 서버처럼 대소문자와 앞뒤 공백을 무시하고 같은 이름이 있으면 등록을 거절한다
-export function createMockSchool(input: SchoolInput): void {
-  const normalized = input.schoolName.trim().toLowerCase()
+function normalizeSchoolName(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+// 서버처럼 대소문자와 앞뒤 공백을 무시하고 같은 이름이 있으면 거절한다. 수정은 자기 자신을 빼고 비교한다
+function assertUniqueSchoolName(name: string, exceptSchoolId?: string): void {
+  const normalized = normalizeSchoolName(name)
   if (
     mockSchools.some(
-      (school) => school.schoolName.trim().toLowerCase() === normalized,
+      (school) =>
+        school.schoolId !== exceptSchoolId &&
+        normalizeSchoolName(school.schoolName) === normalized,
     )
   ) {
     throw new MockSchoolError(
@@ -424,6 +430,10 @@ export function createMockSchool(input: SchoolInput): void {
       "같은 이름의 학교가 있어요. 기존 학교를 선택해주세요.",
     )
   }
+}
+
+export function createMockSchool(input: SchoolInput): void {
+  assertUniqueSchoolName(input.schoolName)
   // 거절할 등록에는 로고 URL을 만들지 않도록 이름을 먼저 검사한다
   const fields = toMockFields(input)
   createdCount += 1
@@ -443,6 +453,8 @@ export function createMockSchool(input: SchoolInput): void {
 
 export function updateMockSchool(schoolId: string, input: SchoolInput): void {
   const existing = getMockSchool(schoolId)
+  // 거절할 수정에는 로고 URL을 만들지 않도록 이름을 먼저 검사한다
+  assertUniqueSchoolName(input.schoolName, schoolId)
   const fields = toMockFields(input)
   if (fields.logoUrl !== existing.logoUrl) releaseMockLogoUrl(existing.logoUrl)
   mockSchools = mockSchools.map((school) =>
