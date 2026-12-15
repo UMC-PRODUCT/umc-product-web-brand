@@ -325,6 +325,46 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
   })
 })
 
+describe("지부 관리 화면 - 삭제 토스트 되돌리기", () => {
+  it("삭제를 저장한 뒤 되돌리면 새 지부로 복원해 삭제된 지부 ID를 저장 요청에 다시 넣지 않는다", async () => {
+    const saveSpy = vi.spyOn(chapterApi, "save")
+    await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+
+    fireEvent.click(await screen.findByRole("button", { name: "수달 삭제" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제하기" }))
+    const deletedToast = (
+      await screen.findByText(CHAPTER_DELETED_MESSAGE, {
+        selector: ".umc-toast__message",
+      })
+    ).closest<HTMLElement>(".umc-toast")
+    if (!deletedToast) throw new Error("삭제 토스트가 없습니다")
+
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled(),
+    )
+    const deletedChapterId = saveSpy.mock.calls[0]?.[2].deletedChapterIds[0]
+    expect(deletedChapterId).toBeDefined()
+
+    fireEvent.click(within(deletedToast).getByText("되돌리기"))
+    await waitFor(() =>
+      expect(screen.getAllByLabelText("지부명")).toHaveLength(5),
+    )
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2))
+    const secondInput = saveSpy.mock.calls[1]?.[2]
+    expect(
+      secondInput?.chapters.map((chapter) => chapter.chapterId),
+    ).not.toContain(deletedChapterId)
+    expect(secondInput?.chapters).toContainEqual(
+      expect.objectContaining({ chapterId: null, chapterName: "수달" }),
+    )
+  })
+})
+
 describe("지부 관리 화면 - 저장 응답을 기다리는 동안", () => {
   // 저장 요청을 붙잡아 두었다가 release()를 부르면 mock 저장을 그대로 진행한다
   function holdNextSave() {

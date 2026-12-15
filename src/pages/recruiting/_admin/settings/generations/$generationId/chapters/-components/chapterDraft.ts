@@ -15,6 +15,9 @@ export interface DraftChapter {
 export interface RemovedChapterSnapshot {
   chapter: DraftChapter
   index: number
+  // 삭제할 때의 편집 기준(state.saved). saved 배열은 서버 배정을 반영할 때만 새로 만들어지므로
+  // 되돌릴 때 이 값이 다르면 그사이 저장이나 재조회로 기준이 바뀐 것이다
+  savedBase: readonly DraftChapter[]
 }
 
 export interface ChapterDraftState {
@@ -174,16 +177,39 @@ export function removeChapter(
     removed: {
       chapter: cloneDraftChapter(target),
       index,
+      savedBase: state.saved,
     },
   }
+}
+
+// 편집 기준이 바뀐 뒤 되돌린 지부에 붙이는 key. 같은 스냅샷을 다시 되돌려도 같은 key라 중복되지 않는다
+function toRestoredChapterKey(key: string): string {
+  return `restored-chapter-${key}`
 }
 
 export function restoreChapter(
   state: ChapterDraftState,
   snapshot: RemovedChapterSnapshot,
 ): ChapterDraftState {
-  // 이미 같은 key가 복원되어 있으면 중복 삽입하지 않는다
-  if (state.draft.some((chapter) => chapter.key === snapshot.chapter.key)) {
+  // 저장 전에 되돌리면 서버 지부 ID를 그대로 살린다. 삭제를 저장했거나 최신 배정을 다시 받은 뒤라면
+  // 그 ID는 서버에서 이미 지워졌을 수 있어 이름과 학교만 가진 새 지부로 되돌린다
+  const isSameBase = snapshot.savedBase === state.saved
+  const restoredChapter: DraftChapter = isSameBase
+    ? cloneDraftChapter(snapshot.chapter)
+    : {
+        ...cloneDraftChapter(snapshot.chapter),
+        key: toRestoredChapterKey(snapshot.chapter.key),
+        chapterId: null,
+      }
+
+  // 이미 같은 key가 있으면(같은 스냅샷을 다시 되돌렸거나 재조회한 배정에 그 지부가 남아 있으면) 넣지 않는다
+  if (
+    state.draft.some(
+      (chapter) =>
+        chapter.key === snapshot.chapter.key ||
+        chapter.key === restoredChapter.key,
+    )
+  ) {
     return state
   }
 
@@ -201,7 +227,7 @@ export function restoreChapter(
   const insertIndex = Math.min(Math.max(0, snapshot.index), cleanedDraft.length)
   const nextDraft = [
     ...cleanedDraft.slice(0, insertIndex),
-    cloneDraftChapter(snapshot.chapter),
+    restoredChapter,
     ...cleanedDraft.slice(insertIndex),
   ]
 

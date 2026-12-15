@@ -272,4 +272,42 @@ describe("chapterDraft", () => {
       deletedChapterIds: ["2"],
     })
   })
+
+  it("저장으로 편집 기준이 바뀐 뒤 되돌리면 지운 지부를 새 지부로 복원해 삭제된 ID를 다시 보내지 않는다", () => {
+    const initial = createChapterDraftState(INITIAL_CHAPTERS, VALID_IDS)
+    const { state: afterRemove, removed } = removeChapter(initial, "2")
+    if (!removed) throw new Error("삭제 스냅샷이 없습니다")
+    // 지부 2를 지운 저장 결과
+    const saved = syncSavedChapters(
+      afterRemove,
+      {
+        revision: "rev-2",
+        chapters: [
+          { chapterId: "1", chapterName: "수달", schoolIds: ["101", "102"] },
+        ],
+      },
+      VALID_IDS,
+    )
+
+    const restored = restoreChapter(saved, removed)
+
+    expect(restored.draft).toHaveLength(2)
+    const restoredChapter = restored.draft[1]
+    expect(restoredChapter).toMatchObject({
+      chapterId: null,
+      chapterName: "아홀로틀",
+      schoolIds: ["201"],
+    })
+    expect(restoredChapter?.key).not.toBe("2")
+    expect(isDirty(restored)).toBe(true)
+    const input = toChapterSaveInput(restored, VALID_IDS)
+    expect(input.chapters.map((chapter) => chapter.chapterId)).toEqual([
+      "1",
+      null,
+    ])
+    expect(input.deletedChapterIds).toEqual([])
+
+    // 같은 스냅샷을 두 번 되돌려도 새 지부가 두 번 생기지 않는다
+    expect(restoreChapter(restored, removed).draft).toHaveLength(2)
+  })
 })
