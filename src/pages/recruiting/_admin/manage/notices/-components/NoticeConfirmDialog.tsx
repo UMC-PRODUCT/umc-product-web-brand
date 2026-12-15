@@ -55,7 +55,7 @@ export function NoticeConfirmDialog({
 
   return (
     <Dialog
-      cancelLabel="돌아가기"
+      cancelLabel="취소"
       color="error"
       confirmLabel={copy.confirmLabel}
       description={copy.description}

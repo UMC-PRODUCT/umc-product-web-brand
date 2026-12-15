@@ -463,7 +463,7 @@ describe("모집 목록 보기 화면 관리 메뉴", () => {
     expectDoneToastWithoutUndo(message)
   })
 
-  it("돌아가기를 누르면 아무 요청도 보내지 않는다", async () => {
+  it("취소를 누르면 아무 요청도 보내지 않는다", async () => {
     givenChapters()
     await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
 
@@ -471,7 +471,7 @@ describe("모집 목록 보기 화면 관리 메뉴", () => {
     openNoticeMenu("숙명여자대학교")
     fireEvent.click(await screen.findByRole("menuitem", { name: "삭제" }))
     const dialog = await screen.findByRole("alertdialog")
-    fireEvent.click(within(dialog).getByRole("button", { name: "돌아가기" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소" }))
 
     await waitFor(() =>
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
