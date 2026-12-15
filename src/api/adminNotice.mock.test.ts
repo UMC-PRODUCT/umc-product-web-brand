@@ -39,37 +39,30 @@ describe("admin notice mock", () => {
     expect(() => createMockAdminNoticeDetail("999")).toThrow()
   })
 
-  it("마감한 공고를 되돌리면 모집 중으로 돌아온다", () => {
+  it("마감한 공고는 마감 상태가 된다", () => {
     const store = createMockAdminNoticeStore()
 
     store.close("101")
-    expect(findNotice(store, "101")?.status).toBe("CLOSED")
 
-    store.reopen("101")
-    expect(findNotice(store, "101")?.status).toBe("OPEN")
+    expect(findNotice(store, "101")?.status).toBe("CLOSED")
   })
 
-  it("삭제한 공고를 되돌리면 같은 지부의 같은 자리로 돌아온다", () => {
+  it("삭제한 공고는 목록에서 빠지고 나머지 순서는 그대로다", () => {
     const store = createMockAdminNoticeStore()
-    const before = store.getChapters()
+    const remainingIds = store
+      .getChapters()
+      .flatMap(({ notices }) => notices)
+      .map(({ noticeId }) => noticeId)
+      .filter((noticeId) => noticeId !== "102")
 
     store.remove("102")
-    expect(findNotice(store, "102")).toBeUndefined()
 
-    store.restore("102")
-    expect(store.getChapters()).toEqual(before)
-  })
-
-  it("여러 공고를 삭제한 뒤 어떤 순서로 되돌려도 원래 순서로 돌아온다", () => {
-    const store = createMockAdminNoticeStore()
-    const before = store.getChapters()
-
-    store.remove("205")
-    store.remove("201")
-    store.restore("205")
-    store.restore("201")
-
-    expect(store.getChapters()).toEqual(before)
+    expect(
+      store
+        .getChapters()
+        .flatMap(({ notices }) => notices)
+        .map(({ noticeId }) => noticeId),
+    ).toEqual(remainingIds)
   })
 
   it("받은 목록을 바꿔도 저장된 공고는 그대로다", () => {
@@ -80,11 +73,10 @@ describe("admin notice mock", () => {
     expect(findNotice(store, "101")).toBeDefined()
   })
 
-  it("없는 공고는 마감, 삭제, 복구하지 않는다", () => {
+  it("없는 공고는 마감, 삭제하지 않는다", () => {
     const store = createMockAdminNoticeStore()
 
     expect(() => store.close("999")).toThrow()
     expect(() => store.remove("999")).toThrow()
-    expect(() => store.restore("101")).toThrow()
   })
 })

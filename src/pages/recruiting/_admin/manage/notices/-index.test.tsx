@@ -49,9 +49,7 @@ vi.mock("@/api/adminNotice.api", () => ({
     getNoticeChapters: vi.fn(),
     getNotice: vi.fn(),
     closeNotice: vi.fn(),
-    reopenNotice: vi.fn(),
     deleteNotice: vi.fn(),
-    restoreNotice: vi.fn(),
   },
 }))
 
@@ -59,9 +57,7 @@ const mockedGetMe = vi.mocked(memberApi.getMe)
 const mockedGetNoticeChapters = vi.mocked(adminNoticeApi.getNoticeChapters)
 const mockedGetNotice = vi.mocked(adminNoticeApi.getNotice)
 const mockedCloseNotice = vi.mocked(adminNoticeApi.closeNotice)
-const mockedReopenNotice = vi.mocked(adminNoticeApi.reopenNotice)
 const mockedDeleteNotice = vi.mocked(adminNoticeApi.deleteNotice)
-const mockedRestoreNotice = vi.mocked(adminNoticeApi.restoreNotice)
 
 const NOTICES_PATH = "/recruiting/manage/notices"
 const HQ_LEAD: Viewer = { assignments: [{ role: "HQ_LEAD" }] }
@@ -181,9 +177,7 @@ afterEach(() => {
     mockedGetNoticeChapters,
     mockedGetNotice,
     mockedCloseNotice,
-    mockedReopenNotice,
     mockedDeleteNotice,
-    mockedRestoreNotice,
   ]) {
     mocked.mockReset()
   }
@@ -357,10 +351,14 @@ function openNoticeMenu(schoolName: string) {
   )
 }
 
-function clickToastUndo(message: HTMLElement) {
+function expectDoneToastWithoutUndo(message: HTMLElement) {
   const toast = message.closest<HTMLElement>(".umc-toast")
   expect(toast).toHaveAttribute("data-color", "error")
-  fireEvent.click(within(toast as HTMLElement).getByText("되돌리기"))
+  expect(toast?.querySelector(".umc-toast__action")).toBeNull()
+  expect(toast?.querySelector(".umc-toast__close")).toHaveAttribute(
+    "aria-label",
+    "닫기",
+  )
 }
 
 function noticeMenuButtons() {
@@ -417,10 +415,9 @@ describe("모집 목록 보기 화면 관리 메뉴", () => {
     )
   })
 
-  it("모집 마감을 확인하면 마감 요청 뒤 토스트를 띄우고 되돌리기를 누르면 마감을 취소한다", async () => {
+  it("모집 마감을 확인하면 마감 요청 뒤 목록을 다시 받고 되돌리기 없는 토스트를 띄운다", async () => {
     givenChapters()
     mockedCloseNotice.mockResolvedValue()
-    mockedReopenNotice.mockResolvedValue()
     await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
 
     await screen.findByRole("region", { name: "수달" })
@@ -440,19 +437,12 @@ describe("모집 목록 보기 화면 관리 메뉴", () => {
     await waitFor(() =>
       expect(mockedGetNoticeChapters).toHaveBeenCalledTimes(2),
     )
-
-    clickToastUndo(message)
-
-    await waitFor(() => expect(mockedReopenNotice).toHaveBeenCalledWith("102"))
-    await waitFor(() =>
-      expect(mockedGetNoticeChapters).toHaveBeenCalledTimes(3),
-    )
+    expectDoneToastWithoutUndo(message)
   })
 
-  it("삭제를 확인하면 삭제 요청 뒤 토스트를 띄우고 되돌리기를 누르면 복구한다", async () => {
+  it("삭제를 확인하면 삭제 요청 뒤 목록을 다시 받고 되돌리기 없는 토스트를 띄운다", async () => {
     givenChapters()
     mockedDeleteNotice.mockResolvedValue()
-    mockedRestoreNotice.mockResolvedValue()
     await renderAt(NOTICES_PATH, SCHOOL_ADMIN)
 
     await screen.findByRole("region", { name: "수달" })
@@ -467,10 +457,10 @@ describe("모집 목록 보기 화면 관리 메뉴", () => {
       selector: ".umc-toast__message",
     })
     expect(mockedDeleteNotice).toHaveBeenCalledWith("102")
-
-    clickToastUndo(message)
-
-    await waitFor(() => expect(mockedRestoreNotice).toHaveBeenCalledWith("102"))
+    await waitFor(() =>
+      expect(mockedGetNoticeChapters).toHaveBeenCalledTimes(2),
+    )
+    expectDoneToastWithoutUndo(message)
   })
 
   it("돌아가기를 누르면 아무 요청도 보내지 않는다", async () => {
@@ -489,7 +479,7 @@ describe("모집 목록 보기 화면 관리 메뉴", () => {
     expect(mockedDeleteNotice).not.toHaveBeenCalled()
   })
 
-  it("마감에 실패하면 서버 문구를 토스트로 보여 주고 되돌리기는 없다", async () => {
+  it("마감에 실패하면 서버 문구를 토스트로 보여 준다", async () => {
     givenChapters()
     mockedCloseNotice.mockRejectedValue(
       serverError(409, "이미 마감된 공고예요."),

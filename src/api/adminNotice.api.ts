@@ -19,12 +19,6 @@ export const adminNoticeApi = {
   closeNotice: async (noticeId: string): Promise<void> =>
     mockNoticeStore.close(noticeId),
 
-  reopenNotice: async (noticeId: string): Promise<void> =>
-    mockNoticeStore.reopen(noticeId),
-
   deleteNotice: async (noticeId: string): Promise<void> =>
     mockNoticeStore.remove(noticeId),
-
-  restoreNotice: async (noticeId: string): Promise<void> =>
-    mockNoticeStore.restore(noticeId),
 }

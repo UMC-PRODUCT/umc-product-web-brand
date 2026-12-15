@@ -194,25 +194,8 @@ export function createMockAdminNoticeDetail(
   }
 }
 
-interface RemovedNotice {
-  chapterId: string
-  notice: AdminNoticeSummary
-}
-
-function rankNoticesByInitialOrder(chapters: AdminNoticeChapter[]) {
-  return new Map(
-    chapters
-      .flatMap(({ notices }) => notices)
-      .map(({ noticeId }, rank) => [noticeId, rank]),
-  )
-}
-
 export function createMockAdminNoticeStore() {
   let chapters = createMockAdminNoticeChapters()
-  const removedNotices = new Map<string, RemovedNotice>()
-  const initialRank = rankNoticesByInitialOrder(chapters)
-  const rankOf = (noticeId: string) =>
-    initialRank.get(noticeId) ?? Number.POSITIVE_INFINITY
 
   const assertNoticeExists = (noticeId: string) => {
     const exists = chapters.some(({ notices }) =>
@@ -236,40 +219,14 @@ export function createMockAdminNoticeStore() {
 
     close: (noticeId: string) => setStatus(noticeId, "CLOSED"),
 
-    reopen: (noticeId: string) => setStatus(noticeId, "OPEN"),
-
     remove: (noticeId: string) => {
       assertNoticeExists(noticeId)
-      chapters = chapters.map((chapter) => {
-        const index = chapter.notices.findIndex(
-          (notice) => notice.noticeId === noticeId,
-        )
-        const notice = chapter.notices[index]
-        if (!notice) return chapter
-        removedNotices.set(noticeId, { chapterId: chapter.chapterId, notice })
-        return {
-          ...chapter,
-          notices: chapter.notices.filter((_, i) => i !== index),
-        }
-      })
-    },
-
-    restore: (noticeId: string) => {
-      const removed = removedNotices.get(noticeId)
-      if (!removed) throw new Error(MOCK_NOTICE_NOT_FOUND_MESSAGE)
-      removedNotices.delete(noticeId)
-      const restoredRank = rankOf(noticeId)
-      chapters = chapters.map((chapter) => {
-        if (chapter.chapterId !== removed.chapterId) return chapter
-        const nextIndex = chapter.notices.findIndex(
-          (notice) => rankOf(notice.noticeId) > restoredRank,
-        )
-        const insertAt = nextIndex === -1 ? chapter.notices.length : nextIndex
-        return {
-          ...chapter,
-          notices: chapter.notices.toSpliced(insertAt, 0, removed.notice),
-        }
-      })
+      chapters = chapters.map((chapter) => ({
+        ...chapter,
+        notices: chapter.notices.filter(
+          (notice) => notice.noticeId !== noticeId,
+        ),
+      }))
     },
   }
 }
