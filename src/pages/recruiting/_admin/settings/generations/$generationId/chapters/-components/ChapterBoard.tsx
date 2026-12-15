@@ -20,7 +20,7 @@ import {
   ChapterCard,
   getAccessibleChapterName,
 } from "./ChapterCard"
-import { type DraftChapter, type RemovedChapterSnapshot } from "./chapterDraft"
+import { type DraftChapter } from "./chapterDraft"
 import { SchoolChipOverlay, type SchoolDragData } from "./SchoolChip"
 import { POOL_DROP_ID, SchoolPoolPanel } from "./SchoolPoolPanel"
 
@@ -92,8 +92,8 @@ interface ChapterBoardProps {
   onRenameChapter: (key: string, name: string) => void
   onMoveSchool: (schoolId: string, toKey: string | null) => void
   onResetChapter: (key: string) => void
-  onRemoveChapter: (key: string) => RemovedChapterSnapshot | null
-  onRestoreChapter: (snapshot: RemovedChapterSnapshot) => void
+  // 실제로 지웠으면 true. 저장 중처럼 지우지 못했으면 삭제 토스트를 띄우지 않는다
+  onRemoveChapter: (key: string) => boolean
 }
 
 export function ChapterBoard({
@@ -110,7 +110,6 @@ export function ChapterBoard({
   onMoveSchool,
   onResetChapter,
   onRemoveChapter,
-  onRestoreChapter,
 }: ChapterBoardProps) {
   const toast = useToast()
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -176,20 +175,17 @@ export function ChapterBoard({
 
   const handleConfirmDelete = () => {
     if (!deletingChapterKey) return
-    const snapshot = onRemoveChapter(deletingChapterKey)
+    const removed = onRemoveChapter(deletingChapterKey)
     setDeletingChapterKey(null)
-    if (!snapshot) return
+    if (!removed) return
 
-    // Figma 1714:354829 지부 삭제 토스트: Type=Error, 채운 체크 아이콘, "되돌리기" 버튼
+    // Figma 1714:354829 지부 삭제 토스트: Type=Error, 채운 체크 아이콘.
+    // 시안의 "되돌리기" 버튼은 기획 결정으로 두지 않는다 (확인 모달: 삭제한 지부는 되돌릴 수 없어요.)
     toast.show({
       message: CHAPTER_DELETED_MESSAGE,
       color: "error",
       icon: <CheckCircleIcon weight="fill" />,
       width: CHAPTER_TOAST_WIDTH,
-      action: {
-        label: "되돌리기",
-        onClick: () => onRestoreChapter(snapshot),
-      },
     })
   }
 

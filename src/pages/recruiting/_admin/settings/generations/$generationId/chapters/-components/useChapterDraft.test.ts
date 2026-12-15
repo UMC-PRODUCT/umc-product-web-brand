@@ -27,13 +27,13 @@ function renderDraft(locked: boolean) {
 }
 
 describe("useChapterDraft 저장 중 잠금", () => {
-  it("잠긴 동안에는 지부 추가·이름 변경·학교 이동·삭제·되돌리기·초기화가 상태를 바꾸지 않는다", () => {
+  it("잠긴 동안에는 지부 추가·이름 변경·학교 이동·삭제·초기화가 상태를 바꾸지 않는다", () => {
     const { result, rerender } = renderDraft(false)
-    let snapshot: ReturnType<typeof result.current.removeChapter> = null
+    let removed = false
     act(() => {
-      snapshot = result.current.removeChapter("2")
+      removed = result.current.removeChapter("2")
     })
-    expect(snapshot).not.toBeNull()
+    expect(removed).toBe(true)
     const beforeLock = result.current.chapters
 
     rerender({ locked: true })
@@ -41,13 +41,23 @@ describe("useChapterDraft 저장 중 잠금", () => {
       expect(result.current.addChapter()).toBeNull()
       result.current.renameChapter("1", "바뀐 이름")
       result.current.moveSchool("102", "1")
-      expect(result.current.removeChapter("1")).toBeNull()
-      if (snapshot) result.current.restoreChapter(snapshot)
+      expect(result.current.removeChapter("1")).toBe(false)
       result.current.resetChapter("1")
       result.current.resetAll()
     })
 
     expect(result.current.chapters).toEqual(beforeLock)
+  })
+
+  it("없는 지부를 지우면 false를 돌려주고 상태를 바꾸지 않는다", () => {
+    const { result } = renderDraft(false)
+    const before = result.current.chapters
+
+    act(() => {
+      expect(result.current.removeChapter("없는 지부")).toBe(false)
+    })
+
+    expect(result.current.chapters).toBe(before)
   })
 
   it("잠긴 동안에도 저장 결과는 편집 기준과 화면에 반영한다", () => {

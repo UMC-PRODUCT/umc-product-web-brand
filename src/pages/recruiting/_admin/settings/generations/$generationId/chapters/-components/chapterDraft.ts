@@ -12,14 +12,6 @@ export interface DraftChapter {
   schoolIds: string[]
 }
 
-export interface RemovedChapterSnapshot {
-  chapter: DraftChapter
-  index: number
-  // 삭제할 때의 편집 기준(state.saved). saved 배열은 서버 배정을 반영할 때만 새로 만들어지므로
-  // 되돌릴 때 이 값이 다르면 그사이 저장이나 재조회로 기준이 바뀐 것이다
-  savedBase: readonly DraftChapter[]
-}
-
 export interface ChapterDraftState {
   // 마지막으로 받은 배정의 편집 버전. 저장할 때 그대로 보낸다
   revision: string
@@ -164,74 +156,12 @@ export function moveSchool(
 export function removeChapter(
   state: ChapterDraftState,
   key: string,
-): { state: ChapterDraftState; removed: RemovedChapterSnapshot | null } {
-  const index = state.draft.findIndex((chapter) => chapter.key === key)
-  if (index === -1) return { state, removed: null }
-
-  const target = state.draft[index]
-  if (!target) return { state, removed: null }
-
-  const nextDraft = state.draft.filter((chapter) => chapter.key !== key)
-  return {
-    state: { ...state, draft: nextDraft },
-    removed: {
-      chapter: cloneDraftChapter(target),
-      index,
-      savedBase: state.saved,
-    },
-  }
-}
-
-// 편집 기준이 바뀐 뒤 되돌린 지부에 붙이는 key. 같은 스냅샷을 다시 되돌려도 같은 key라 중복되지 않는다
-function toRestoredChapterKey(key: string): string {
-  return `restored-chapter-${key}`
-}
-
-export function restoreChapter(
-  state: ChapterDraftState,
-  snapshot: RemovedChapterSnapshot,
 ): ChapterDraftState {
-  // 저장 전에 되돌리면 서버 지부 ID를 그대로 살린다. 삭제를 저장했거나 최신 배정을 다시 받은 뒤라면
-  // 그 ID는 서버에서 이미 지워졌을 수 있어 이름과 학교만 가진 새 지부로 되돌린다
-  const isSameBase = snapshot.savedBase === state.saved
-  const restoredChapter: DraftChapter = isSameBase
-    ? cloneDraftChapter(snapshot.chapter)
-    : {
-        ...cloneDraftChapter(snapshot.chapter),
-        key: toRestoredChapterKey(snapshot.chapter.key),
-        chapterId: null,
-      }
-
-  // 이미 같은 key가 있으면(같은 스냅샷을 다시 되돌렸거나 재조회한 배정에 그 지부가 남아 있으면) 넣지 않는다
-  if (
-    state.draft.some(
-      (chapter) =>
-        chapter.key === snapshot.chapter.key ||
-        chapter.key === restoredChapter.key,
-    )
-  ) {
-    return state
+  if (!state.draft.some((chapter) => chapter.key === key)) return state
+  return {
+    ...state,
+    draft: state.draft.filter((chapter) => chapter.key !== key),
   }
-
-  const restoredSchoolIds = new Set(snapshot.chapter.schoolIds)
-  // 삭제 뒤 다른 지부로 옮겨진 학교가 있다면 원래 지부 복원 시 중복 배정이 생기지 않게 뺀다
-  const cleanedDraft = state.draft.map((chapter) => {
-    const filtered = chapter.schoolIds.filter(
-      (id) => !restoredSchoolIds.has(id),
-    )
-    return filtered.length === chapter.schoolIds.length
-      ? chapter
-      : { ...chapter, schoolIds: filtered }
-  })
-
-  const insertIndex = Math.min(Math.max(0, snapshot.index), cleanedDraft.length)
-  const nextDraft = [
-    ...cleanedDraft.slice(0, insertIndex),
-    restoredChapter,
-    ...cleanedDraft.slice(insertIndex),
-  ]
-
-  return { ...state, draft: nextDraft }
 }
 
 // 카드별 초기화: 저장된 지부는 마지막 저장 상태로 되돌리고(다른 카드로 간 원래 학교도 회수), 새 카드는 이름과 학교를 비운다

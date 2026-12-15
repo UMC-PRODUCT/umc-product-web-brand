@@ -173,7 +173,7 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     expect(saveSpy).not.toHaveBeenCalled()
   })
 
-  it("지부를 삭제하면 확인 모달을 거쳐 카드가 빠지고 토스트 되돌리기로 복원된다", async () => {
+  it("지부를 삭제하면 확인 모달을 거쳐 카드가 빠지고 되돌리기 없는 삭제 토스트를 띄운다", async () => {
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
 
     const deleteButton = await screen.findByRole("button", {
@@ -205,13 +205,9 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
     const deletedToast = deletedMessage.closest<HTMLElement>(".umc-toast")
     expect(deletedToast).toHaveAttribute("data-color", "error")
     if (!deletedToast) return
-    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 버튼을 찾는다
-    fireEvent.click(within(deletedToast).getByText("되돌리기"))
-
-    await waitFor(() => {
-      expect(screen.getAllByLabelText("지부명")).toHaveLength(5)
-    })
-    expect(screen.getAllByLabelText("지부명")[0]).toHaveValue("수달")
+    // error 토스트는 우선순위가 높아(assertive) 접근성 트리 조회 대신 토스트 안에서 찾는다
+    expect(within(deletedToast).queryByText("되돌리기")).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText("지부명")).toHaveLength(4)
   })
 
   it("카드별 초기화와 헤더 초기화가 변경된 지부를 마지막 저장 상태로 되돌린다", async () => {
@@ -367,8 +363,8 @@ describe("지부 관리 화면 - 다시 들어왔을 때", () => {
   })
 })
 
-describe("지부 관리 화면 - 삭제 토스트 되돌리기", () => {
-  it("삭제를 저장한 뒤 되돌리면 새 지부로 복원해 삭제된 지부 ID를 저장 요청에 다시 넣지 않는다", async () => {
+describe("지부 관리 화면 - 지부 삭제 저장", () => {
+  it("삭제한 지부를 저장하면 그 지부 ID를 삭제 목록에 담아 보내고 토스트에는 되돌리기가 없다", async () => {
     const saveSpy = vi.spyOn(chapterApi, "save")
     await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
 
@@ -381,28 +377,14 @@ describe("지부 관리 화면 - 삭제 토스트 되돌리기", () => {
       })
     ).closest<HTMLElement>(".umc-toast")
     if (!deletedToast) throw new Error("삭제 토스트가 없습니다")
+    expect(within(deletedToast).queryByText("되돌리기")).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
     await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled(),
-    )
-    const deletedChapterId = saveSpy.mock.calls[0]?.[2].deletedChapterIds[0]
-    expect(deletedChapterId).toBeDefined()
-
-    fireEvent.click(within(deletedToast).getByText("되돌리기"))
-    await waitFor(() =>
-      expect(screen.getAllByLabelText("지부명")).toHaveLength(5),
-    )
-    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
-
-    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2))
-    const secondInput = saveSpy.mock.calls[1]?.[2]
-    expect(
-      secondInput?.chapters.map((chapter) => chapter.chapterId),
-    ).not.toContain(deletedChapterId)
-    expect(secondInput?.chapters).toContainEqual(
-      expect.objectContaining({ chapterId: null, chapterName: "수달" }),
+    const input = saveSpy.mock.calls[0]?.[2]
+    expect(input?.deletedChapterIds).toHaveLength(1)
+    expect(input?.chapters.map((chapter) => chapter.chapterName)).not.toContain(
+      "수달",
     )
   })
 })

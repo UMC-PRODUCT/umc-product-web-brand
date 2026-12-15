@@ -73,7 +73,6 @@ function ChaptersPage() {
     renameChapter,
     moveSchool,
     removeChapter,
-    restoreChapter,
     resetChapter,
     resetAll,
     commitSaved,
@@ -216,7 +215,6 @@ function ChaptersPage() {
           onRemoveChapter={removeChapter}
           onRenameChapter={renameChapter}
           onResetChapter={resetChapter}
-          onRestoreChapter={restoreChapter}
           schools={assignmentsResult.data?.schools ?? []}
           unassignedSchools={unassignedSchools}
         />

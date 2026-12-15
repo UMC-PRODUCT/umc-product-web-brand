@@ -12,12 +12,10 @@ import {
   isDirty,
   moveSchool,
   partitionSchools,
-  type RemovedChapterSnapshot,
   removeChapter,
   renameChapter,
   resetAll,
   resetChapter,
-  restoreChapter,
   syncSavedChapters,
   toChapterSaveInput,
 } from "./chapterDraft"
@@ -59,7 +57,7 @@ export function useChapterDraft(
   const [state, setState] = useState<ChapterDraftState>(() =>
     createChapterDraftState(assignments ?? EMPTY_ASSIGNMENTS, validSchoolIds),
   )
-  // React 19에서 setState updater는 렌더 시점으로 지연될 수 있으므로, 동기 반환값(addedKey, removed snapshot) 계산에 최신 상태를 참조한다
+  // React 19에서 setState updater는 렌더 시점으로 지연될 수 있으므로, 동기 반환값(addedKey, 삭제 여부) 계산에 최신 상태를 참조한다
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -123,23 +121,15 @@ export function useChapterDraft(
     [updateDraft],
   )
 
-  const handleRemoveChapter = useCallback(
-    (key: string): RemovedChapterSnapshot | null => {
-      if (lockedRef.current) return null
-      const result = removeChapter(stateRef.current, key)
-      stateRef.current = result.state
-      setState(result.state)
-      return result.removed
-    },
-    [],
-  )
-
-  const handleRestoreChapter = useCallback(
-    (snapshot: RemovedChapterSnapshot) => {
-      updateDraft((current) => restoreChapter(current, snapshot))
-    },
-    [updateDraft],
-  )
+  // 실제로 지웠는지 돌려준다. 잠겨 있거나 없는 지부면 false
+  const handleRemoveChapter = useCallback((key: string): boolean => {
+    if (lockedRef.current) return false
+    const next = removeChapter(stateRef.current, key)
+    if (next === stateRef.current) return false
+    stateRef.current = next
+    setState(next)
+    return true
+  }, [])
 
   const handleResetChapter = useCallback(
     (key: string) => {
@@ -199,7 +189,6 @@ export function useChapterDraft(
     renameChapter: handleRenameChapter,
     moveSchool: handleMoveSchool,
     removeChapter: handleRemoveChapter,
-    restoreChapter: handleRestoreChapter,
     resetChapter: handleResetChapter,
     resetAll: handleResetAll,
     commitSaved,
