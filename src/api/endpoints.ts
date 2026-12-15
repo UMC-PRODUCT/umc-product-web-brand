@@ -4,8 +4,8 @@
 const gisuPath = "/recruiting/admin/gisus"
 const quotasPath = (gisuId: string) =>
   `/recruiting/admin/gisus/${gisuId}/quotas`
-const curriculumsPath = (gisuId: string) =>
-  `/recruiting/admin/gisus/${gisuId}/curriculums`
+const partCurriculumsPath = (gisuId: string, partId: string) =>
+  `/recruiting/admin/gisus/${gisuId}/activity-parts/${partId}/curriculums`
 const schoolsPath = (gisuId: string) =>
   `/recruiting/admin/gisus/${gisuId}/schools`
 const chapterAssignmentsPath = (gisuId: string) =>
@@ -32,9 +32,9 @@ export const ENDPOINTS = {
       `/recruiting/admin/gisus/${gisuId}/quota-previews`,
   },
   curriculum: {
-    list: curriculumsPath,
-    detail: (gisuId: string, curriculumId: string) =>
-      `${curriculumsPath(gisuId)}/${curriculumId}`,
+    part: partCurriculumsPath,
+    publish: (gisuId: string, partId: string) =>
+      `${partCurriculumsPath(gisuId, partId)}/publish`,
   },
   school: {
     list: schoolsPath,

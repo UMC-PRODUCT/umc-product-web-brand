@@ -50,7 +50,7 @@ export function CurriculumCard({ order, curriculum }: CurriculumCardProps) {
           <ol className="flex flex-col gap-3">
             {curriculum.workbooks.map((workbook, index) => (
               <li key={workbook.id}>
-                <WorkbookItem order={index + 1} workbook={workbook} />
+                <WorkbookItem order={index} workbook={workbook} />
               </li>
             ))}
           </ol>

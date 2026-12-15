@@ -1,11 +1,14 @@
 import { api } from "./client"
 import {
-  createMockCurriculumDetail,
-  createMockCurriculumList,
+  getMockPartCurriculum,
+  publishMockPartCurriculum,
+  replaceMockPartCurriculum,
 } from "./curriculum.mock"
 import {
-  type CurriculumDetailResponse,
-  type CurriculumSummaryResponse,
+  type ActivityPartCurriculumPublicationResponse,
+  type ActivityPartCurriculumResponse,
+  type PublishActivityPartCurriculumRequest,
+  type ReplaceActivityPartCurriculumRequest,
 } from "./curriculum.types"
 import { ENDPOINTS } from "./endpoints"
 import { type ApiResponse } from "./response"
@@ -15,28 +18,49 @@ function roleParams(challengerRoleId: string | null) {
 }
 
 export const curriculumApi = {
-  getCurriculums: async (
+  getPartCurriculum: async (
     gisuId: string,
     challengerRoleId: string | null,
-  ): Promise<CurriculumSummaryResponse[]> => {
+    partId: string,
+  ): Promise<ActivityPartCurriculumResponse> => {
     if (import.meta.env.VITE_API_MOCK === "true")
-      return createMockCurriculumList()
-    const { data } = await api.get<ApiResponse<CurriculumSummaryResponse[]>>(
-      ENDPOINTS.curriculum.list(gisuId),
+      return getMockPartCurriculum(gisuId, partId)
+    const { data } = await api.get<ApiResponse<ActivityPartCurriculumResponse>>(
+      ENDPOINTS.curriculum.part(gisuId, partId),
       roleParams(challengerRoleId),
     )
     return data.result
   },
 
-  getCurriculum: async (
+  replacePartCurriculum: async (
     gisuId: string,
     challengerRoleId: string | null,
-    curriculumId: string,
-  ): Promise<CurriculumDetailResponse> => {
+    partId: string,
+    request: ReplaceActivityPartCurriculumRequest,
+  ): Promise<ActivityPartCurriculumResponse> => {
     if (import.meta.env.VITE_API_MOCK === "true")
-      return createMockCurriculumDetail(curriculumId)
-    const { data } = await api.get<ApiResponse<CurriculumDetailResponse>>(
-      ENDPOINTS.curriculum.detail(gisuId, curriculumId),
+      return replaceMockPartCurriculum(gisuId, partId, request)
+    const { data } = await api.put<ApiResponse<ActivityPartCurriculumResponse>>(
+      ENDPOINTS.curriculum.part(gisuId, partId),
+      request,
+      roleParams(challengerRoleId),
+    )
+    return data.result
+  },
+
+  publishPartCurriculum: async (
+    gisuId: string,
+    challengerRoleId: string | null,
+    partId: string,
+    request: PublishActivityPartCurriculumRequest,
+  ): Promise<ActivityPartCurriculumPublicationResponse> => {
+    if (import.meta.env.VITE_API_MOCK === "true")
+      return publishMockPartCurriculum(gisuId, partId, request)
+    const { data } = await api.post<
+      ApiResponse<ActivityPartCurriculumPublicationResponse>
+    >(
+      ENDPOINTS.curriculum.publish(gisuId, partId),
+      request,
       roleParams(challengerRoleId),
     )
     return data.result

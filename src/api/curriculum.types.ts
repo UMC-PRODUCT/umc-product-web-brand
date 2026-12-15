@@ -1,71 +1,62 @@
-export type ChallengerPart =
-  | "PLAN"
-  | "DESIGN"
-  | "WEB_PRODUCT_ENGINEER"
-  | "MOBILE_PRODUCT_ENGINEER"
-  | "WEB"
-  | "ANDROID"
-  | "IOS"
-  | "NODEJS"
-  | "SPRINGBOOT"
-  | "ADMIN"
-
-export type WorkbookType = "MAIN" | "EXTRA"
-
-export type WorkbookStatus = "DRAFT" | "READY" | "RELEASED"
-
-export type MissionType = "LINK" | "MEMO" | "PLAIN"
-
-export interface CurriculumWeekSummaryResponse {
-  weekId: string
-  weekNo: string
-  extra: boolean
-  title: string
-  workbookCount: string
-  missionCount: string
-}
-
-export interface CurriculumSummaryResponse {
-  curriculumId: string
-  part: ChallengerPart
-  title: string
-  workbookCount: string
-  missionCount: string
-  weeks: CurriculumWeekSummaryResponse[]
-}
-
-export interface CurriculumMissionResponse {
+export interface ActivityPartCurriculumMissionResponse {
   missionId: string
   title: string
-  description: string | null
-  missionType: MissionType | null
-  necessary: boolean
 }
 
-export interface CurriculumWorkbookResponse {
+export interface ActivityPartCurriculumWorkbookResponse {
   workbookId: string
   title: string
-  description: string | null
-  url: string | null
-  content: string | null
-  type: WorkbookType | null
-  status: WorkbookStatus | null
-  missions: CurriculumMissionResponse[]
+  missions: ActivityPartCurriculumMissionResponse[]
 }
 
-export interface CurriculumWeekResponse {
-  weekId: string
-  weekNo: string
-  extra: boolean
-  title: string
-  startAt: string
-  endAt: string
-  workbooks: CurriculumWorkbookResponse[]
-}
-
-export interface CurriculumDetailResponse {
+export interface ActivityPartCurriculumItemResponse {
   curriculumId: string
-  part: ChallengerPart
   title: string
-  weeks: CurriculumWeekResponse[]
+  workbookCount: number
+  missionCount: number
+  workbooks: ActivityPartCurriculumWorkbookResponse[]
+}
+
+export interface ActivityPartCurriculumPublicationResponse {
+  revision: string
+  updatedAt: string
+  requestedAt: string
+  effectiveAt: string
+}
+
+export interface ActivityPartCurriculumResponse {
+  partId: string
+  partName: string
+  revision: string
+  updatedAt: string | null
+  canEdit: boolean
+  currentPublication: ActivityPartCurriculumPublicationResponse | null
+  pendingPublication: ActivityPartCurriculumPublicationResponse | null
+  curriculums: ActivityPartCurriculumItemResponse[]
+}
+
+export interface ActivityPartCurriculumMissionRequest {
+  missionId: string | null
+  title: string
+}
+
+export interface ActivityPartCurriculumWorkbookRequest {
+  workbookId: string | null
+  title: string
+  missions: ActivityPartCurriculumMissionRequest[]
+}
+
+export interface ActivityPartCurriculumItemRequest {
+  curriculumId: string | null
+  title: string
+  workbooks: ActivityPartCurriculumWorkbookRequest[]
+}
+
+export interface ReplaceActivityPartCurriculumRequest {
+  revision: string
+  curriculums: ActivityPartCurriculumItemRequest[]
+}
+
+export interface PublishActivityPartCurriculumRequest {
+  revision: string
 }
