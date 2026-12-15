@@ -325,6 +325,48 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
   })
 })
 
+describe("지부 관리 화면 - 다시 들어왔을 때", () => {
+  it("다른 화면에 다녀온 사이 바뀐 지부명과 편집 버전을 편집 전 화면에 반영한다", async () => {
+    const router = await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+    expect((await screen.findAllByLabelText("지부명"))[0]).toHaveValue("수달")
+
+    // 다른 운영진이 그사이 지부명을 바꿨다
+    const originalList = chapterApi.list
+    vi.spyOn(chapterApi, "list").mockImplementation(async (...args) => {
+      const latest = await originalList(...args)
+      return {
+        ...latest,
+        revision: `${latest.revision}-next`,
+        chapters: latest.chapters.map((chapter) =>
+          chapter.chapterName === "수달"
+            ? { ...chapter, chapterName: "수달 개편" }
+            : chapter,
+        ),
+      }
+    })
+    const saveSpy = vi.spyOn(chapterApi, "save")
+
+    await act(async () => router.history.push(GENERATION_PATH))
+    // 지부 화면이 사라진 뒤 다시 들어온다
+    await waitFor(() =>
+      expect(screen.queryByText("UMC 참여 학교")).not.toBeInTheDocument(),
+    )
+    await act(async () => router.history.push(CHAPTERS_PATH))
+
+    await waitFor(() =>
+      expect(screen.getAllByLabelText("지부명")[0]).toHaveValue("수달 개편"),
+    )
+    expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled()
+
+    fireEvent.change(screen.getAllByLabelText("지부명")[1] as HTMLElement, {
+      target: { value: "아홀로틀 개편" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
+    expect(saveSpy.mock.calls[0]?.[2].revision).toMatch(/-next$/)
+  })
+})
+
 describe("지부 관리 화면 - 삭제 토스트 되돌리기", () => {
   it("삭제를 저장한 뒤 되돌리면 새 지부로 복원해 삭제된 지부 ID를 저장 요청에 다시 넣지 않는다", async () => {
     const saveSpy = vi.spyOn(chapterApi, "save")

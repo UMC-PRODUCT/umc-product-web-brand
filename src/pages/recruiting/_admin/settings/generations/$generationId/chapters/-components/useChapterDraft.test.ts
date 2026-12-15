@@ -67,3 +67,60 @@ describe("useChapterDraft 저장 중 잠금", () => {
     expect(result.current.getSaveInput().revision).toBe("rev-2")
   })
 })
+
+describe("useChapterDraft 재조회한 배정 반영", () => {
+  // 다른 화면에 다녀온 사이 서버의 지부명과 편집 버전이 바뀌었다
+  const LATEST: ChapterAssignments = {
+    ...ASSIGNMENTS,
+    revision: "rev-2",
+    chapters: [
+      { chapterId: "1", chapterName: "수달 개편", schoolIds: ["101"] },
+      { chapterId: "2", chapterName: "아홀로틀", schoolIds: ["102"] },
+    ],
+  }
+
+  function renderWithAssignments() {
+    return renderHook(
+      ({ assignments }) => useChapterDraft(GENERATION_ID, assignments),
+      { initialProps: { assignments: ASSIGNMENTS } },
+    )
+  }
+
+  const chapterNames = (chapters: readonly { chapterName: string }[]) =>
+    chapters.map((chapter) => chapter.chapterName)
+
+  it("편집 전이면 새로 받은 배정으로 편집 기준과 화면을 바꾼다", () => {
+    const { result, rerender } = renderWithAssignments()
+
+    rerender({ assignments: LATEST })
+
+    expect(chapterNames(result.current.chapters)).toEqual([
+      "수달 개편",
+      "아홀로틀",
+    ])
+    expect(result.current.isDirty).toBe(false)
+    expect(result.current.getSaveInput().revision).toBe("rev-2")
+  })
+
+  it("편집 중이면 새로 받은 배정으로 덮어쓰지 않고, 초기화하면 최신 배정을 반영한다", () => {
+    const { result, rerender } = renderWithAssignments()
+    act(() => result.current.renameChapter("2", "아홀로틀 개편"))
+
+    rerender({ assignments: LATEST })
+
+    expect(chapterNames(result.current.chapters)).toEqual([
+      "수달",
+      "아홀로틀 개편",
+    ])
+    expect(result.current.getSaveInput().revision).toBe("rev-1")
+
+    act(() => result.current.resetAll())
+
+    expect(chapterNames(result.current.chapters)).toEqual([
+      "수달 개편",
+      "아홀로틀",
+    ])
+    expect(result.current.isDirty).toBe(false)
+    expect(result.current.getSaveInput().revision).toBe("rev-2")
+  })
+})

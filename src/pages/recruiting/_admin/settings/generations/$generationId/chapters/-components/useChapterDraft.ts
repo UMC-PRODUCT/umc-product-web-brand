@@ -50,14 +50,11 @@ export function useChapterDraft(
   const validSchoolIdsRef = useRef(validSchoolIds)
   validSchoolIdsRef.current = validSchoolIds
 
-  const isDataReady = assignments !== undefined
-  const [syncedKey, setSyncedKey] = useState<{
+  // 마지막으로 편집 기준에 반영한 기수와 배정 응답
+  const [synced, setSynced] = useState<{
     generationId: string
-    initialized: boolean
-  }>({
-    generationId,
-    initialized: isDataReady,
-  })
+    assignments: ChapterAssignments | undefined
+  }>({ generationId, assignments })
 
   const [state, setState] = useState<ChapterDraftState>(() =>
     createChapterDraftState(assignments ?? EMPTY_ASSIGNMENTS, validSchoolIds),
@@ -66,16 +63,29 @@ export function useChapterDraft(
   const stateRef = useRef(state)
   stateRef.current = state
 
-  // 기수가 바뀌거나 최초 서버 데이터가 도착하면 편집 기준을 맞춘다. 편집 중 백그라운드 재조회에는 덮어쓰지 않는다
+  // 기수가 바뀌거나 첫 배정이 도착하면 편집 상태를 새로 만든다.
+  // 그 뒤 새 배정이 오면(화면에 다시 들어와 캐시 뒤에 받은 최신 배정 등) 편집 전일 때만 편집 기준과 화면을 바꾼다.
+  // 편집 중이거나 저장 중이면 덮어쓰지 않고, 초기화해 편집 전 상태가 되면 그때 반영한다
+  const isNewGeneration = synced.generationId !== generationId
+  const isFirstData = synced.assignments === undefined
+  const hasNewAssignments =
+    assignments !== undefined && assignments !== synced.assignments
   if (
-    syncedKey.generationId !== generationId ||
-    (!syncedKey.initialized && isDataReady)
+    isNewGeneration ||
+    (hasNewAssignments && (isFirstData || (!locked && !isDirty(state))))
   ) {
-    setSyncedKey({ generationId, initialized: isDataReady })
-    const next = createChapterDraftState(
-      assignments ?? EMPTY_ASSIGNMENTS,
-      validSchoolIds,
-    )
+    setSynced({ generationId, assignments })
+    const next =
+      isNewGeneration || isFirstData
+        ? createChapterDraftState(
+            assignments ?? EMPTY_ASSIGNMENTS,
+            validSchoolIds,
+          )
+        : syncSavedChapters(
+            state,
+            assignments ?? EMPTY_ASSIGNMENTS,
+            validSchoolIds,
+          )
     stateRef.current = next
     setState(next)
   }
@@ -143,10 +153,17 @@ export function useChapterDraft(
   }, [updateDraft])
 
   // 저장 결과나 다시 받은 최신 배정으로 편집 기준을 바꾼다. 학교 목록도 바뀔 수 있어 그 응답의 학교로 거른다
-  const commitSaved = useCallback((next: ChapterAssignments) => {
-    const nextSchoolIds = new Set(next.schools.map((school) => school.schoolId))
-    setState((current) => syncSavedChapters(current, next, nextSchoolIds))
-  }, [])
+  const commitSaved = useCallback(
+    (next: ChapterAssignments) => {
+      const nextSchoolIds = new Set(
+        next.schools.map((school) => school.schoolId),
+      )
+      setState((current) => syncSavedChapters(current, next, nextSchoolIds))
+      // 반영한 응답으로 기록한다. 캐시가 구조 공유로 다른 객체를 돌려주면 같은 내용으로 한 번 더 맞출 뿐 결과는 같다
+      setSynced({ generationId, assignments: next })
+    },
+    [generationId],
+  )
 
   const dirty = useMemo(() => isDirty(state), [state])
   const emptyName = useMemo(() => hasEmptyName(state.draft), [state.draft])
