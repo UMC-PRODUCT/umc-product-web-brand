@@ -27,6 +27,8 @@ import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
 import {
+  isSchoolFormDirty,
+  mergeSchoolFormValues,
   SCHOOL_ERROR,
   SCHOOL_LOGO_ACCEPT,
   SCHOOL_LOGO_MAX_SIZE,
@@ -98,9 +100,20 @@ export function SchoolInfoForm({
   }
 
   const [values, setValues] = useState<SchoolFormValues>(initialValues)
+  // 마지막으로 받은 서버 값. 초기화와 재조회 병합의 기준이다
+  const [baseValues, setBaseValues] = useState<SchoolFormValues>(initialValues)
   const [errors, setErrors] = useState<SchoolFormErrors>({})
   const [dialog, setDialog] = useState<"reset" | "delete" | null>(null)
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
+
+  // 캐시로 폼을 먼저 연 뒤 재조회로 최신 값이 오면 고치지 않은 칸만 바꾼다.
+  // 그대로 두면 손대지 않은 칸(예: 다른 운영진이 고친 메모)이 옛 값으로 저장 요청에 실린다
+  if (isSchoolFormDirty(baseValues, initialValues)) {
+    setBaseValues(initialValues)
+    setValues((current) =>
+      mergeSchoolFormValues(baseValues, initialValues, current),
+    )
+  }
 
   const revokeCreatedObjectUrl = () => {
     if (createdObjectUrlRef.current) {
@@ -218,7 +231,7 @@ export function SchoolInfoForm({
 
   const reset = () => {
     revokeCreatedObjectUrl()
-    setValues(initialValues)
+    setValues(baseValues)
     setErrors({})
   }
 

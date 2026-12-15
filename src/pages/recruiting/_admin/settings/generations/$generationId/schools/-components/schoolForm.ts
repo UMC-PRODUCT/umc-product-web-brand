@@ -90,3 +90,33 @@ export function isSchoolFormDirty(
     (key) => initial[key] !== current[key],
   )
 }
+
+const TEXT_FIELDS = [
+  "schoolName",
+  "shortName",
+  "instagramUrl",
+  "youtubeUrl",
+  "kakaoUrl",
+  "memo",
+] as const satisfies readonly SchoolFormField[]
+
+// 폼을 연 뒤 서버 값을 다시 받았을 때 편집 중인 값과 합친다.
+// 사용자가 고치지 않은 칸(이전 서버 값 그대로)만 새 서버 값으로 바꾸고, 고친 칸은 그대로 둔다.
+// 로고는 새 파일을 골랐거나 지웠으면 고친 것으로 보고 logoUrl·logoFile을 함께 유지한다
+export function mergeSchoolFormValues(
+  previousBase: SchoolFormValues,
+  nextBase: SchoolFormValues,
+  current: SchoolFormValues,
+): SchoolFormValues {
+  const merged: SchoolFormValues = { ...current }
+  for (const field of TEXT_FIELDS) {
+    if (current[field] === previousBase[field]) merged[field] = nextBase[field]
+  }
+  const logoUntouched =
+    current.logoFile === null && current.logoUrl === previousBase.logoUrl
+  if (logoUntouched) {
+    merged.logoUrl = nextBase.logoUrl
+    merged.logoFile = nextBase.logoFile
+  }
+  return merged
+}

@@ -535,3 +535,68 @@ describe("SchoolInfoForm 읽기 전용과 로고 업로드", () => {
     expect(clickSpy).toHaveBeenCalledOnce()
   })
 })
+
+describe("SchoolInfoForm 서버 값 갱신", () => {
+  const LATEST_VALUES: SchoolFormValues = {
+    ...EDIT_VALUES,
+    memo: "다른 운영진이 고친 메모",
+    youtubeUrl: "https://youtube.com/@umc_tuk_new",
+  }
+
+  function renderEditForm() {
+    const onSubmit = vi.fn(async () => {})
+    const renderWith = (initialValues: SchoolFormValues) => (
+      <ToastProvider>
+        <SchoolInfoForm
+          canEdit
+          initialValues={initialValues}
+          mode="edit"
+          onSubmit={onSubmit}
+        />
+      </ToastProvider>
+    )
+    const view = render(renderWith(EDIT_VALUES))
+    return {
+      onSubmit,
+      receive: (next: SchoolFormValues) => view.rerender(renderWith(next)),
+    }
+  }
+
+  it("다시 받은 서버 값은 고치지 않은 칸에 반영되어 저장 요청에 최신 값이 실린다", async () => {
+    const { onSubmit, receive } = renderEditForm()
+
+    receive(LATEST_VALUES)
+    changeField("약칭", "한국공대")
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shortName: "한국공대",
+        memo: LATEST_VALUES.memo,
+        youtubeUrl: LATEST_VALUES.youtubeUrl,
+      }),
+    )
+  })
+
+  it("이미 고친 칸은 다시 받은 서버 값으로 덮어쓰지 않는다", () => {
+    const { receive } = renderEditForm()
+
+    changeField("메모 사항", "입력 중인 메모")
+    receive(LATEST_VALUES)
+
+    expect(textbox("메모 사항")).toHaveValue("입력 중인 메모")
+    expect(textbox("Youtube")).toHaveValue(LATEST_VALUES.youtubeUrl)
+  })
+
+  it("초기화하면 마지막으로 받은 서버 값으로 되돌린다", async () => {
+    const { receive } = renderEditForm()
+
+    changeField("메모 사항", "입력 중인 메모")
+    receive(LATEST_VALUES)
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }))
+    fireEvent.click(await screen.findByRole("button", { name: "초기화하기" }))
+
+    expect(textbox("메모 사항")).toHaveValue(LATEST_VALUES.memo)
+  })
+})

@@ -5,6 +5,7 @@ import { type SchoolDetail } from "@/api/school.types"
 import {
   EMPTY_SCHOOL_FORM,
   isSchoolFormDirty,
+  mergeSchoolFormValues,
   SCHOOL_ERROR,
   type SchoolFormValues,
   toSchoolFormValues,
@@ -176,5 +177,41 @@ describe("isSchoolFormDirty", () => {
         schoolName: `${VALID.schoolName} `,
       }),
     ).toBe(true)
+  })
+})
+
+describe("mergeSchoolFormValues", () => {
+  const LATEST: SchoolFormValues = {
+    ...VALID,
+    shortName: "한국공대",
+    logoUrl: "https://example.com/new-logo.png",
+    memo: "다른 운영진이 고친 메모",
+  }
+
+  it("고치지 않은 칸은 새 서버 값으로 바꾸고 고친 칸은 유지한다", () => {
+    const current = { ...VALID, memo: "입력 중인 메모" }
+
+    expect(mergeSchoolFormValues(VALID, LATEST, current)).toEqual({
+      ...LATEST,
+      memo: "입력 중인 메모",
+    })
+  })
+
+  it("로고를 고치지 않았으면 새 서버 로고를 쓴다", () => {
+    expect(mergeSchoolFormValues(VALID, LATEST, { ...VALID }).logoUrl).toBe(
+      LATEST.logoUrl,
+    )
+  })
+
+  it("새 로고 파일을 골랐거나 로고를 지웠으면 로고를 유지한다", () => {
+    const file = new File(["png"], "logo.png", { type: "image/png" })
+    const picked = { ...VALID, logoUrl: "blob:picked", logoFile: file }
+    const removed = { ...VALID, logoUrl: null }
+
+    expect(mergeSchoolFormValues(VALID, LATEST, picked)).toMatchObject({
+      logoUrl: "blob:picked",
+      logoFile: file,
+    })
+    expect(mergeSchoolFormValues(VALID, LATEST, removed).logoUrl).toBeNull()
   })
 })
