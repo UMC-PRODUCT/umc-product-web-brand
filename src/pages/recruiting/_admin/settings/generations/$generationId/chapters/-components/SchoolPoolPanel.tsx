@@ -13,6 +13,7 @@ interface SchoolPoolPanelProps {
   assignedSchools: readonly ChapterSchool[]
   assignedChapterKeyBySchoolId: ReadonlyMap<string, string>
   canEdit: boolean
+  disabled?: boolean
 }
 
 // Figma 1705:348289 참여 학교 목록 패널 (전체가 배정 해제 드롭 영역)
@@ -21,11 +22,12 @@ export function SchoolPoolPanel({
   assignedSchools,
   assignedChapterKeyBySchoolId,
   canEdit,
+  disabled = false,
 }: SchoolPoolPanelProps) {
   const titleId = useId()
   const { isOver, setNodeRef } = useDroppable({
     id: POOL_DROP_ID,
-    disabled: !canEdit,
+    disabled: !canEdit || disabled,
   })
 
   const totalCount = unassignedSchools.length + assignedSchools.length
@@ -85,6 +87,7 @@ export function SchoolPoolPanel({
                       <SchoolChip
                         canEdit={canEdit}
                         color="brand"
+                        disabled={disabled}
                         dragId={`pool:${school.schoolId}`}
                         school={school}
                         sourceChapterKey={null}
@@ -117,6 +120,7 @@ export function SchoolPoolPanel({
                         <SchoolChip
                           canEdit={canEdit}
                           color="neutral"
+                          disabled={disabled}
                           dragId={`pool:${school.schoolId}`}
                           school={school}
                           sourceChapterKey={

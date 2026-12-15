@@ -77,7 +77,9 @@ function ChaptersPage() {
     resetChapter,
     resetAll,
     commitSaved,
-  } = useChapterDraft(generationId, assignmentsResult.data)
+  } = useChapterDraft(generationId, assignmentsResult.data, {
+    locked: isSaving,
+  })
 
   const handleFocusHandled = useCallback(() => {
     setFocusChapterKey(null)
@@ -86,7 +88,7 @@ function ChaptersPage() {
   const handleAddChapter = () => {
     if (!isReady) return
     const addedKey = addChapter()
-    setFocusChapterKey(addedKey)
+    if (addedKey !== null) setFocusChapterKey(addedKey)
   }
 
   const handleSave = async () => {
@@ -206,6 +208,7 @@ function ChaptersPage() {
           assignedSchools={assignedSchools}
           canEdit={canEdit}
           chapters={chapters}
+          disabled={isSaving}
           focusChapterKey={focusChapterKey}
           isChapterDirty={isChapterDirty}
           onFocusHandled={handleFocusHandled}

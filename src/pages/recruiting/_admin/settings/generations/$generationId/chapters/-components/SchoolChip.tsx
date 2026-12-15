@@ -15,6 +15,8 @@ interface SchoolChipProps {
   school: ChapterSchool
   color: DraggableChipColor
   canEdit: boolean
+  // 저장 중에는 드래그를 막는다
+  disabled?: boolean
   sourceChapterKey: string | null
 }
 
@@ -24,6 +26,7 @@ export function SchoolChip({
   school,
   color,
   canEdit,
+  disabled = false,
   sourceChapterKey,
 }: SchoolChipProps) {
   if (!canEdit) {
@@ -41,6 +44,7 @@ export function SchoolChip({
   return (
     <DraggableSchoolChip
       color={color}
+      disabled={disabled}
       dragId={dragId}
       school={school}
       sourceChapterKey={sourceChapterKey}
@@ -52,6 +56,7 @@ interface DraggableSchoolChipProps {
   dragId: string
   school: ChapterSchool
   color: DraggableChipColor
+  disabled: boolean
   sourceChapterKey: string | null
 }
 
@@ -59,6 +64,7 @@ function DraggableSchoolChip({
   dragId,
   school,
   color,
+  disabled,
   sourceChapterKey,
 }: DraggableSchoolChipProps) {
   const data: SchoolDragData = {
@@ -69,6 +75,7 @@ function DraggableSchoolChip({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: dragId,
     data,
+    disabled,
   })
 
   return (

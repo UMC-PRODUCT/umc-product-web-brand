@@ -28,11 +28,20 @@ const EMPTY_ASSIGNMENTS: ChapterAssignments = {
   schools: [],
 }
 
+interface UseChapterDraftOptions {
+  // 저장 응답을 기다리는 동안 true. 응답이 편집 상태를 통째로 바꾸므로 그사이 편집은 받지 않는다
+  locked?: boolean
+}
+
 // 배정 응답의 학교(참여 학교 전체)만 편집 대상으로 삼는다
 export function useChapterDraft(
   generationId: string,
   assignments: ChapterAssignments | undefined,
+  { locked = false }: UseChapterDraftOptions = {},
 ) {
+  const lockedRef = useRef(locked)
+  lockedRef.current = locked
+
   const schoolList = assignments?.schools ?? EMPTY_ASSIGNMENTS.schools
   const validSchoolIds = useMemo(
     () => new Set(schoolList.map((school) => school.schoolId)),
@@ -71,28 +80,42 @@ export function useChapterDraft(
     setState(next)
   }
 
-  const handleAddChapter = useCallback((): string => {
+  // 잠긴 동안에는 편집 함수가 상태를 바꾸지 않는다. 저장 결과 반영(commitSaved)은 잠금과 관계없다
+  const updateDraft = useCallback(
+    (update: (current: ChapterDraftState) => ChapterDraftState) => {
+      if (lockedRef.current) return
+      setState(update)
+    },
+    [],
+  )
+
+  const handleAddChapter = useCallback((): string | null => {
+    if (lockedRef.current) return null
     const result = addChapter(stateRef.current)
     stateRef.current = result.state
     setState(result.state)
     return result.addedKey
   }, [])
 
-  const handleRenameChapter = useCallback((key: string, name: string) => {
-    setState((current) => renameChapter(current, key, name))
-  }, [])
+  const handleRenameChapter = useCallback(
+    (key: string, name: string) => {
+      updateDraft((current) => renameChapter(current, key, name))
+    },
+    [updateDraft],
+  )
 
   const handleMoveSchool = useCallback(
     (schoolId: string, toKey: string | null) => {
-      setState((current) =>
+      updateDraft((current) =>
         moveSchool(current, schoolId, toKey, validSchoolIdsRef.current),
       )
     },
-    [],
+    [updateDraft],
   )
 
   const handleRemoveChapter = useCallback(
     (key: string): RemovedChapterSnapshot | null => {
+      if (lockedRef.current) return null
       const result = removeChapter(stateRef.current, key)
       stateRef.current = result.state
       setState(result.state)
@@ -103,18 +126,21 @@ export function useChapterDraft(
 
   const handleRestoreChapter = useCallback(
     (snapshot: RemovedChapterSnapshot) => {
-      setState((current) => restoreChapter(current, snapshot))
+      updateDraft((current) => restoreChapter(current, snapshot))
     },
-    [],
+    [updateDraft],
   )
 
-  const handleResetChapter = useCallback((key: string) => {
-    setState((current) => resetChapter(current, key))
-  }, [])
+  const handleResetChapter = useCallback(
+    (key: string) => {
+      updateDraft((current) => resetChapter(current, key))
+    },
+    [updateDraft],
+  )
 
   const handleResetAll = useCallback(() => {
-    setState((current) => resetAll(current))
-  }, [])
+    updateDraft((current) => resetAll(current))
+  }, [updateDraft])
 
   // 저장 결과나 다시 받은 최신 배정으로 편집 기준을 바꾼다. 학교 목록도 바뀔 수 있어 그 응답의 학교로 거른다
   const commitSaved = useCallback((next: ChapterAssignments) => {

@@ -84,6 +84,8 @@ interface ChapterBoardProps {
   unassignedSchools: readonly ChapterSchool[]
   assignedSchools: readonly ChapterSchool[]
   canEdit: boolean
+  // 저장 응답을 기다리는 동안 편집 입력을 막는다. 읽기 전용과 달리 화면 구성은 그대로 둔다
+  disabled?: boolean
   isChapterDirty: (key: string) => boolean
   focusChapterKey: string | null
   onFocusHandled: () => void
@@ -100,6 +102,7 @@ export function ChapterBoard({
   unassignedSchools,
   assignedSchools,
   canEdit,
+  disabled = false,
   isChapterDirty,
   focusChapterKey,
   onFocusHandled,
@@ -197,6 +200,7 @@ export function ChapterBoard({
         assignedChapterKeyBySchoolId={assignedChapterKeyBySchoolId}
         assignedSchools={assignedSchools}
         canEdit={canEdit}
+        disabled={disabled}
         unassignedSchools={unassignedSchools}
       />
 
@@ -211,6 +215,7 @@ export function ChapterBoard({
             <ChapterCard
               canEdit={canEdit}
               chapter={chapter}
+              disabled={disabled}
               inputRef={(node) => {
                 if (node) {
                   inputRefs.current.set(chapter.key, node)

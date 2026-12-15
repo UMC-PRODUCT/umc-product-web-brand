@@ -325,6 +325,61 @@ describe("지부 관리 화면 - HQ_ADMIN(편집)", () => {
   })
 })
 
+describe("지부 관리 화면 - 저장 응답을 기다리는 동안", () => {
+  // 저장 요청을 붙잡아 두었다가 release()를 부르면 mock 저장을 그대로 진행한다
+  function holdNextSave() {
+    const originalSave = chapterApi.save
+    let release: () => void = () => {}
+    const saveSpy = vi
+      .spyOn(chapterApi, "save")
+      .mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return originalSave(...args)
+      })
+    return { saveSpy, release: () => release() }
+  }
+
+  it("지부명 입력·카드 초기화·삭제·학교 이동을 막고, 응답 뒤 화면은 저장한 값이다", async () => {
+    const { saveSpy, release } = holdNextSave()
+    await renderAt(CHAPTERS_PATH, [{ role: "HQ_ADMIN" }])
+
+    const [firstInput, secondInput] = await screen.findAllByLabelText("지부명")
+    if (!firstInput || !secondInput) throw new Error("지부명 입력이 없습니다")
+    fireEvent.change(firstInput, { target: { value: "수달 개편" } })
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1))
+
+    fireEvent.change(firstInput, { target: { value: "저장 중 입력" } })
+    fireEvent.change(secondInput, { target: { value: "저장 중 다른 입력" } })
+    expect(firstInput).toHaveValue("수달 개편")
+    expect(firstInput).toHaveAttribute("readonly")
+    expect(secondInput).toHaveValue("아홀로틀")
+    expect(
+      screen.getByRole("button", { name: "수달 개편 초기화" }),
+    ).toBeDisabled()
+    expect(screen.getByRole("button", { name: "아홀로틀 삭제" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "지부 생성" })).toBeDisabled()
+    // dnd-kit은 드래그를 막은 칩에 aria-disabled를 붙인다
+    const chips = Array.from(
+      document.querySelectorAll("[aria-roledescription='draggable']"),
+    )
+    expect(chips.length).toBeGreaterThan(0)
+    for (const chip of chips) {
+      expect(chip).toHaveAttribute("aria-disabled", "true")
+    }
+
+    await act(async () => release())
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "저장하기" })).toBeDisabled(),
+    )
+    expect(firstInput).toHaveValue("수달 개편")
+    expect(firstInput).not.toHaveAttribute("readonly")
+    expect(secondInput).toHaveValue("아홀로틀")
+  })
+})
+
 describe("지부 관리 화면 - CHAPTER_ADMIN(읽기 전용)", () => {
   it("헤더 버튼이 없고 휴지통·초기화는 비활성, 지부명은 읽기 전용이다", async () => {
     await renderAt(CHAPTERS_PATH, [{ role: "CHAPTER_ADMIN", chapterId: "1" }])
