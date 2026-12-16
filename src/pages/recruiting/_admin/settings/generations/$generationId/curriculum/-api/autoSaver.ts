@@ -67,8 +67,8 @@ export function createAutoSaver(
       clearTimer()
     },
     dispose: () => {
-      if (timer === null) return
-      void start()
+      clearTimer()
+      if (isDirty) void start()
     },
   }
 }

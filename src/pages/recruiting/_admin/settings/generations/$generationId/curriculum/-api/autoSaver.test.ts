@@ -88,4 +88,30 @@ describe("createAutoSaver", () => {
 
     expect(save).toHaveBeenCalledTimes(1)
   })
+
+  it("저장에 실패한 내용이 남아 있으면 dispose할 때 다시 저장한다", async () => {
+    const save = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("fail"))
+      .mockResolvedValue(undefined)
+    const { autoSaver } = setup(save)
+
+    autoSaver.schedule()
+    await autoSaver.flush()
+    autoSaver.dispose()
+
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+
+  it("discard한 뒤에는 dispose해도 저장하지 않는다", async () => {
+    const save = vi.fn(() => Promise.reject(new Error("conflict")))
+    const { autoSaver } = setup(save)
+
+    autoSaver.schedule()
+    await autoSaver.flush()
+    autoSaver.discard()
+    autoSaver.dispose()
+
+    expect(save).toHaveBeenCalledTimes(1)
+  })
 })
