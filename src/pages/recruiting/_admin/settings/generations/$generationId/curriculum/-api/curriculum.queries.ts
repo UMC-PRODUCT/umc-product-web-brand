@@ -1,49 +1,21 @@
-import { queryOptions, skipToken } from "@tanstack/react-query"
+import { queryOptions } from "@tanstack/react-query"
 
 import { curriculumApi } from "@/api/curriculum.api"
 
-import { toCurriculumCards } from "./curriculumCards"
-
 export const curriculumKeys = {
   all: ["curriculum"] as const,
-  list: (gisuId: string, challengerRoleId: string | null) =>
-    [...curriculumKeys.all, gisuId, challengerRoleId, "list"] as const,
-  detail: (
-    gisuId: string,
-    challengerRoleId: string | null,
-    curriculumId: string | null,
-  ) =>
-    [
-      ...curriculumKeys.all,
-      gisuId,
-      challengerRoleId,
-      "detail",
-      curriculumId,
-    ] as const,
+  part: (gisuId: string, challengerRoleId: string | null, partId: string) =>
+    [...curriculumKeys.all, gisuId, challengerRoleId, "part", partId] as const,
 }
 
-export const curriculumListQuery = (
+export const partCurriculumQuery = (
   gisuId: string,
   challengerRoleId: string | null,
+  partId: string,
 ) =>
   queryOptions({
-    queryKey: curriculumKeys.list(gisuId, challengerRoleId),
-    queryFn: () => curriculumApi.getCurriculums(gisuId, challengerRoleId),
-    refetchOnWindowFocus: false,
-  })
-
-export const curriculumCardsQuery = (
-  gisuId: string,
-  challengerRoleId: string | null,
-  curriculumId: string | null,
-) =>
-  queryOptions({
-    queryKey: curriculumKeys.detail(gisuId, challengerRoleId, curriculumId),
-    queryFn:
-      curriculumId === null
-        ? skipToken
-        : () =>
-            curriculumApi.getCurriculum(gisuId, challengerRoleId, curriculumId),
-    select: toCurriculumCards,
+    queryKey: curriculumKeys.part(gisuId, challengerRoleId, partId),
+    queryFn: () =>
+      curriculumApi.getPartCurriculum(gisuId, challengerRoleId, partId),
     refetchOnWindowFocus: false,
   })

@@ -1,38 +1,35 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  createEmptyCurriculum,
   createEmptyWorkbook,
-  insertAt,
   removeById,
   updateById,
 } from "./curriculumDraft"
 
-const ITEMS = [
-  { id: "a", title: "A" },
-  { id: "b", title: "B" },
-]
-
 describe("curriculumDraft", () => {
-  it("새 워크북은 빈 미션 세 개로 시작한다", () => {
+  it("새 커리큘럼과 워크북은 서버 id 없이 만든다", () => {
+    expect(createEmptyCurriculum().serverId).toBeNull()
     const workbook = createEmptyWorkbook()
-
-    expect(workbook.title).toBe("")
+    expect(workbook.serverId).toBeNull()
     expect(workbook.missions).toHaveLength(3)
-    expect(new Set(workbook.missions.map(({ id }) => id)).size).toBe(3)
-  })
-
-  it("id로 항목 하나만 바꾸거나 지운다", () => {
-    expect(updateById(ITEMS, "b", (item) => ({ ...item, title: "C" }))).toEqual(
-      [
-        { id: "a", title: "A" },
-        { id: "b", title: "C" },
-      ],
+    expect(workbook.missions.every(({ serverId }) => serverId === null)).toBe(
+      true,
     )
-    expect(removeById(ITEMS, "a")).toEqual([{ id: "b", title: "B" }])
   })
 
-  it("지웠던 자리에 다시 넣는다", () => {
-    const removed = ITEMS[0]
-    expect(insertAt(removeById(ITEMS, "a"), 0, removed)).toEqual(ITEMS)
+  it("id로 항목을 바꾸고 지운다", () => {
+    const items = [
+      { id: "a", title: "A" },
+      { id: "b", title: "B" },
+    ]
+
+    expect(
+      updateById(items, "b", (item) => ({ ...item, title: "BB" })),
+    ).toEqual([
+      { id: "a", title: "A" },
+      { id: "b", title: "BB" },
+    ])
+    expect(removeById(items, "a")).toEqual([{ id: "b", title: "B" }])
   })
 })

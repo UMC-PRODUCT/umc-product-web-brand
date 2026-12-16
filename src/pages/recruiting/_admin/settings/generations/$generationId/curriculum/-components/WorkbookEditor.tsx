@@ -1,15 +1,16 @@
-import { AddIcon } from "@umc-product/icons"
 import {
   type BreadcrumbItem,
   Button,
   SectionHeader,
   TextFieldBox,
 } from "@umc-product/react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 
+import { AddItemButton } from "./AddItemButton"
+import { CurriculumTimestamp } from "./CurriculumTimestamp"
 import { createEmptyWorkbook, removeById, updateById } from "./curriculumDraft"
 import { type Curriculum } from "./curriculumTypes"
 import { SortableList } from "./SortableList"
@@ -20,17 +21,24 @@ export const CURRICULUM_NAME_PLACEHOLDER = "커리큘럼 이름을 작성해주�
 interface WorkbookEditorProps {
   partLabel: string
   curriculum: Curriculum
-  onCancel: () => void
-  onSave: (curriculum: Curriculum) => void
+  updatedAt: string | null
+  showErrors: boolean
+  onChange: (curriculum: Curriculum) => void
+  onTitleBlur: () => void
+  onDelete: () => void
+  onBack: () => void
 }
 
 export function WorkbookEditor({
   partLabel,
   curriculum,
-  onCancel,
-  onSave,
+  updatedAt,
+  showErrors,
+  onChange,
+  onTitleBlur,
+  onDelete,
+  onBack,
 }: WorkbookEditorProps) {
-  const [draft, setDraft] = useState(curriculum)
   const headingRef = useRef<HTMLSpanElement>(null)
   const layoutBreadcrumbs = useAdminBreadcrumbs() ?? []
   const curriculumBreadcrumb = layoutBreadcrumbs.at(-1)
@@ -41,11 +49,7 @@ export function WorkbookEditor({
       ? [
           {
             label: (
-              <button
-                className="cursor-pointer"
-                onClick={onCancel}
-                type="button"
-              >
+              <button className="cursor-pointer" onClick={onBack} type="button">
                 {curriculumBreadcrumb.label}
               </button>
             ),
@@ -59,102 +63,95 @@ export function WorkbookEditor({
     headingRef.current?.focus()
   }, [])
 
-  const addWorkbook = () =>
-    setDraft((current) => ({
-      ...current,
-      workbooks: [...current.workbooks, createEmptyWorkbook()],
-    }))
+  const isTitleInvalid = showErrors && curriculum.title.trim() === ""
 
   return (
     <div className="flex flex-col gap-(--umc-spacing-gap-32)">
-      <div className="flex flex-col">
-        <RecruitingPageHeader
-          breadcrumbs={breadcrumbs}
-          title={
-            <span className="outline-none" ref={headingRef} tabIndex={-1}>
-              {title}
-            </span>
-          }
-        />
-        <div className="flex h-10 items-center justify-end gap-2">
-          <Button color="white" onClick={onCancel} size="sm">
-            취소
-          </Button>
-          <Button onClick={() => onSave(draft)} size="sm">
-            저장하기
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-col gap-10 rounded-2xl border border-teal-grey-100 bg-white px-5 py-7 shadow-drop-neutral-2 lg:px-6">
-        <div className="flex flex-col gap-4">
-          <SectionHeader
-            level={2}
-            number="01"
-            size="md"
-            title="커리큘럼 이름"
-          />
-          <div className="max-w-[420px] md:pl-4">
-            <TextFieldBox
-              aria-label="커리큘럼 이름"
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  title: event.target.value,
-                }))
+      <RecruitingPageHeader
+        breadcrumbs={breadcrumbs}
+        title={
+          <span className="outline-none" ref={headingRef} tabIndex={-1}>
+            {title}
+          </span>
+        }
+      />
+      <div className="flex flex-col gap-2">
+        {updatedAt && (
+          <div className="flex justify-end pr-2">
+            <CurriculumTimestamp label="최근 수정" value={updatedAt} />
+          </div>
+        )}
+        <div className="flex flex-col gap-10 rounded-2xl border border-teal-grey-100 bg-white px-5 py-7 shadow-drop-neutral-2 lg:px-6">
+          <div className="flex flex-col gap-4">
+            <SectionHeader
+              level={2}
+              number="01"
+              size="md"
+              title="커리큘럼 이름"
+            />
+            <div className="md:pl-4">
+              <TextFieldBox
+                aria-label="커리큘럼 이름"
+                invalid={isTitleInvalid}
+                onBlur={onTitleBlur}
+                onChange={(event) =>
+                  onChange({ ...curriculum, title: event.target.value })
+                }
+                placeholder={CURRICULUM_NAME_PLACEHOLDER}
+                value={curriculum.title}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-4">
+            <SectionHeader level={2} number="02" size="md" title="워크북" />
+            <SortableList
+              className="flex flex-col gap-3 md:pl-4"
+              items={curriculum.workbooks}
+              onReorder={(workbooks) => onChange({ ...curriculum, workbooks })}
+              renderItem={(workbook, index, handle) => (
+                <WorkbookEditItem
+                  handle={handle}
+                  onChange={(next) =>
+                    onChange({
+                      ...curriculum,
+                      workbooks: updateById(
+                        curriculum.workbooks,
+                        next.id,
+                        () => next,
+                      ),
+                    })
+                  }
+                  onDelete={() =>
+                    onChange({
+                      ...curriculum,
+                      workbooks: removeById(curriculum.workbooks, workbook.id),
+                    })
+                  }
+                  order={index}
+                  showErrors={showErrors}
+                  workbook={workbook}
+                />
+              )}
+            />
+            <AddItemButton
+              label="워크북 추가하기"
+              onClick={() =>
+                onChange({
+                  ...curriculum,
+                  workbooks: [...curriculum.workbooks, createEmptyWorkbook()],
+                })
               }
-              placeholder={CURRICULUM_NAME_PLACEHOLDER}
-              value={draft.title}
             />
           </div>
         </div>
-        <div className="flex flex-col gap-4">
-          <SectionHeader
-            level={2}
-            number="02"
-            size="md"
-            slot={
-              <Button
-                color="white"
-                leadingIcon={<AddIcon />}
-                onClick={addWorkbook}
-                size="sm"
-              >
-                추가하기
-              </Button>
-            }
-            title="워크북"
-          />
-          <SortableList
-            className="flex flex-col gap-3"
-            items={draft.workbooks}
-            onReorder={(workbooks) =>
-              setDraft((current) => ({ ...current, workbooks }))
-            }
-            renderItem={(workbook, index, handle) => (
-              <WorkbookEditItem
-                handle={handle}
-                onChange={(next) =>
-                  setDraft((current) => ({
-                    ...current,
-                    workbooks: updateById(
-                      current.workbooks,
-                      next.id,
-                      () => next,
-                    ),
-                  }))
-                }
-                onDelete={() =>
-                  setDraft((current) => ({
-                    ...current,
-                    workbooks: removeById(current.workbooks, workbook.id),
-                  }))
-                }
-                order={index + 1}
-                workbook={workbook}
-              />
-            )}
-          />
-        </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <Button color="red" onClick={onDelete} size="sm" variant="weak">
+          삭제하기
+        </Button>
+        <Button color="neutral" onClick={onBack} size="sm" variant="weak">
+          이전
+        </Button>
       </div>
     </div>
   )

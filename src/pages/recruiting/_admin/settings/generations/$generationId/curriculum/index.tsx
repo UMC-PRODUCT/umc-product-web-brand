@@ -4,26 +4,28 @@ import { SegmentedControl } from "@umc-product/react"
 import { useState } from "react"
 
 import { selectChallengerRoleId } from "@/api/challengerRole"
+import {
+  generationDetailQuery,
+  selectGenerationDetailRoleId,
+} from "@/api/generation.queries"
+import { type GenerationActivityPart } from "@/api/generation.types"
 import { myInfoQuery } from "@/api/member.queries"
 import { type MyInfo } from "@/api/member.types"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
-import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
 
-import {
-  curriculumCardsQuery,
-  curriculumListQuery,
-} from "./-api/curriculum.queries"
-import { findCurriculumId } from "./-api/curriculumCards"
-import { CurriculumBoard } from "./-components/CurriculumBoard"
+import { partCurriculumQuery } from "./-api/curriculum.queries"
+import { toCurriculums } from "./-api/curriculumModel"
+import { CurriculumCardSkeleton } from "./-components/CurriculumCard"
+import { CurriculumEditor } from "./-components/CurriculumEditor"
 import { CurriculumLoadError } from "./-components/CurriculumLoadError"
 import {
-  CURRICULUM_PARTS,
-  type CurriculumPart,
-} from "./-components/curriculumParts"
-import { type Curriculum } from "./-components/curriculumTypes"
+  CurriculumReadOnlyList,
+  EmptyCurriculum,
+} from "./-components/CurriculumReadOnlyList"
+import { CurriculumTimestamp } from "./-components/CurriculumTimestamp"
 
-const NO_CURRICULUMS: readonly Curriculum[] = []
 const PAGE_DESCRIPTION = "파트와 트랙별 스터디 커리큘럼을 정해요."
+const SKELETON_KEYS = ["first", "second", "third"] as const
 
 export const Route = createFileRoute(
   "/recruiting/_admin/settings/generations/$generationId/curriculum/",
@@ -32,14 +34,12 @@ export const Route = createFileRoute(
 })
 
 function CurriculumPage() {
-  const { viewer } = Route.useRouteContext()
   const { generationId: gisuId } = Route.useParams()
   const { data: me } = useQuery(myInfoQuery())
-  const canEdit = getSettingsAccess(viewer, "curriculum") === "edit"
 
   return (
     <div className="pt-(--umc-spacing-padding-48) pr-[60px] pb-[80px] pl-(--umc-spacing-padding-32)">
-      <CurriculumView canEdit={canEdit} gisuId={gisuId} key={gisuId} me={me} />
+      <CurriculumView gisuId={gisuId} key={gisuId} me={me} />
     </div>
   )
 }
@@ -47,10 +47,9 @@ function CurriculumPage() {
 interface CurriculumViewProps {
   gisuId: string
   me: MyInfo | undefined
-  canEdit: boolean
 }
 
-function CurriculumView({ gisuId, me, canEdit }: CurriculumViewProps) {
+function CurriculumView({ gisuId, me }: CurriculumViewProps) {
   const [isEditingWorkbook, setIsEditingWorkbook] = useState(false)
 
   return (
@@ -58,117 +57,171 @@ function CurriculumView({ gisuId, me, canEdit }: CurriculumViewProps) {
       {!isEditingWorkbook && (
         <RecruitingPageHeader description={PAGE_DESCRIPTION} title="커리큘럼" />
       )}
-      {me && (
-        <CurriculumContent
-          canEdit={canEdit}
+      {me ? (
+        <CurriculumParts
           challengerRoleId={selectChallengerRoleId(me, gisuId)}
+          detailRoleId={selectGenerationDetailRoleId(me, gisuId)}
           gisuId={gisuId}
           isEditingWorkbook={isEditingWorkbook}
           onWorkbookEditorChange={setIsEditingWorkbook}
         />
+      ) : (
+        <CurriculumSkeleton />
       )}
     </div>
   )
 }
 
-interface CurriculumContentProps {
+function CurriculumSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      {SKELETON_KEYS.map((key) => (
+        <CurriculumCardSkeleton key={key} />
+      ))}
+    </div>
+  )
+}
+
+interface CurriculumPartsProps {
   gisuId: string
   challengerRoleId: string | null
-  canEdit: boolean
+  detailRoleId: string | null
   isEditingWorkbook: boolean
   onWorkbookEditorChange: (isOpen: boolean) => void
 }
 
-function CurriculumContent({
+function CurriculumParts({
   gisuId,
   challengerRoleId,
-  canEdit,
+  detailRoleId,
   isEditingWorkbook,
   onWorkbookEditorChange,
-}: CurriculumContentProps) {
-  const [part, setPart] = useState<CurriculumPart>("pm")
-  const list = useQuery(curriculumListQuery(gisuId, challengerRoleId))
+}: CurriculumPartsProps) {
+  const detail = useQuery(generationDetailQuery(gisuId, detailRoleId))
+  const parts = detail.data?.parts ?? []
+  const [selectedPartId, setSelectedPartId] = useState<string | null>(null)
+  const partId = selectedPartId ?? parts[0]?.partId ?? null
+
+  if (detail.isPending) return <CurriculumSkeleton />
+  if (detail.isLoadingError) {
+    return (
+      <CurriculumLoadError
+        error={detail.error}
+        isRetrying={detail.isRefetching}
+        onRetry={() => detail.refetch()}
+      />
+    )
+  }
+  if (partId === null) return <EmptyCurriculum />
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {!isEditingWorkbook && (
-        <SegmentedControl
-          aria-label="파트"
-          items={CURRICULUM_PARTS}
-          onValueChange={setPart}
-          value={part}
-        />
+        <div className="flex flex-col items-end gap-2">
+          <PartUpdatedAt
+            challengerRoleId={challengerRoleId}
+            gisuId={gisuId}
+            partId={partId}
+          />
+          <SegmentedControl
+            aria-label="파트"
+            className="w-full"
+            items={parts.map(({ partId: value, name }) => ({
+              value,
+              label: name,
+            }))}
+            onValueChange={setSelectedPartId}
+            value={partId}
+          />
+        </div>
       )}
-      {list.isLoadingError ? (
-        <CurriculumLoadError
-          error={list.error}
-          isRetrying={list.isRefetching}
-          onRetry={() => list.refetch()}
-        />
-      ) : (
-        CURRICULUM_PARTS.map(({ value, label }) => (
-          <div hidden={value !== part} key={value}>
-            <PartCurriculumBoard
-              canEdit={canEdit}
-              challengerRoleId={challengerRoleId}
-              curriculumId={
-                list.data ? findCurriculumId(list.data, value) : null
-              }
-              gisuId={gisuId}
-              isListLoading={list.isPending}
-              onWorkbookEditorChange={onWorkbookEditorChange}
-              partLabel={label}
-            />
-          </div>
-        ))
-      )}
+      {parts.map((part) => (
+        <div hidden={part.partId !== partId} key={part.partId}>
+          <PartCurriculum
+            challengerRoleId={challengerRoleId}
+            gisuId={gisuId}
+            onWorkbookEditorChange={onWorkbookEditorChange}
+            part={part}
+          />
+        </div>
+      ))}
     </div>
   )
 }
 
-interface PartCurriculumBoardProps {
+interface PartUpdatedAtProps {
   gisuId: string
   challengerRoleId: string | null
-  curriculumId: string | null
-  isListLoading: boolean
-  partLabel: string
-  canEdit: boolean
+  partId: string
+}
+
+function PartUpdatedAt({
+  gisuId,
+  challengerRoleId,
+  partId,
+}: PartUpdatedAtProps) {
+  const { data } = useQuery(
+    partCurriculumQuery(gisuId, challengerRoleId, partId),
+  )
+  if (!data?.updatedAt) return null
+  return (
+    <div className="pr-2">
+      <CurriculumTimestamp label="최근 수정" value={data.updatedAt} />
+    </div>
+  )
+}
+
+interface PartCurriculumProps {
+  gisuId: string
+  challengerRoleId: string | null
+  part: GenerationActivityPart
   onWorkbookEditorChange: (isOpen: boolean) => void
 }
 
-function PartCurriculumBoard({
+function PartCurriculum({
   gisuId,
   challengerRoleId,
-  curriculumId,
-  isListLoading,
-  partLabel,
-  canEdit,
+  part,
   onWorkbookEditorChange,
-}: PartCurriculumBoardProps) {
-  const cards = useQuery(
-    curriculumCardsQuery(gisuId, challengerRoleId, curriculumId),
+}: PartCurriculumProps) {
+  const query = useQuery(
+    partCurriculumQuery(gisuId, challengerRoleId, part.partId),
   )
-  const [savedCurriculums, setSavedCurriculums] = useState<Curriculum[] | null>(
-    null,
-  )
+  const [editorVersion, setEditorVersion] = useState(0)
 
-  if (cards.isLoadingError) {
+  if (query.isPending) return <CurriculumSkeleton />
+  if (query.isLoadingError) {
     return (
       <CurriculumLoadError
-        error={cards.error}
-        isRetrying={cards.isRefetching}
-        onRetry={() => cards.refetch()}
+        error={query.error}
+        isRetrying={query.isRefetching}
+        onRetry={() => query.refetch()}
       />
     )
   }
+  if (!query.data.canEdit) {
+    return (
+      <CurriculumReadOnlyList
+        curriculums={toCurriculums(query.data.curriculums)}
+      />
+    )
+  }
+
+  const reloadAfterConflict = async () => {
+    await query.refetch()
+    setEditorVersion((version) => version + 1)
+  }
+
   return (
-    <CurriculumBoard
-      canEdit={canEdit}
-      curriculums={savedCurriculums ?? cards.data ?? NO_CURRICULUMS}
-      isLoading={isListLoading || cards.isLoading}
-      onSave={setSavedCurriculums}
+    <CurriculumEditor
+      challengerRoleId={challengerRoleId}
+      gisuId={gisuId}
+      initial={query.data}
+      key={editorVersion}
+      onConflict={() => void reloadAfterConflict()}
       onWorkbookEditorChange={onWorkbookEditorChange}
-      partLabel={partLabel}
+      partId={part.partId}
+      partLabel={part.name}
     />
   )
 }

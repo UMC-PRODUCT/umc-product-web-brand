@@ -22,6 +22,7 @@
 | 지원자용 `GET /api/v2/recruiting/notices/open`, `/notices/closed` | 운영진 목록을 대신할 수 없습니다. 지부별 묶음, 학교 id, 마감 전 상태가 없습니다 |
 | 지원자용 `GET /api/v2/recruiting/notices/{noticeId}` | 요청 2를 대신할 수 있는지 확인합니다 |
 | 운영진용 모집 공고 목록, 마감, 삭제 | 없습니다. 요청 1, 3, 4로 새로 요청합니다 |
+| 활동 파트별 커리큘럼 조회, 저장, 게시 | dev API에 있고 커리큘럼 화면이 연결합니다. 요청 5, 6은 이 API에 없는 정보입니다 |
 
 ## 요청 목록
 
@@ -31,6 +32,8 @@
 | 2 | 모집 목록 보기 | 운영진용 모집 공고 상세 | 요청 전 |
 | 3 | 모집 목록 보기 | 모집 공고 마감 | 요청 전 |
 | 4 | 모집 목록 보기 | 모집 공고 삭제 | 요청 전 |
+| 5 | 커리큘럼 | 워크북 사용 여부 | 요청 전 |
+| 6 | 커리큘럼 | 함께 편집 중인 운영진 | 요청 전 |
 
 ## 모집 목록 보기
 
@@ -115,3 +118,24 @@
 
 - 이미 마감된 공고의 메뉴에도 "모집 마감"이 보입니다([교내 회장단 메뉴 열림](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1826-325029)). 지금 화면은 마감된 공고에서 이 항목을 누를 수 없게 했습니다
 - "수정하기"가 여는 화면이 모집 문항 설정인지 확인이 필요합니다. 지금은 `/recruiting/manage/questions`로 이동만 합니다
+
+## 커리큘럼
+
+- 화면 주소: `/recruiting/settings/generations/{generationId}/curriculum`
+- Figma: [커리큘럼 Filled](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1716-356853), [워크북 편집 Filled](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1718-360634)
+- 연결한 API: `GET`, `PUT /api/v2/recruiting/admin/gisus/{gisuId}/activity-parts/{partId}/curriculums`, `POST .../curriculums/publish`
+- 코드 위치: `src/api/curriculum.types.ts`, `src/api/curriculum.api.ts`
+
+### 5. 워크북 사용 여부
+
+- 근거: [토스트 케이스](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=2528-146082)의 "사용 중인 워크북은 삭제할 수 없어요."
+- 지금 응답의 워크북에는 사용 여부가 없어서 화면이 삭제를 막을 수 없습니다. 이 토스트는 아직 띄우지 않습니다
+- 제안: 조회 응답의 워크북마다 `inUse: boolean`을 담아 주기를 요청합니다. 저장 요청에서 사용 중인 워크북이 빠지면 400과 위 문구의 `message`로 거절해 주면 화면은 토스트만 띄웁니다
+- 기획에 확인할 것: "사용 중"이 게시된 워크북인지, 챌린저가 제출한 워크북인지
+
+### 6. 함께 편집 중인 운영진
+
+- 근거: 커리큘럼 목록과 워크북 편집 시안 상단의 프로필 묶음([커리큘럼 Filled](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1716-356853))
+- 화면은 변경마다 자동 저장하고 다른 운영진이 먼저 저장하면 409를 받아 다시 조회합니다. 누가 같은 파트를 편집하는지 알면 충돌 전에 알릴 수 있습니다
+- 제안: `GET .../curriculums/editors`가 최근 편집한 운영진 목록(`memberId`, `name`, `profileImageUrl`, `lastActiveAt`)을 돌려주기를 요청합니다. 실시간 연결 없이 주기 조회로 시작합니다
+- 기획에 확인할 것: 프로필 묶음이 동시 편집자인지, 최근 수정한 사람인지

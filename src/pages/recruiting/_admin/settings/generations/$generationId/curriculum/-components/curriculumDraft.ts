@@ -1,4 +1,4 @@
-import { type Curriculum, type Workbook } from "./curriculumTypes"
+import { type Curriculum, type Mission, type Workbook } from "./curriculumTypes"
 
 const NEW_WORKBOOK_MISSION_COUNT = 3
 
@@ -6,18 +6,23 @@ function createId() {
   return crypto.randomUUID()
 }
 
+function createEmptyMission(): Mission {
+  return { id: createId(), serverId: null, title: "" }
+}
+
 export function createEmptyCurriculum(): Curriculum {
-  return { id: createId(), title: "", workbooks: [] }
+  return { id: createId(), serverId: null, title: "", workbooks: [] }
 }
 
 export function createEmptyWorkbook(): Workbook {
   return {
     id: createId(),
+    serverId: null,
     title: "",
-    missions: Array.from({ length: NEW_WORKBOOK_MISSION_COUNT }, () => ({
-      id: createId(),
-      title: "",
-    })),
+    missions: Array.from(
+      { length: NEW_WORKBOOK_MISSION_COUNT },
+      createEmptyMission,
+    ),
   }
 }
 
@@ -34,8 +39,4 @@ export function removeById<T extends { id: string }>(
   id: string,
 ): T[] {
   return items.filter((item) => item.id !== id)
-}
-
-export function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
-  return [...items.slice(0, index), item, ...items.slice(index)]
 }
