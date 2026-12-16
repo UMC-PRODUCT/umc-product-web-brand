@@ -202,6 +202,10 @@ export function CurriculumEditor({
       showError(
         getServerErrorMessage(error) ?? CURRICULUM_PUBLISH_FAILED_MESSAGE,
       )
+      if (getErrorStatus(error) === CONFLICT_STATUS) {
+        autoSaver.discard()
+        onConflict()
+      }
     }
   }
 

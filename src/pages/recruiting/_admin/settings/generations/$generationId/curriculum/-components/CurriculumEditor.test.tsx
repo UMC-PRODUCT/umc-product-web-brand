@@ -234,6 +234,33 @@ describe("CurriculumEditor 게시", () => {
   })
 })
 
+describe("CurriculumEditor 게시 충돌", () => {
+  it("게시가 409로 거절되면 최신본을 다시 불러온다", async () => {
+    vi.mocked(curriculumApi.publishPartCurriculum).mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          code: "CURRICULUM-0040",
+          message: "커리큘럼이 변경됐어요. 다시 조회한 뒤 저장해주세요.",
+        },
+      },
+    })
+    const { onConflict } = renderEditor()
+
+    fireEvent.click(screen.getByRole("button", { name: "게시하기" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "게시하기" }))
+
+    await waitFor(() => expect(onConflict).toHaveBeenCalledTimes(1))
+    expect(
+      await screen.findAllByText(
+        "커리큘럼이 변경됐어요. 다시 조회한 뒤 저장해주세요.",
+      ),
+    ).not.toHaveLength(0)
+  })
+})
+
 describe("CurriculumEditor 워크북 편집", () => {
   it("카드를 누르면 워크북 편집 화면을 열고 이전으로 돌아온다", () => {
     renderEditor()
