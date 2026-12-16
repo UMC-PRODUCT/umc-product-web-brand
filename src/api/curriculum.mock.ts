@@ -35,7 +35,8 @@ interface MockDraft {
 
 interface MockPartState {
   draft: MockDraft
-  publication: ActivityPartCurriculumPublicationResponse | null
+  currentPublication: ActivityPartCurriculumPublicationResponse | null
+  pendingPublication: ActivityPartCurriculumPublicationResponse | null
 }
 
 function workbook(
@@ -109,28 +110,33 @@ function readPart(gisuId: string, partId: string): MockPartState {
       updatedAt: MOCK_SEED_UPDATED_AT,
       curriculums: createSeedCurriculums(),
     },
-    publication: null,
+    currentPublication: null,
+    pendingPublication: null,
   }
   mockParts.set(key, created)
   return created
+}
+
+function applyEffectivePublication(state: MockPartState) {
+  const pending = state.pendingPublication
+  if (pending === null || Date.parse(pending.effectiveAt) > Date.now()) return
+  state.currentPublication = pending
+  state.pendingPublication = null
 }
 
 function toResponse(
   partId: string,
   state: MockPartState,
 ): ActivityPartCurriculumResponse {
-  const now = Date.now()
-  const publication = state.publication
-  const isEffective =
-    publication !== null && Date.parse(publication.effectiveAt) <= now
+  applyEffectivePublication(state)
   return {
     partId,
     partName: partId,
     revision: state.draft.revision,
     updatedAt: state.draft.updatedAt,
     canEdit: true,
-    currentPublication: isEffective ? publication : null,
-    pendingPublication: isEffective ? null : publication,
+    currentPublication: state.currentPublication,
+    pendingPublication: state.pendingPublication,
     curriculums: structuredClone(state.draft.curriculums),
   }
 }
@@ -207,7 +213,12 @@ export function publishMockPartCurriculum(
   request: PublishActivityPartCurriculumRequest,
 ): ActivityPartCurriculumPublicationResponse {
   const state = readPart(gisuId, partId)
-  if (state.publication?.revision === request.revision) return state.publication
+  applyEffectivePublication(state)
+  const samePublication = [
+    state.pendingPublication,
+    state.currentPublication,
+  ].find((publication) => publication?.revision === request.revision)
+  if (samePublication) return samePublication
   if (state.draft.revision !== request.revision) throw staleError()
   if (
     state.draft.updatedAt === null ||
@@ -225,7 +236,7 @@ export function publishMockPartCurriculum(
     requestedAt: new Date(now).toISOString(),
     effectiveAt: nextKoreaMidnight(now),
   }
-  state.publication = publication
+  state.pendingPublication = publication
   return publication
 }
 

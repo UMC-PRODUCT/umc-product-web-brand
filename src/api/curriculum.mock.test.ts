@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   getMockPartCurriculum,
@@ -11,6 +11,7 @@ import { getErrorStatus } from "./errors"
 describe("curriculum mock", () => {
   afterEach(() => {
     resetMockPartCurriculums()
+    vi.useRealTimers()
   })
 
   it("저장하면 새 revision과 새 항목 id를 준다", () => {
@@ -75,5 +76,29 @@ describe("curriculum mock", () => {
     expect(getMockPartCurriculum("6", "31").pendingPublication).toEqual(
       publication,
     )
+  })
+
+  it("새 게시를 예약해도 이미 반영된 게시는 현재 게시로 남는다", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-16T03:00:00Z") })
+    const first = replaceMockPartCurriculum("6", "31", {
+      revision: getMockPartCurriculum("6", "31").revision,
+      curriculums: [{ curriculumId: null, title: "A", workbooks: [] }],
+    })
+    const published = publishMockPartCurriculum("6", "31", {
+      revision: first.revision,
+    })
+    vi.setSystemTime(new Date("2026-12-17T03:00:00Z"))
+
+    const second = replaceMockPartCurriculum("6", "31", {
+      revision: first.revision,
+      curriculums: [{ curriculumId: null, title: "B", workbooks: [] }],
+    })
+    const pending = publishMockPartCurriculum("6", "31", {
+      revision: second.revision,
+    })
+
+    const response = getMockPartCurriculum("6", "31")
+    expect(response.currentPublication).toEqual(published)
+    expect(response.pendingPublication).toEqual(pending)
   })
 })
