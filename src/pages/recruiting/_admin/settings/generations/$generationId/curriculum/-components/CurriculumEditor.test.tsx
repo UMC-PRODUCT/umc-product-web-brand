@@ -209,6 +209,42 @@ describe("CurriculumEditor 게시", () => {
     expect(screen.queryByText(PUBLISH_DIALOG_TITLE)).not.toBeInTheDocument()
   })
 
+  it("저장을 기다리는 동안 빈 항목을 추가하면 저장 뒤 다시 막는다", async () => {
+    let finishFirstSave = () => {}
+    vi.mocked(curriculumApi.replacePartCurriculum).mockImplementationOnce(
+      (_gisuId, _roleId, _partId, request) =>
+        new Promise((resolve) => {
+          finishFirstSave = () => resolve(savedResponse(request, "r1"))
+        }),
+    )
+    renderEditor()
+    fireEvent.click(
+      screen.getByRole("button", { name: "주니어 커리큘럼 워크북 편집" }),
+    )
+    fireEvent.change(screen.getByDisplayValue("주니어 커리큘럼"), {
+      target: { value: "주니어 커리큘럼 2" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "이전" }))
+
+    fireEvent.click(screen.getByRole("button", { name: "게시하기" }))
+    fireEvent.click(screen.getByRole("button", { name: "커리큘럼 추가하기" }))
+    await act(async () => {
+      finishFirstSave()
+    })
+
+    expect(
+      await screen.findAllByText(CURRICULUM_INCOMPLETE_MESSAGE),
+    ).not.toHaveLength(0)
+    const [, , , lastRequest] =
+      vi.mocked(curriculumApi.replacePartCurriculum).mock.calls.at(-1) ?? []
+    expect(lastRequest?.curriculums.at(-1)).toEqual({
+      curriculumId: null,
+      title: "",
+      workbooks: [],
+    })
+    expect(screen.queryByText(PUBLISH_DIALOG_TITLE)).not.toBeInTheDocument()
+  })
+
   it("저장을 마친 뒤 게시 모달을 열고 확인하면 마지막 revision으로 게시한다", async () => {
     vi.mocked(curriculumApi.publishPartCurriculum).mockResolvedValue({
       revision: "r0",

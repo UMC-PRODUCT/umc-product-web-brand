@@ -174,16 +174,20 @@ export function CurriculumEditor({
     })
   }
 
+  const rejectIncompleteDraft = () => {
+    if (!draftRef.current.some(hasBlankTitle)) return false
+    setShowErrors(true)
+    showError(CURRICULUM_INCOMPLETE_MESSAGE)
+    return true
+  }
+
   const requestPublish = async () => {
-    if (draftRef.current.some(hasBlankTitle)) {
-      setShowErrors(true)
-      showError(CURRICULUM_INCOMPLETE_MESSAGE)
-      return
-    }
+    if (rejectIncompleteDraft()) return
     setIsPreparingPublish(true)
     const isSaved = await autoSaver.flush()
     setIsPreparingPublish(false)
-    if (isSaved) setIsPublishOpen(true)
+    if (!isSaved || rejectIncompleteDraft()) return
+    setIsPublishOpen(true)
   }
 
   const publish = async () => {
