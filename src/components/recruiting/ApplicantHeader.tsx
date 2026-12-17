@@ -13,6 +13,8 @@ import { optionalMyInfoQuery } from "@/api/member.queries"
 import { type MyInfo } from "@/api/member.types"
 import { getSsoClient, hasStoredSsoTokenSafely } from "@/auth/sso-client"
 
+import { APPLICANT_GENERATION } from "./applicantNavigation"
+
 // Figma 지원자 화면 Web/Header/Desktop (Mode=Light): 상단 내비게이션 탭(리크루팅/설정)은 두지 않는다.
 // Figma .primitive/Web/Header/Actions-Desktop (Light):
 // - Logged Out: 문의사항 + 로그인 버튼
@@ -76,8 +78,14 @@ export function ApplicantHeader() {
         </>
       }
       currentPath={pathname}
-      // 기본 로고를 유지한다 ("recruiting" 컨텍스트는 디자인 시스템에 별도 요청 예정)
-      logo={<HeaderHomeLink href="/recruiting" />}
+      // Figma Web/Header/Home Link: "UMC RECRUITING 11TH". 로그인 없이도 보이므로 사이드바와 같은 기수를 쓴다
+      logo={
+        <HeaderHomeLink
+          context="recruiting"
+          generation={APPLICANT_GENERATION}
+          href="/recruiting"
+        />
+      }
     />
   )
 }
