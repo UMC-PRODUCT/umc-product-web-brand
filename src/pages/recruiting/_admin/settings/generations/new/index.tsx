@@ -74,7 +74,7 @@ function NewGenerationPage() {
     >
       <RecruitingPageHeader
         breadcrumbs={BREADCRUMBS}
-        description="새로운 UMC 기수의 정보를 입력해 주세요."
+        description="새로운 UMC 기수의 정보를 입력해요."
         title="새 기수 생성"
       />
       <GenerationInfoForm

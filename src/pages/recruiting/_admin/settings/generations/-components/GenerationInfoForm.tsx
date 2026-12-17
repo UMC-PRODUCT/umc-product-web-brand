@@ -382,12 +382,18 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         <section
           aria-labelledby={`${ids.generation}-section`}
           className={cn(
-            "flex flex-col gap-[23px] rounded-(--umc-radius-14) border border-neutral-weaker-100 bg-white",
+            "flex flex-col rounded-(--umc-radius-14) border border-neutral-weaker-100 bg-white",
+            // Figma 카드 세로 간격: 설명이 있으면 24(2524:140396), 없으면 23(2656:149231)
+            isCreate ? "gap-(--umc-spacing-gap-24)" : "gap-[23px]",
             // Figma 카드 여백 34 32 42 32에서 안쪽 테두리 1px을 뺐다
             "pt-[33px] pr-[31px] pb-[41px] pl-[31px]",
           )}
         >
           <SectionHeader
+            // 관리 시안은 일부에만 설명이 있어 생성 화면에만 둔다 (디자이너 확인 필요)
+            description={
+              isCreate ? "새로 생성할 기수의 기본 정보를 입력해요." : undefined
+            }
             id={`${ids.generation}-section`}
             number="01"
             size="lg"
