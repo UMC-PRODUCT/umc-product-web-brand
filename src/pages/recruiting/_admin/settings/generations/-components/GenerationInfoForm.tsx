@@ -734,7 +734,8 @@ function DateTimeInputs({
         {...dateProps}
         aria-label={dateLabel}
         // Figma 날짜 칸 167px. placeholder "YYYY-MM-DD"(약 100px)가 잘리지 않도록 1px 여유를 둔다
-        fieldClassName="w-[168px] rounded-r-none"
+        // 오른쪽 테두리가 시간 칸에 덮이므로 포커스·오류일 때 위로 올린다. 포커스가 오류보다 위다
+        fieldClassName="w-[168px] rounded-r-none focus-within:z-20! data-invalid:z-10"
         invalid={dateProps.invalid || invalidPeriod}
         leading={leading}
         placeholder="YYYY-MM-DD"
@@ -744,7 +745,7 @@ function DateTimeInputs({
         aria-label={timeLabel}
         // 왼쪽 테두리를 날짜 칸과 겹쳐 한 줄로 보이게 하고, 포커스·오류 테두리는 위로 올린다.
         // Figma 74px은 테두리를 안쪽에 그린 값이라 CSS 테두리 2px만큼 넓혀야 "00:00"이 잘리지 않는다
-        fieldClassName="-ml-px w-[76px] rounded-l-none focus-within:z-10 data-invalid:z-10"
+        fieldClassName="-ml-px w-[76px] rounded-l-none focus-within:z-20! data-invalid:z-10"
         invalid={timeProps.invalid || invalidPeriod}
         placeholder="00:00"
       />
