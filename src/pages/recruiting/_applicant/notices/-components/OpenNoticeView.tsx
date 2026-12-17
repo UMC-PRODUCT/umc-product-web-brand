@@ -4,7 +4,7 @@ import { Button, Dialog, useToast } from "@umc-product/react"
 import { useState } from "react"
 
 import { getApplyStatus } from "@/api/notice.api"
-import { type RecruitmentNotice } from "@/api/notice.types"
+import { type NoticeDetail } from "@/api/notice.types"
 import { hasStoredSsoTokenSafely } from "@/auth/sso-client"
 
 import { NoticeDetailCard } from "./NoticeDetailCard"
@@ -15,7 +15,7 @@ export const APPLY_CHECK_FAILED_TOAST_MESSAGE =
   "지원 가능 여부를 확인하지 못했어요. 다시 시도해 주세요."
 
 interface OpenNoticeViewProps {
-  notice: RecruitmentNotice
+  notice: NoticeDetail
 }
 
 export function OpenNoticeView({ notice }: OpenNoticeViewProps) {

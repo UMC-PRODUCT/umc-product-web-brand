@@ -1,13 +1,13 @@
 import { PartTag, SectionHeader } from "@umc-product/react"
 
-import { type RecruitmentNotice } from "@/api/notice.types"
+import { type NoticeDetail } from "@/api/notice.types"
 import { cn } from "@/utils/cn"
 
 import { NoticeSchedule } from "./NoticeSchedule"
 import { formatNoticeCreatedDate } from "./noticeDate"
 
 interface NoticeDetailCardProps {
-  notice: RecruitmentNotice
+  notice: NoticeDetail
 }
 
 // Figma 2188:285879 공고 상세 카드 (진행 중인 공고와 마감된 공고 상세에서 함께 사용)
@@ -59,7 +59,7 @@ export function NoticeDetailCard({ notice }: NoticeDetailCardProps) {
           ))}
         </ul>
 
-        <NoticeSchedule schedule={notice.schedule} />
+        <NoticeSchedule notice={notice} />
       </div>
     </article>
   )

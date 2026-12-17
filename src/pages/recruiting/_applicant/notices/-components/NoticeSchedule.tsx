@@ -1,38 +1,41 @@
-import { type NoticeSchedule as NoticeScheduleData } from "@/api/notice.types"
+import { type NoticeDetail } from "@/api/notice.types"
 
 import { formatScheduleDateTime } from "./noticeDate"
 
 interface NoticeScheduleProps {
-  schedule: NoticeScheduleData
+  notice: NoticeDetail
 }
 
 // Figma 2188:311333 모집 일정 박스: 바깥 좌우 여백 12, 바탕 Fill/Neutral/Weak-75(#f7f8f8), 모서리 20, 안쪽 여백 24/32
-export function NoticeSchedule({ schedule }: NoticeScheduleProps) {
-  const documentStart = formatScheduleDateTime(schedule.documentStart)
-  const documentEnd = formatScheduleDateTime(schedule.documentEnd)
-  const documentResult = formatScheduleDateTime(schedule.documentResult)
-  const interviewStart = formatScheduleDateTime(schedule.interviewStart)
-  const interviewEnd = formatScheduleDateTime(schedule.interviewEnd)
-  const interviewResult = formatScheduleDateTime(schedule.interviewResult)
-
+export function NoticeSchedule({ notice }: NoticeScheduleProps) {
   return (
     <div className="px-(--umc-spacing-padding-12)">
       <div className="flex flex-col gap-(--umc-spacing-gap-24) rounded-(--umc-radius-20) bg-fill-neutral-weak-75 px-(--umc-spacing-padding-32) py-(--umc-spacing-padding-24)">
         <dl className="flex flex-col gap-(--umc-spacing-gap-16)">
           <ScheduleRangeRow
-            end={documentEnd}
+            end={formatScheduleDateTime(notice.documentEndAt)}
             label="서류 모집 기간"
-            start={documentStart}
+            start={formatScheduleDateTime(notice.documentStartAt)}
           />
-          <ScheduleSingleRow label="서류 결과 발표" value={documentResult} />
+          <ScheduleSingleRow
+            label="서류 결과 발표"
+            value={formatScheduleDateTime(notice.documentResultPublishedAt)}
+          />
         </dl>
         <dl className="flex flex-col gap-(--umc-spacing-gap-16)">
-          <ScheduleRangeRow
-            end={interviewEnd}
-            label="면접 진행 기간"
-            start={interviewStart}
+          {notice.interviewStartAt && notice.interviewEndAt && (
+            <ScheduleRangeRow
+              end={formatScheduleDateTime(notice.interviewEndAt)}
+              label="면접 진행 기간"
+              start={formatScheduleDateTime(notice.interviewStartAt)}
+            />
+          )}
+          <ScheduleSingleRow
+            label={
+              notice.interviewStartAt ? "면접 결과 발표" : "최종 결과 발표"
+            }
+            value={formatScheduleDateTime(notice.finalResultPublishedAt)}
           />
-          <ScheduleSingleRow label="면접 결과 발표" value={interviewResult} />
         </dl>
       </div>
     </div>

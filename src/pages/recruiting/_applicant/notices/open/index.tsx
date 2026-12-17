@@ -1,59 +1,61 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { openNoticesQuery } from "@/api/notice.queries"
-import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { openNoticeQuery } from "@/api/notice.queries"
+import { useApplicantSession } from "@/components/recruiting/useApplicantSession"
 
 import { NoticeEmpty } from "../-components/NoticeEmpty"
+import {
+  NoticeLoadError,
+  NoticeLoading,
+  NoticePage,
+} from "../-components/NoticePage"
+import { NOTICE_MESSAGES } from "../-components/noticeMessages"
+import { parseNoticeListSearch } from "../-components/noticeSearch"
 import { OpenNoticeView } from "../-components/OpenNoticeView"
+import { PublicNoticeList } from "../-components/PublicNoticeList"
 
-const PAGE_DESCRIPTION = "진행 중인 모집 공고를 확인하고 지원할 수 있어요."
-const EMPTY_MESSAGE = "진행 중인 모집 공고가 없어요."
-const LOADING_MESSAGE = "모집 공고를 불러오고 있어요."
-const LOAD_ERROR_MESSAGE = "모집 공고를 불러오지 못했어요."
+const MESSAGES = NOTICE_MESSAGES.open
 
 export const Route = createFileRoute("/recruiting/_applicant/notices/open/")({
+  validateSearch: parseNoticeListSearch,
   component: OpenNoticesPage,
 })
 
 function OpenNoticesPage() {
-  const {
-    data: notices = [],
-    isPending,
-    isError,
-  } = useQuery(openNoticesQuery())
-  // 진행 중인 공고는 한 건만 노출한다고 가정한다
-  const notice = notices[0]
+  const session = useApplicantSession()
+  const { page = 1 } = Route.useSearch()
+  const navigate = Route.useNavigate()
 
   return (
-    // Figma 1766:278521 Contents Area 여백 48 120 80 32, 본문 최대 폭 1072
-    <div className="pt-(--umc-spacing-padding-48) pr-[120px] pb-[80px] pl-(--umc-spacing-padding-32)">
-      <div className="flex max-w-[1072px] flex-col gap-(--umc-spacing-gap-32)">
-        <RecruitingPageHeader
-          description={PAGE_DESCRIPTION}
-          title="진행 중인 공고"
+    <NoticePage description={MESSAGES.description} title={MESSAGES.title}>
+      {session.status === "checking" ? (
+        <NoticeLoading>{MESSAGES.loading}</NoticeLoading>
+      ) : session.status === "signed-in" ? (
+        <MySchoolOpenNotice />
+      ) : (
+        <PublicNoticeList
+          onPageChange={(next) =>
+            void navigate({
+              search: { page: next > 1 ? next : undefined },
+              replace: true,
+              resetScroll: false,
+            })
+          }
+          page={page}
+          status="open"
         />
-
-        {isPending ? (
-          <p
-            className="py-16 text-center text-body-1-medium text-neutral-weak-500"
-            role="status"
-          >
-            {LOADING_MESSAGE}
-          </p>
-        ) : isError ? (
-          <p
-            className="py-16 text-center text-body-1-medium text-neutral-weak-500"
-            role="alert"
-          >
-            {LOAD_ERROR_MESSAGE}
-          </p>
-        ) : notice ? (
-          <OpenNoticeView notice={notice} />
-        ) : (
-          <NoticeEmpty message={EMPTY_MESSAGE} />
-        )}
-      </div>
-    </div>
+      )}
+    </NoticePage>
   )
+}
+
+// 로그인하면 소속 학교가 지금 접수 중인 공고 한 건의 본문을 바로 보여 준다
+function MySchoolOpenNotice() {
+  const { data: notice, isPending, isError } = useQuery(openNoticeQuery())
+
+  if (isPending) return <NoticeLoading>{MESSAGES.loading}</NoticeLoading>
+  if (isError) return <NoticeLoadError>{MESSAGES.loadError}</NoticeLoadError>
+  if (!notice) return <NoticeEmpty message={MESSAGES.empty} />
+  return <OpenNoticeView notice={notice} />
 }
