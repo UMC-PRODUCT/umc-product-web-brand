@@ -248,7 +248,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const inputProps = (field: GenerationFormField): InputProps => ({
     "aria-describedby": describedBy(field),
     value: values[field],
-    readOnly: infoReadOnly,
+    disabled: infoReadOnly,
     invalid: Boolean(errors[field]),
     inputMode: "numeric",
     autoComplete: "off",
@@ -264,7 +264,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const recruitingInputProps = (field: PeriodField): InputProps => ({
     value: recruitingPeriod[field],
-    readOnly: infoReadOnly,
+    disabled: infoReadOnly,
     invalid: false,
     inputMode: "numeric",
     autoComplete: "off",
@@ -490,13 +490,13 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
               <FieldLabel htmlFor={ids.year}>활동 년도</FieldLabel>
               <BoxInput
                 aria-describedby={ids.yearHelp}
+                disabled
                 fieldClassName="w-[172px]"
                 id={ids.year}
                 leading="년도"
                 // 시작일에서 자동으로 채워 직접 고치지 않는다. 편집 시안에서는 다른 칸과 같은 모양이다
                 mutedLook={infoReadOnly}
                 placeholder="YYYY"
-                readOnly
                 value={getActivityYear(values.startDate)}
               />
               <p
@@ -651,7 +651,7 @@ export function getActionErrorMessage(
 interface InputProps {
   "aria-describedby"?: string
   value: string
-  readOnly: boolean
+  disabled: boolean
   invalid: boolean
   inputMode: "numeric"
   autoComplete: string

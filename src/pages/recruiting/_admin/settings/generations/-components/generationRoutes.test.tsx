@@ -391,9 +391,7 @@ describe("기수 관리 화면 조회", () => {
       await screen.findByRole("heading", { name: "10기" }),
     ).toBeInTheDocument()
     expect(generationApi.detail).toHaveBeenCalledWith("10", "101")
-    expect(screen.getByRole("textbox", { name: "기수" })).toHaveAttribute(
-      "readonly",
-    )
+    expect(screen.getByRole("textbox", { name: "기수" })).toBeDisabled()
     for (const name of ["기수 삭제", "초기화", "저장"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
     }
@@ -428,9 +426,7 @@ describe("기수 관리 화면 조회", () => {
   it("서버가 수정·삭제를 허용해도 읽기 권한 운영진에게는 버튼을 두지 않는다", async () => {
     await renderAt(`${LIST_PATH}/11`, "HQ_ADMIN")
 
-    expect(
-      await screen.findByRole("textbox", { name: "기수" }),
-    ).toHaveAttribute("readonly")
+    expect(await screen.findByRole("textbox", { name: "기수" })).toBeDisabled()
     expect(
       screen.queryByRole("button", { name: "기수 삭제" }),
     ).not.toBeInTheDocument()
@@ -461,10 +457,10 @@ describe("기수 관리 화면 조회", () => {
 
       expect(
         await screen.findByRole("textbox", { name: "기수" }),
-      ).toHaveAttribute("readonly")
+      ).toBeDisabled()
       expect(
         screen.getByRole("textbox", { name: "파트 01 이름" }),
-      ).toHaveAttribute("readonly")
+      ).toBeDisabled()
       for (const name of ["기수 삭제", "초기화", "저장"]) {
         expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
       }

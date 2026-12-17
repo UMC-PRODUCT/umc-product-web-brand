@@ -139,7 +139,7 @@ export function GenerationPartsCard({
                     invalid={invalid}
                     onChange={(event) => onChange(part.key, event.target.value)}
                     placeholder="파트명을 입력해 주세요"
-                    readOnly={readOnly}
+                    disabled={readOnly}
                     ref={(element) => {
                       if (element) {
                         inputRefs.current.set(part.key, element)
