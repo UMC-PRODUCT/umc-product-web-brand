@@ -58,12 +58,12 @@ export function ApplicantHeader() {
             <ApplicantProfileMenu me={session.me} onLogout={handleLogout} />
           ) : (
             // Figma .primitive/Web/Header/Actions-Desktop (Light, Logged Out):
-            // HeaderActionButton(40px)과 같은 높이의 DS Button size="sm" brand fill을 쓴다
+            // HeaderActionButton(40px)과 같은 높이의 DS Button size="sm" brand weak를 쓴다
             <Button
               color="brand"
               onClick={handleLogin}
               size="sm"
-              variant="fill"
+              variant="weak"
             >
               로그인
             </Button>
