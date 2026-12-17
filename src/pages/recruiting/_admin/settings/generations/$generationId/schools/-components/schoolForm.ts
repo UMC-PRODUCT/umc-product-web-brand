@@ -19,9 +19,9 @@ export const EMPTY_SCHOOL_FORM: SchoolFormValues = {
   memo: "",
 }
 
-// 기수 관리 폼과 같은 문구. 이 폼은 오류 시안이 따로 없어 필수 항목 누락은 토스트로 알린다
+// Figma 1665:261933 토스트 케이스. 필수 항목 누락은 칸 아래가 아니라 토스트로 알린다
 export const SCHOOL_ERROR = {
-  required: "항목을 모두 입력해 주세요.",
+  required: "필수 항목을 입력해 주세요.",
 } as const
 
 // 디자인 시스템 ImageThumbnailEditor에 넘기는 로고 파일 제한 (PNG·SVG, 5MB 이하)
