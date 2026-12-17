@@ -75,10 +75,10 @@ describe("GenerationInfoForm 권한", () => {
     expect(screen.getByRole("button", { name: "기수 삭제" })).toBeVisible()
     expect(screen.getByRole("button", { name: "초기화" })).toBeVisible()
     expect(screen.getByRole("button", { name: "저장" })).toBeVisible()
-    expect(input("기수")).not.toHaveAttribute("readonly")
+    expect(input("기수")).toBeEnabled()
   })
 
-  it("읽기 권한이면 하단 버튼이 없고 추가하기 버튼은 비활성이며 모든 칸이 읽기 전용이다", () => {
+  it("읽기 권한이면 하단 버튼이 없고 추가하기 버튼과 모든 칸이 비활성이다", () => {
     renderForm({ canEdit: false })
 
     for (const name of ["기수 삭제", "초기화", "저장"]) {
@@ -93,7 +93,7 @@ describe("GenerationInfoForm 권한", () => {
       "종료 시간",
       "활동 년도",
     ]) {
-      expect(input(name)).toHaveAttribute("readonly")
+      expect(input(name)).toBeDisabled()
     }
     // 값은 그대로 읽을 수 있다
     expect(input("시작 날짜")).toHaveValue("2026-03-01")
@@ -101,14 +101,14 @@ describe("GenerationInfoForm 권한", () => {
 })
 
 describe("GenerationInfoForm 수정·삭제 권한 분리", () => {
-  it("수정은 막히고 삭제만 되면 칸은 읽기 전용이고 기수 삭제 버튼만 있다", () => {
+  it("수정은 막히고 삭제만 되면 칸은 비활성이고 기수 삭제 버튼만 있다", () => {
     renderForm({ canEdit: false, canDelete: true })
 
     expect(screen.getByRole("button", { name: "기수 삭제" })).toBeVisible()
     for (const name of ["초기화", "저장"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
     }
-    expect(input("기수")).toHaveAttribute("readonly")
+    expect(input("기수")).toBeDisabled()
     expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
   })
 
@@ -120,7 +120,7 @@ describe("GenerationInfoForm 수정·삭제 권한 분리", () => {
     ).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "초기화" })).toBeVisible()
     expect(screen.getByRole("button", { name: "저장" })).toBeVisible()
-    expect(input("기수")).not.toHaveAttribute("readonly")
+    expect(input("기수")).toBeEnabled()
   })
 })
 
@@ -377,7 +377,7 @@ describe("GenerationInfoForm 새 기수 생성", () => {
     expect(
       screen.queryByRole("button", { name: "저장" }),
     ).not.toBeInTheDocument()
-    expect(input("기수")).not.toHaveAttribute("readonly")
+    expect(input("기수")).toBeEnabled()
 
     fireEvent.click(screen.getByRole("button", { name: "취소" }))
     expect(onCancel).toHaveBeenCalledOnce()
@@ -618,8 +618,8 @@ describe("GenerationInfoForm 활동 파트", () => {
     expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "파트 01 삭제" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "파트 02 삭제" })).toBeDisabled()
-    expect(input("파트 01 이름")).toHaveAttribute("readonly")
-    expect(input("파트 02 이름")).toHaveAttribute("readonly")
+    expect(input("파트 01 이름")).toBeDisabled()
+    expect(input("파트 02 이름")).toBeDisabled()
     expect(input("파트 01 이름")).not.toHaveAttribute("aria-required")
     expect(input("파트 02 이름")).not.toHaveAttribute("aria-required")
   })
@@ -637,13 +637,13 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
 
     expect(input("파트 01 이름")).toHaveValue("PM")
     expect(input("파트 02 이름")).toHaveValue("Design")
-    expect(input("파트 01 이름")).not.toHaveAttribute("readonly")
+    expect(input("파트 01 이름")).toBeEnabled()
     expect(button("추가하기")).toBeDisabled()
     expect(button("파트 01 삭제")).toBeDisabled()
     expect(button("파트 02 삭제")).toBeDisabled()
   })
 
-  it("운영 중인 기수는 정보 칸이 읽기 전용이고 파트 이름만 parts로 저장한다", async () => {
+  it("운영 중인 기수는 정보 칸이 비활성이고 파트 이름만 parts로 저장한다", async () => {
     const { onSave } = renderForm({
       canEdit: false,
       canEditParts: true,
@@ -651,9 +651,9 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
       initialParts: PARTS,
     })
 
-    expect(input("기수")).toHaveAttribute("readonly")
-    expect(input("시작 날짜")).toHaveAttribute("readonly")
-    expect(input("파트 01 이름")).not.toHaveAttribute("readonly")
+    expect(input("기수")).toBeDisabled()
+    expect(input("시작 날짜")).toBeDisabled()
+    expect(input("파트 01 이름")).toBeEnabled()
     expect(button("기수 삭제")).toBeVisible()
 
     type("파트 02 이름", " Server ")
@@ -732,6 +732,83 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
     expect(button("기수 삭제")).toBeVisible()
     for (const name of ["초기화", "저장"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
+  })
+})
+
+describe("GenerationInfoForm 공식 리크루팅 기간", () => {
+  const FIELDS = [
+    "리크루팅 시작 날짜",
+    "리크루팅 시작 시간",
+    "리크루팅 종료 날짜",
+    "리크루팅 종료 시간",
+  ]
+
+  it("친 숫자를 날짜와 시간 형식에 맞추고 25일 안내를 묶음 설명으로 잇는다", () => {
+    renderCreateForm()
+
+    type("리크루팅 시작 날짜", "20260801")
+    type("리크루팅 시작 시간", "0900")
+
+    expect(input("리크루팅 시작 날짜")).toHaveValue("2026-08-01")
+    expect(input("리크루팅 시작 시간")).toHaveValue("09:00")
+    // 활동 기간 칸과 활동 년도는 따로 움직인다
+    expect(input("시작 날짜")).toHaveValue("")
+    expect(input("활동 년도")).toHaveValue("")
+    expect(
+      screen.getByRole("group", { name: "공식 리크루팅 기간" }),
+    ).toHaveAccessibleDescription(
+      "공식 리크루팅 기간 최대 25일까지 설정할 수 있어요.",
+    )
+  })
+
+  it("비어 있어도 생성 모달이 열리고 오류로 표시하지 않는다", async () => {
+    renderCreateForm()
+
+    fillValid()
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(await screen.findByText("새 기수를 생성하시겠어요?")).toBeVisible()
+    for (const name of FIELDS) {
+      expect(
+        screen.getByRole("textbox", { name, hidden: true }),
+      ).not.toHaveAttribute("aria-invalid", "true")
+    }
+  })
+
+  it("채우거나 잘못 채워도 생성 요청 값에 넣지 않는다", async () => {
+    const { onCreate } = renderCreateForm()
+
+    fillValid()
+    type("리크루팅 시작 날짜", "20269999")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith({
+        generation: "12",
+        startDate: "2026-09-01",
+        startTime: "00:00",
+        endDate: "2027-02-28",
+        endTime: "23:59",
+        parts: ["PM", "Design", "Web", "Android"],
+      }),
+    )
+  })
+
+  it("관리 화면에서 이 기간만 고치면 저장할 값이 없어 저장이 꺼져 있다", () => {
+    renderForm()
+
+    type("리크루팅 시작 날짜", "20260201")
+
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("기수 정보를 고칠 수 없으면 비활성이다", () => {
+    renderForm({ canEdit: false })
+
+    for (const name of FIELDS) {
+      expect(input(name)).toBeDisabled()
     }
   })
 })

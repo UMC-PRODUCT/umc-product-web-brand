@@ -87,6 +87,7 @@ export function toGeneration(response: RecruitingGisuV2Response): Generation {
     startTime: start.time,
     endDate: end.date,
     endTime: end.time,
+    active: response.active,
   }
 }
 
@@ -95,7 +96,6 @@ export function toGenerationDetail(
 ): GenerationDetail {
   return {
     ...toGeneration(response),
-    active: response.active,
     canEdit: response.canEdit,
     canEditParts: response.canEditParts,
     canDelete: response.canDelete,
@@ -113,4 +113,20 @@ export function isGenerationEnded(
     toKstIsoString(period.endDate, period.endTime, "end"),
   )
   return !Number.isNaN(endMs) && nowMs >= endMs
+}
+
+// Figma 1766:291494 "현재 기수의 활동 종료일 50일 전부터 UMC의 새 기수를 생성할 수 있어요."
+const NEXT_GENERATION_OPEN_DAYS = 50
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// 새 기수를 만들 수 있는 시점인지 판별한다. 종료일에서 50일을 뺀 날의 0시(한국 시간)부터 만들 수 있다.
+// 현재 기수가 없으면 막을 기준이 없어 만들 수 있는 것으로 본다
+export function canCreateNextGeneration(
+  generations: readonly Generation[],
+  nowMs = Date.now(),
+): boolean {
+  const current = generations.find((item) => item.active)
+  if (!current) return true
+  const endDateMs = Date.parse(toKstIsoString(current.endDate, "00:00"))
+  return nowMs >= endDateMs - NEXT_GENERATION_OPEN_DAYS * DAY_MS
 }

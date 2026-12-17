@@ -95,6 +95,16 @@ afterEach(() => {
 })
 
 describe("ApplicantHeader", () => {
+  it("로그인하지 않아도 기수가 붙은 리크루팅 로고를 보여 준다", async () => {
+    mockedGetMeIfSignedIn.mockResolvedValue(null)
+
+    await renderHeader()
+
+    expect(
+      screen.getByRole("link", { name: "UMC Recruiting 11th" }),
+    ).toHaveAttribute("href", "/recruiting")
+  })
+
   it("비로그인 상태(null)에서는 비활성 문의사항 버튼과 로그인 버튼을 보여 준다", async () => {
     mockedGetMeIfSignedIn.mockResolvedValue(null)
 

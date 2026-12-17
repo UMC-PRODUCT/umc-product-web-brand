@@ -36,8 +36,15 @@ export function AdminHeader({ viewer }: AdminHeaderProps) {
         </>
       }
       currentPath={pathname}
-      // 리크루팅 로고("UMC RECRUITING 11TH")와 로고를 눌렀을 때 갈 곳은 미정. 정해질 때까지 기본 로고를 쓴다
-      logo={<HeaderHomeLink href="/recruiting/manage" />}
+      // Figma Web/Header/Home Link: "UMC RECRUITING 11TH". 로고를 눌렀을 때 갈 곳은 미정.
+      // 현재 기수가 없으면 NaN이 되고, 디자인 시스템이 기수 줄을 빼고 "UMC RECRUITING"만 그린다
+      logo={
+        <HeaderHomeLink
+          context="recruiting"
+          generation={Number(me?.currentGisuMemberInfo?.generation)}
+          href="/recruiting/manage"
+        />
+      }
       navItems={ADMIN_TOP_NAV_ITEMS}
     />
   )

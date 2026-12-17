@@ -83,7 +83,7 @@ describe("generation.mock", () => {
       info: input("12"),
     })
 
-    expect(updated).toEqual({ id: "11", ...input("12") })
+    expect(updated).toEqual({ id: "11", ...input("12"), active: false })
   })
 
   it("기수 상세는 수정·삭제할 수 있는 비활성 기수로 돌려준다", () => {

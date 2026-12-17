@@ -70,6 +70,8 @@ export interface GenerationInput {
 
 export interface Generation extends GenerationInput {
   id: string
+  // 서버가 현재 기수로 정한 기수인지
+  active: boolean
 }
 
 // 화면이 쓰는 활동 파트
@@ -91,7 +93,6 @@ export interface GenerationUpdateInput {
 
 // 기수 관리 화면이 쓰는 기수 상세. 수정·삭제 가능 여부는 서버 판단을 따른다
 export interface GenerationDetail extends Generation {
-  active: boolean
   canEdit: boolean
   canEditParts: boolean
   canDelete: boolean

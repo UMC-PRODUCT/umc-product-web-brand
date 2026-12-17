@@ -5,8 +5,9 @@ import { type SideNavigationItem } from "@umc-product/react"
 export const APPLICANT_GENERATION = 11
 
 // 시안의 사이드바 아이콘은 모두 Pictogram/People 20px
+// 픽토그램의 기본 브랜드 색 대신 사이드바가 정한 색(기본 회색, 선택한 메뉴만 브랜드 색)을 따른다
 function MenuIcon() {
-  return <PeoplePictogram size={20} />
+  return <PeoplePictogram color="currentColor" size={20} />
 }
 
 // 지원자 사이드바. 시안에는 내 지원서도 있지만 아직 라우트가 없어 생략한다. 라우트가 생기면 여기에 추가한다

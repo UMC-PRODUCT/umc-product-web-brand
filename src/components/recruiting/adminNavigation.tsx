@@ -19,8 +19,9 @@ export const ADMIN_TOP_NAV_ITEMS: NavItem[] = [
 ]
 
 // 시안의 사이드바 아이콘은 모두 Pictogram/People 20px
+// 픽토그램의 기본 브랜드 색 대신 사이드바가 정한 색(기본 회색, 선택한 메뉴만 브랜드 색)을 따른다
 function MenuIcon() {
-  return <PeoplePictogram size={20} />
+  return <PeoplePictogram color="currentColor" size={20} />
 }
 
 const MANAGE_MENUS = [
