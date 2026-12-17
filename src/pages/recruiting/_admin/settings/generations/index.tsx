@@ -3,6 +3,7 @@ import { AddIcon } from "@umc-product/icons"
 import { Button } from "@umc-product/react"
 
 import { type Generation } from "@/api/generation.types"
+import { canCreateNextGeneration } from "@/api/generationPeriod"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { useGenerationList } from "@/components/recruiting/useGenerationList"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
@@ -21,7 +22,7 @@ const BREADCRUMBS = [{ label: "설정" }, { label: "기수 설정" }]
 
 const DESCRIPTION = {
   // Figma (중앙) 설정-기수 정보 1. Default
-  edit: "UMC의 새로운 기수를 생성해요.",
+  edit: "현재 기수의 활동 종료일 50일 전부터 UMC의 새 기수를 생성할 수 있어요.",
   // Figma 설정-기수 설정 / 1. Default (참여기수 3개)
   read: "UMC의 기수별 정보를 확인할 수 있어요.",
 }
@@ -46,7 +47,9 @@ function GenerationsPage() {
           canCreate && (
             // 디자인 시스템 Button은 <button>으로만 렌더링되어 눌렀을 때 이동한다
             // Figma Button Size=Sm, Color=Brand, Fill, 왼쪽 Icon/Add (14)
+            // 목록을 받기 전이나 생성 시점 전에는 비활성으로 둔다 (Figma 2656:148676)
             <Button
+              disabled={!generations || !canCreateNextGeneration(generations)}
               leadingIcon={<AddIcon size={14} weight="fill" />}
               onClick={() =>
                 void navigate({ to: "/recruiting/settings/generations/new" })

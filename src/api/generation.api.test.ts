@@ -62,6 +62,7 @@ describe("generationApi", () => {
         startTime: "00:00",
         endDate: "2026-08-31",
         endTime: "23:59",
+        active: true,
       },
       {
         id: "10",
@@ -70,6 +71,7 @@ describe("generationApi", () => {
         startTime: "00:00",
         endDate: "2026-02-28",
         endTime: "23:59",
+        active: false,
       },
     ])
   })
@@ -109,6 +111,7 @@ describe("generationApi", () => {
     expect(created).toEqual({
       id: "12",
       ...createInput,
+      active: false,
     })
   })
 
@@ -136,7 +139,7 @@ describe("generationApi", () => {
       expect.objectContaining({ parts: [{ name: "PM" }] }),
       { params: { challengerRoleId: "157" } },
     )
-    expect(created).toEqual({ id: "12", ...createInput })
+    expect(created).toEqual({ id: "12", ...createInput, active: false })
   })
 
   it("역할 id가 없으면 기수 생성도 쿼리 없이 요청한다", async () => {
@@ -250,7 +253,7 @@ describe("generationApi", () => {
       },
       { params: { challengerRoleId: "157" } },
     )
-    expect(updated).toEqual({ id: "12", ...createInput })
+    expect(updated).toEqual({ id: "12", ...createInput, active: false })
   })
 
   it("역할 id가 없으면 기수 수정도 쿼리 없이 요청한다", async () => {

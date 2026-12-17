@@ -21,6 +21,7 @@ function createSampleGeneration(generation: number): Generation {
     startTime: "00:00",
     endDate: isFirstHalf ? `${year}-08-31` : `${year + 1}-02-28`,
     endTime: "23:59",
+    active: false,
   }
 }
 
@@ -77,7 +78,7 @@ export function createMockGeneration(input: GenerationCreateInput): Generation {
   if (hasInvalidPartNames(names))
     throw new GenerationCreateError("활동 파트 이름을 확인해주세요.")
   createdCount += 1
-  const created = { ...info, id: `created-${createdCount}` }
+  const created = { ...info, id: `created-${createdCount}`, active: false }
   sampleGenerations = [...sampleGenerations, created]
   samplePartsByGisuId.set(created.id, names.map(createSamplePart))
   return created
@@ -89,7 +90,6 @@ export function getMockGenerationDetail(id: string): GenerationDetail {
   if (!found) throw new GenerationNotFoundError("기수를 찾을 수 없어요.")
   return {
     ...found,
-    active: false,
     canEdit: true,
     canEditParts: true,
     canDelete: true,
@@ -131,7 +131,7 @@ export function updateMockGeneration(
     throw new GenerationUpdateError("이미 있는 기수예요.")
   // 서버처럼 하나라도 거절되면 아무것도 바꾸지 않도록 검사를 모두 마친 뒤 반영한다
   const renamed = parts ? renameSampleParts(id, parts) : undefined
-  const updated = info ? { ...info, id } : found
+  const updated = info ? { ...found, ...info } : found
   sampleGenerations = sampleGenerations.map((item) =>
     item.id === id ? updated : item,
   )

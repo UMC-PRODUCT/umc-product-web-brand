@@ -61,6 +61,7 @@ const ELEVENTH: Generation = {
   startTime: "00:00",
   endDate: "2099-08-31",
   endTime: "23:59",
+  active: false,
 }
 
 const SAMPLE_GENERATIONS: Generation[] = [ELEVENTH]
@@ -71,7 +72,6 @@ function toDetail(
 ): GenerationDetail {
   return {
     ...generation,
-    active: false,
     canEdit: true,
     canEditParts: true,
     canDelete: true,
@@ -121,10 +121,14 @@ function makeMyInfo(role: RecruitingRole): MyInfo {
   }
 }
 
-async function renderAt(path: string, role: RecruitingRole) {
+async function renderAt(
+  path: string,
+  role: RecruitingRole,
+  generations: Generation[] = SAMPLE_GENERATIONS,
+) {
   viewerRole.current = role
   vi.mocked(memberApi.getMe).mockResolvedValue(makeMyInfo(role))
-  vi.mocked(generationApi.list).mockResolvedValue(SAMPLE_GENERATIONS)
+  vi.mocked(generationApi.list).mockResolvedValue(generations)
   if (!vi.mocked(generationApi.detail).getMockImplementation())
     vi.mocked(generationApi.detail).mockImplementation(async (gisuId) => {
       const found = SAMPLE_GENERATIONS.find((item) => item.id === gisuId)
@@ -191,6 +195,27 @@ describe("기수 설정 목록", () => {
     expect(
       screen.queryByRole("button", { name: "새 기수" }),
     ).not.toBeInTheDocument()
+  })
+
+  it("현재 기수의 종료일이 50일보다 많이 남았으면 새 기수 버튼이 비활성이다", async () => {
+    await renderAt(LIST_PATH, "HQ_LEAD", [{ ...ELEVENTH, active: true }])
+
+    expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "새 기수" })).toBeDisabled()
+  })
+
+  it("현재 기수 종료일 50일 전이 지났으면 새 기수 버튼을 누를 수 있다", async () => {
+    await renderAt(LIST_PATH, "HQ_LEAD", [
+      {
+        ...ELEVENTH,
+        startDate: "2020-03-01",
+        endDate: "2020-08-31",
+        active: true,
+      },
+    ])
+
+    expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "새 기수" })).toBeEnabled()
   })
 })
 
@@ -350,6 +375,7 @@ describe("기수 관리 화면 조회", () => {
       startTime: "00:00",
       endDate: "2026-02-28",
       endTime: "23:59",
+      active: false,
     }
     vi.mocked(generationApi.detail).mockResolvedValue(
       toDetail(tenth, {
@@ -420,6 +446,7 @@ describe("기수 관리 화면 조회", () => {
         startTime: "00:00",
         endDate: "2020-08-31",
         endTime: "23:59",
+        active: false,
       }
       vi.mocked(generationApi.detail).mockResolvedValue(
         toDetail(past, {
@@ -605,6 +632,7 @@ describe("기수 관리 화면 삭제", () => {
     startTime: "00:00",
     endDate: "2026-02-28",
     endTime: "23:59",
+    active: false,
   }
 
   it("삭제하기를 누르면 즉시 삭제 요청을 보내고 되돌리기 없는 토스트와 함께 목록으로 이동한다", async () => {
