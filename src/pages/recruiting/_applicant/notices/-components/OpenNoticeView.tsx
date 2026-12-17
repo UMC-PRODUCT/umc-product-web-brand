@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router"
-import { CheckCircleIcon, WarningIcon } from "@umc-product/icons"
+import { CheckPictogram, WarningIcon } from "@umc-product/icons"
 import { Button, Dialog, useToast } from "@umc-product/react"
 import { useState } from "react"
 
@@ -33,6 +33,7 @@ export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
 
   const handleApply = async () => {
     if (isCheckingApply) return
+    // 화면은 로그인한 사람에게만 보이지만, 열어 둔 사이 세션이 끝났을 수 있다
     if (!hasStoredSsoTokenSafely()) {
       void navigate({
         to: "/login",
@@ -92,12 +93,20 @@ export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
       </div>
 
       <Dialog
-        cancelLabel="돌아가기"
+        cancelLabel="닫기"
         color="brand"
         confirmLabel="내 지원서 보기"
-        description="내 지원서에서 지원 내역을 확인할 수 있어요."
-        // Figma .primitive/Web/Status Graphic Success에 대응하는 채움 체크 아이콘
-        icon={<CheckCircleIcon weight="fill" />}
+        description={
+          <>
+            {/* Figma 2188:286903: "내 지원서"만 SemiBold, #02746c, 밑줄. 내 지원서 화면이 생기면 링크로 바꾼다 */}
+            <span className="font-semibold text-brand-default-600 underline">
+              내 지원서
+            </span>
+            에서 지원 내역을 확인할 수 있어요.
+          </>
+        }
+        // Figma .primitive/Feedback Graphic Success = Pictogram/Check
+        icon={<CheckPictogram />}
         onConfirm={() => {
           // TODO: 내 지원서 화면 라우트가 생기면 내 지원서 페이지로 이동한다
         }}

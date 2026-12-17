@@ -277,10 +277,10 @@ describe("진행 중인 공고 화면", () => {
     expect(
       await screen.findByText("이미 제출한 지원서가 있어요."),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText("내 지원서에서 지원 내역을 확인할 수 있어요."),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "돌아가기" })).toBeInTheDocument()
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "내 지원서에서 지원 내역을 확인할 수 있어요.",
+    )
+    expect(screen.getByRole("button", { name: "닫기" })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "내 지원서 보기" }))
     await waitFor(() => {
