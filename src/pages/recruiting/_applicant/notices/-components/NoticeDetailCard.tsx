@@ -10,7 +10,7 @@ interface NoticeDetailCardProps {
   notice: RecruitmentNotice
 }
 
-// Figma 2188:285879 공고 상세 카드 (진행 중 공고와 1건만 있는 마감 공고에서 공통 사용)
+// Figma 2188:285879 공고 상세 카드 (진행 중인 공고와 마감된 공고 상세에서 함께 사용)
 export function NoticeDetailCard({ notice }: NoticeDetailCardProps) {
   return (
     <article
@@ -22,12 +22,14 @@ export function NoticeDetailCard({ notice }: NoticeDetailCardProps) {
     >
       <header className="flex flex-col gap-(--umc-spacing-gap-6)">
         <div className="flex flex-wrap items-center gap-(--umc-spacing-gap-12)">
-          {/* 랜딩 인스턴스 값: 제목 색 Brand/Strong-800 (Figma 2188:285881) */}
+          {/* 랜딩 인스턴스 값: 제목 22px, 색 Brand/Strong-800, 투명도 80% (Figma 2188:285881) */}
           <SectionHeader
             level={2}
             size="lg"
             title={
-              <span className="text-brand-strong-800">{notice.title}</span>
+              <span className="text-brand-strong-800 text-title-1-semibold opacity-80">
+                {notice.title}
+              </span>
             }
           />
           <div className="flex flex-wrap items-center gap-(--umc-spacing-gap-4)">
@@ -43,8 +45,8 @@ export function NoticeDetailCard({ notice }: NoticeDetailCardProps) {
       </header>
 
       <div className="flex flex-col gap-(--umc-spacing-gap-40)">
-        {/* Figma 2188:285886 본문: 불릿 항목 간격 20, 제목 Body/1-Semibold + 본문 Body/1-Regular */}
-        <ul className="flex list-disc flex-col gap-(--umc-spacing-gap-20) pl-[24px] text-neutral-medium-600">
+        {/* Figma 2188:285886 본문: 불릿 항목 사이 빈 줄 하나(16px × 145% = 23px), 제목 Body/1-Semibold + 본문 Body/1-Regular */}
+        <ul className="flex list-disc flex-col gap-[23px] pl-[24px] text-neutral-medium-600">
           {notice.sections.map((section) => (
             <li key={section.title}>
               <p className="text-body-1-semibold">{section.title}</p>
