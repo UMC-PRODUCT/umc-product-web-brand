@@ -115,6 +115,16 @@ const MASKS = {
   endTime: TIME_MASK,
 } as const
 
+type PeriodField = keyof typeof MASKS
+type PeriodValues = Record<PeriodField, string>
+
+const EMPTY_PERIOD: PeriodValues = {
+  startDate: "",
+  startTime: "",
+  endDate: "",
+  endTime: "",
+}
+
 // Figma (중앙) 설정-기수 관리, 설정-기수 설정 / 2. 새 기수 버튼 클릭시: 01 기수 정보 카드와 아래 버튼 줄
 export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const { initialValues } = props
@@ -132,11 +142,15 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     dateError: useId(),
     timeError: useId(),
     periodError: useId(),
+    recruitingPeriodHelp: useId(),
     year: useId(),
     yearHelp: useId(),
   }
   const [savedValues, setSavedValues] = useState(initialValues)
   const [values, setValues] = useState(initialValues)
+  // 서버 API에 공식 리크루팅 기간이 아직 없어 화면에서만 입력받는다.
+  // 비어 있어도 생성·저장할 수 있게 검사, 변경 여부, 요청 값에 넣지 않는다
+  const [recruitingPeriod, setRecruitingPeriod] = useState(EMPTY_PERIOD)
   const [initialPartRows] = useState<GenerationPart[]>(() =>
     props.mode === "create"
       ? createInitialGenerationParts(INITIAL_CREATE_PART_COUNT)
@@ -207,6 +221,30 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     return describers.length > 0 ? describers.join(" ") : undefined
   }
 
+  // 날짜·시간 칸에 친 값을 형식에 맞추고 커서 자리를 기억한다
+  const maskPeriodInput = (
+    event: ChangeEvent<HTMLInputElement>,
+    field: PeriodField,
+    currentValue: string,
+  ): string => {
+    const input = event.target
+    // 지울 때는 구분자 뒤로 넘기지 않아야 백스페이스가 앞 묶음으로 이어진다
+    const { inputType } = event.nativeEvent as InputEvent
+    const { value, caret } = formatMaskedInput(
+      input.value,
+      input.selectionStart ?? input.value.length,
+      MASKS[field],
+      { deleting: inputType?.startsWith("delete") ?? false },
+    )
+    if (value === currentValue) {
+      // 값이 그대로면(다 찬 칸 끝에서 친 숫자 등) 렌더가 없어 다음 프레임에 되돌린다
+      requestAnimationFrame(() => input.setSelectionRange(caret, caret))
+    } else {
+      caretRef.current = { input, caret }
+    }
+    return value
+  }
+
   const inputProps = (field: GenerationFormField): InputProps => ({
     "aria-describedby": describedBy(field),
     value: values[field],
@@ -215,28 +253,24 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     inputMode: "numeric",
     autoComplete: "off",
     onChange: (event) => {
-      const input = event.target
-      let next = formatGenerationInput(input.value)
-      if (field !== "generation") {
-        // 지울 때는 구분자 뒤로 넘기지 않아야 백스페이스가 앞 묶음으로 이어진다
-        const { inputType } = event.nativeEvent as InputEvent
-        const masked = formatMaskedInput(
-          input.value,
-          input.selectionStart ?? input.value.length,
-          MASKS[field],
-          { deleting: inputType?.startsWith("delete") ?? false },
-        )
-        next = masked.value
-        if (next === values[field]) {
-          // 값이 그대로면(다 찬 칸 끝에서 친 숫자 등) 렌더가 없어 다음 프레임에 되돌린다
-          const { caret } = masked
-          requestAnimationFrame(() => input.setSelectionRange(caret, caret))
-        } else {
-          caretRef.current = { input, caret: masked.caret }
-        }
-      }
+      const next =
+        field === "generation"
+          ? formatGenerationInput(event.target.value)
+          : maskPeriodInput(event, field, values[field])
       setValues((current) => ({ ...current, [field]: next }))
       setErrors((current) => clearFieldError(current, field))
+    },
+  })
+
+  const recruitingInputProps = (field: PeriodField): InputProps => ({
+    value: recruitingPeriod[field],
+    readOnly: infoReadOnly,
+    invalid: false,
+    inputMode: "numeric",
+    autoComplete: "off",
+    onChange: (event) => {
+      const next = maskPeriodInput(event, field, recruitingPeriod[field])
+      setRecruitingPeriod((current) => ({ ...current, [field]: next }))
     },
   })
 
@@ -366,6 +400,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const reset = () => {
     setValues(savedValues)
+    setRecruitingPeriod(EMPTY_PERIOD)
     setParts(savedParts)
     setErrors({})
     setInvalidPartKeys(new Set())
@@ -419,37 +454,28 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
               </div>
             </div>
 
+            {/* Figma 새 기수 생성·기수 관리 시안: 칸과 안내 사이 8 */}
+            <fieldset aria-describedby={ids.recruitingPeriodHelp}>
+              <PeriodLegend>공식 리크루팅 기간</PeriodLegend>
+              <div className="flex flex-col gap-(--umc-spacing-gap-8)">
+                <PeriodInputs
+                  getInputProps={recruitingInputProps}
+                  labelPrefix="리크루팅 "
+                />
+                <FieldCaption id={ids.recruitingPeriodHelp}>
+                  공식 리크루팅 기간 최대 25일까지 설정할 수 있어요.
+                </FieldCaption>
+              </div>
+            </fieldset>
+
             <fieldset>
-              {/* legend는 fieldset의 flex 간격을 받지 않아 아래 여백으로 8을 둔다 */}
-              <legend className="pb-(--umc-spacing-padding-8) text-body-1-semibold text-neutral-medium-600">
-                활동 기간
-              </legend>
+              <PeriodLegend>활동 기간</PeriodLegend>
               <div className="flex flex-col gap-(--umc-spacing-gap-4)">
-                <div className="flex items-center gap-(--umc-spacing-gap-8)">
-                  <DateTimeInputs
-                    dateLabel="시작 날짜"
-                    dateProps={inputProps("startDate")}
-                    // Figma 기간 오류 시안은 시작과 종료 네 칸을 모두 오류로 표시한다
-                    invalidPeriod={Boolean(errors.period)}
-                    leading="시작"
-                    timeLabel="시작 시간"
-                    timeProps={inputProps("startTime")}
-                  />
-                  <span
-                    aria-hidden
-                    className="text-body-2-medium text-teal-grey-400"
-                  >
-                    ~
-                  </span>
-                  <DateTimeInputs
-                    dateLabel="종료 날짜"
-                    dateProps={inputProps("endDate")}
-                    invalidPeriod={Boolean(errors.period)}
-                    leading="종료"
-                    timeLabel="종료 시간"
-                    timeProps={inputProps("endTime")}
-                  />
-                </div>
+                <PeriodInputs
+                  getInputProps={inputProps}
+                  // Figma 기간 오류 시안은 시작과 종료 네 칸을 모두 오류로 표시한다
+                  invalidPeriod={Boolean(errors.period)}
+                />
                 {periodCaptions.map((caption) => (
                   <FieldCaption
                     error={caption.message}
@@ -630,6 +656,57 @@ interface InputProps {
   inputMode: "numeric"
   autoComplete: string
   onChange: (event: ChangeEvent<HTMLInputElement>) => void
+}
+
+interface PeriodLegendProps {
+  children: string
+}
+
+function PeriodLegend({ children }: PeriodLegendProps) {
+  return (
+    // legend는 fieldset의 flex 간격을 받지 않아 아래 여백으로 8을 둔다
+    <legend className="pb-(--umc-spacing-padding-8) text-body-1-semibold text-neutral-medium-600">
+      {children}
+    </legend>
+  )
+}
+
+interface PeriodInputsProps {
+  getInputProps: (field: PeriodField) => InputProps
+  // 같은 화면의 두 기간을 구분하려고 칸 이름 앞에 붙인다 (예: "리크루팅 시작 날짜")
+  labelPrefix?: string
+  invalidPeriod?: boolean
+}
+
+// 시작 일시 ~ 종료 일시
+function PeriodInputs({
+  getInputProps,
+  labelPrefix = "",
+  invalidPeriod,
+}: PeriodInputsProps) {
+  return (
+    <div className="flex items-center gap-(--umc-spacing-gap-8)">
+      <DateTimeInputs
+        dateLabel={`${labelPrefix}시작 날짜`}
+        dateProps={getInputProps("startDate")}
+        invalidPeriod={invalidPeriod}
+        leading="시작"
+        timeLabel={`${labelPrefix}시작 시간`}
+        timeProps={getInputProps("startTime")}
+      />
+      <span aria-hidden className="text-body-2-medium text-teal-grey-400">
+        ~
+      </span>
+      <DateTimeInputs
+        dateLabel={`${labelPrefix}종료 날짜`}
+        dateProps={getInputProps("endDate")}
+        invalidPeriod={invalidPeriod}
+        leading="종료"
+        timeLabel={`${labelPrefix}종료 시간`}
+        timeProps={getInputProps("endTime")}
+      />
+    </div>
+  )
 }
 
 interface DateTimeInputsProps {

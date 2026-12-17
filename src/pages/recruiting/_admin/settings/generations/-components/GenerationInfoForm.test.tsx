@@ -735,3 +735,80 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
     }
   })
 })
+
+describe("GenerationInfoForm 공식 리크루팅 기간", () => {
+  const FIELDS = [
+    "리크루팅 시작 날짜",
+    "리크루팅 시작 시간",
+    "리크루팅 종료 날짜",
+    "리크루팅 종료 시간",
+  ]
+
+  it("친 숫자를 날짜와 시간 형식에 맞추고 25일 안내를 묶음 설명으로 잇는다", () => {
+    renderCreateForm()
+
+    type("리크루팅 시작 날짜", "20260801")
+    type("리크루팅 시작 시간", "0900")
+
+    expect(input("리크루팅 시작 날짜")).toHaveValue("2026-08-01")
+    expect(input("리크루팅 시작 시간")).toHaveValue("09:00")
+    // 활동 기간 칸과 활동 년도는 따로 움직인다
+    expect(input("시작 날짜")).toHaveValue("")
+    expect(input("활동 년도")).toHaveValue("")
+    expect(
+      screen.getByRole("group", { name: "공식 리크루팅 기간" }),
+    ).toHaveAccessibleDescription(
+      "공식 리크루팅 기간 최대 25일까지 설정할 수 있어요.",
+    )
+  })
+
+  it("비어 있어도 생성 모달이 열리고 오류로 표시하지 않는다", async () => {
+    renderCreateForm()
+
+    fillValid()
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(await screen.findByText("새 기수를 생성하시겠어요?")).toBeVisible()
+    for (const name of FIELDS) {
+      expect(
+        screen.getByRole("textbox", { name, hidden: true }),
+      ).not.toHaveAttribute("aria-invalid", "true")
+    }
+  })
+
+  it("채우거나 잘못 채워도 생성 요청 값에 넣지 않는다", async () => {
+    const { onCreate } = renderCreateForm()
+
+    fillValid()
+    type("리크루팅 시작 날짜", "20269999")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith({
+        generation: "12",
+        startDate: "2026-09-01",
+        startTime: "00:00",
+        endDate: "2027-02-28",
+        endTime: "23:59",
+        parts: ["PM", "Design", "Web", "Android"],
+      }),
+    )
+  })
+
+  it("관리 화면에서 이 기간만 고치면 저장할 값이 없어 저장이 꺼져 있다", () => {
+    renderForm()
+
+    type("리크루팅 시작 날짜", "20260201")
+
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+  })
+
+  it("기수 정보를 고칠 수 없으면 읽기 전용이다", () => {
+    renderForm({ canEdit: false })
+
+    for (const name of FIELDS) {
+      expect(input(name)).toHaveAttribute("readonly")
+    }
+  })
+})
