@@ -1,0 +1,250 @@
+import { describe, expect, it } from "vitest"
+
+import { type ApplicationAnswerDrafts } from "@/api/application.types"
+import {
+  type QuestionType,
+  type RecruitingApplicationFormV2Question,
+  type RecruitingApplicationFormV2Section,
+} from "@/api/applicationForm.types"
+
+import {
+  buildSubmitRequest,
+  findMissingRequiredQuestions,
+  isQuestionAnswered,
+} from "./applicationAnswers"
+import {
+  buildApplicationSteps,
+  FIRST_CHOICE_QUESTION_ID,
+} from "./applicationSteps"
+
+function question(
+  id: string,
+  type: QuestionType,
+  required = true,
+  orderNo = "0",
+): RecruitingApplicationFormV2Question {
+  return {
+    questionId: id,
+    title: id,
+    description: null,
+    type,
+    required,
+    orderNo,
+    options: [],
+  }
+}
+
+const SECTIONS: RecruitingApplicationFormV2Section[] = [
+  {
+    sectionId: "c1",
+    type: "COMMON",
+    track: null,
+    title: "공통",
+    description: null,
+    orderNo: "0",
+    questions: [
+      question("name", "SHORT_TEXT", true, "0"),
+      question("gender", "RADIO", false, "1"),
+      question("interest", "CHECKBOX", false, "2"),
+      question("area", "DROPDOWN", false, "3"),
+    ],
+  },
+  {
+    sectionId: "t-plan",
+    type: "TRACK",
+    track: "PLAN",
+    title: "PM",
+    description: null,
+    orderNo: "1",
+    questions: [question("pm-why", "LONG_TEXT", true)],
+  },
+  {
+    sectionId: "t-design",
+    type: "TRACK",
+    track: "DESIGN",
+    title: "Design",
+    description: null,
+    orderNo: "2",
+    questions: [question("design-why", "LONG_TEXT", true)],
+  },
+  {
+    sectionId: "c2",
+    type: "COMMON",
+    track: null,
+    title: "활동",
+    description: null,
+    orderNo: "3",
+    questions: [
+      question("schedule", "SCHEDULE", true, "0"),
+      question("portfolio", "PORTFOLIO", false, "1"),
+      question("resume", "FILE", false, "2"),
+    ],
+  },
+]
+
+const FILE = { fileId: "f1", name: "a.pdf" }
+
+describe("isQuestionAnswered", () => {
+  it("공백만 있는 글은 답이 아니다", () => {
+    expect(
+      isQuestionAnswered(question("q", "SHORT_TEXT"), { text: "   " }),
+    ).toBe(false)
+    expect(
+      isQuestionAnswered(question("q", "SHORT_TEXT"), { text: "답" }),
+    ).toBe(true)
+  })
+
+  it("포트폴리오는 링크나 파일 중 하나면 답이다", () => {
+    const portfolio = question("q", "PORTFOLIO")
+    expect(isQuestionAnswered(portfolio, undefined)).toBe(false)
+    expect(isQuestionAnswered(portfolio, { text: "https://a.b" })).toBe(true)
+    expect(isQuestionAnswered(portfolio, { files: [FILE] })).toBe(true)
+  })
+
+  it("선택, 일정, 파일은 한 개 이상 있어야 답이다", () => {
+    expect(
+      isQuestionAnswered(question("q", "CHECKBOX"), { optionIds: [] }),
+    ).toBe(false)
+    expect(isQuestionAnswered(question("q", "SCHEDULE"), { times: [] })).toBe(
+      false,
+    )
+    expect(isQuestionAnswered(question("q", "FILE"), { files: [FILE] })).toBe(
+      true,
+    )
+  })
+})
+
+describe("findMissingRequiredQuestions", () => {
+  const plan = buildApplicationSteps(SECTIONS, "PLAN")
+
+  it("고른 파트의 필수 문항만 화면 순서대로 돌려준다", () => {
+    const missing = findMissingRequiredQuestions(plan, {}, "PLAN")
+
+    expect(missing).toEqual([
+      { stepIndex: 0, questionId: "name" },
+      { stepIndex: 1, questionId: "pm-why" },
+      { stepIndex: 2, questionId: "schedule" },
+    ])
+  })
+
+  it("다른 파트의 필수 문항은 보지 않는다", () => {
+    const missing = findMissingRequiredQuestions(
+      buildApplicationSteps(SECTIONS, "DESIGN"),
+      { name: { text: "이름" }, schedule: { times: ["t"] } },
+      "DESIGN",
+    )
+
+    expect(missing).toEqual([{ stepIndex: 1, questionId: "design-why" }])
+  })
+
+  it("희망 파트를 고르지 않으면 희망 파트가 빠진다", () => {
+    const noChoice = buildApplicationSteps(SECTIONS, null)
+    const missing = findMissingRequiredQuestions(noChoice, {}, null)
+
+    // 공통 문항 한 단계 앞에 파트 단계가 없어 희망 파트가 첫 단계의 첫 문항이다
+    expect(missing[0]).toEqual({
+      stepIndex: 0,
+      questionId: FIRST_CHOICE_QUESTION_ID,
+    })
+    expect(missing).toContainEqual({ stepIndex: 0, questionId: "name" })
+  })
+
+  it("모두 답했으면 비어 있다", () => {
+    const answers: ApplicationAnswerDrafts = {
+      name: { text: "이름" },
+      "pm-why": { text: "이유" },
+      schedule: { times: ["2026-10-24T09:00:00+09:00"] },
+    }
+
+    expect(findMissingRequiredQuestions(plan, answers, "PLAN")).toEqual([])
+  })
+})
+
+describe("buildSubmitRequest", () => {
+  const answers: ApplicationAnswerDrafts = {
+    name: { text: "이름" },
+    gender: { optionIds: ["o1"] },
+    interest: { optionIds: [] },
+    area: { optionIds: ["o2", "o2"] },
+    "pm-why": { text: "PM 이유" },
+    // 파트를 바꾸기 전에 쓴 답은 화면에 남아 있지만 보내지 않는다
+    "design-why": { text: "Design 이유" },
+    schedule: {
+      times: ["2026-10-25T09:00:00+09:00", "2026-10-24T09:30:00+09:00"],
+    },
+    portfolio: { text: "https://a.b", files: [FILE] },
+    resume: { files: [] },
+  }
+
+  it("공통 문항과 고른 파트 문항의 답만 담는다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, answers)
+
+    expect(request.noticeId).toBe("n1")
+    expect(request.firstChoice).toBe("PLAN")
+    expect(request.answers.map((answer) => answer.questionId)).toEqual([
+      "name",
+      "gender",
+      "area",
+      "pm-why",
+      "schedule",
+      "portfolio",
+    ])
+  })
+
+  it("빈 값과 빈 배열은 넣지 않고 선택지는 중복을 뺀다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, answers)
+
+    const byId = Object.fromEntries(
+      request.answers.map((answer) => [answer.questionId, answer]),
+    )
+    expect(byId.interest).toBeUndefined()
+    expect(byId.resume).toBeUndefined()
+    expect(byId.area).toEqual({ questionId: "area", selectedOptionIds: ["o2"] })
+    for (const answer of request.answers) {
+      for (const list of [
+        answer.selectedOptionIds,
+        answer.fileIds,
+        answer.times,
+      ]) {
+        expect(list ?? ["x"]).not.toEqual([])
+      }
+    }
+  })
+
+  it("면접 일정은 시간순이다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, answers)
+
+    expect(
+      request.answers.find((answer) => answer.questionId === "schedule")?.times,
+    ).toEqual(["2026-10-24T09:30:00+09:00", "2026-10-25T09:00:00+09:00"])
+  })
+
+  it("포트폴리오는 파일이 있으면 파일만 보낸다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, answers)
+
+    expect(
+      request.answers.find((answer) => answer.questionId === "portfolio"),
+    ).toEqual({ questionId: "portfolio", fileIds: ["f1"] })
+  })
+
+  it("포트폴리오는 링크만 있으면 textValue로 보낸다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, {
+      portfolio: { text: "https://a.b" },
+    })
+
+    expect(request.answers).toEqual([
+      { questionId: "portfolio", textValue: "https://a.b" },
+    ])
+  })
+
+  it("다른 파트를 고르면 그 파트 문항을 담는다", () => {
+    const request = buildSubmitRequest("n1", "DESIGN", SECTIONS, answers)
+
+    expect(request.answers.map((answer) => answer.questionId)).toContain(
+      "design-why",
+    )
+    expect(request.answers.map((answer) => answer.questionId)).not.toContain(
+      "pm-why",
+    )
+  })
+})

@@ -3,10 +3,10 @@ import { FormChoiceList, FormQuestion } from "@umc-product/react"
 import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { cn } from "@/utils/cn"
 
+import { FIRST_CHOICE_QUESTION_ID } from "./applicationSteps"
 import { getQuestionElementId } from "./questionFocus"
 import { getTrackLabel } from "./trackLabels"
 
-export const PART_CHOICE_QUESTION_ID = "first-choice"
 export const PART_CHOICE_TITLE = "희망 파트"
 
 interface PartChoiceFieldProps {
@@ -32,7 +32,7 @@ export function PartChoiceField({
   return (
     <div
       className="scroll-mt-[120px] outline-none"
-      id={getQuestionElementId(PART_CHOICE_QUESTION_ID)}
+      id={getQuestionElementId(FIRST_CHOICE_QUESTION_ID)}
       tabIndex={-1}
     >
       <FormQuestion
