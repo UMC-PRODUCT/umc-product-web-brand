@@ -87,7 +87,12 @@ function NoticeApplyPage() {
             {LOADING_MESSAGE}
           </p>
         ) : (
-          <ApplicationForm form={form.data} notice={notice.data} />
+          <ApplicationForm
+            form={form.data}
+            notice={notice.data}
+            // TODO: 제출 완료 화면 라우트를 추가하면 그곳으로 이동한다
+            onSubmitted={() => {}}
+          />
         )}
       </div>
     </div>

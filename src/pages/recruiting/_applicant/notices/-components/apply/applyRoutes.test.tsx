@@ -4,15 +4,38 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
+import { submitApplication } from "@/api/application.api"
 import { getApplyStatus, getNotice } from "@/api/notice.api"
 import { MOCK_OPEN_NOTICE } from "@/api/notice.mock"
 import { type ApplyStatus } from "@/api/notice.types"
 import { hasStoredSsoTokenSafely } from "@/auth/sso-client"
 import { routeTree } from "@/routeTree.gen"
+
+import {
+  MISSING_REQUIRED_TOAST_ACTION,
+  MISSING_REQUIRED_TOAST_MESSAGE,
+  SUBMIT_FAILED_TOAST_MESSAGE,
+} from "./ApplicationForm"
+import {
+  SUBMIT_CONFIRM_LABEL,
+  SUBMIT_CONFIRM_TITLE,
+} from "./SubmitConfirmDialog"
+
+vi.mock("@/api/application.api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/application.api")>()),
+  submitApplication: vi.fn(),
+}))
 
 vi.mock("@/api/notice.api", () => ({
   NoticeNotFoundError: class extends Error {},
@@ -41,6 +64,7 @@ vi.mock("@/auth/sso-client", () => ({
 
 const mockedGetApplyStatus = vi.mocked(getApplyStatus)
 const mockedGetNotice = vi.mocked(getNotice)
+const mockedSubmitApplication = vi.mocked(submitApplication)
 const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoTokenSafely)
 
 const NOTICE = MOCK_OPEN_NOTICE
@@ -167,5 +191,142 @@ describe("지원서 단계", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/recruiting/notices/open")
     })
+  })
+})
+
+async function goToLastStep() {
+  fireEvent.click(await screen.findByRole("radio", { name: "Design" }))
+  fireEvent.click(screen.getByRole("button", { name: "다음 1/2" }))
+  await screen.findByRole("button", { name: "제출하기" })
+}
+
+describe("필수 문항 확인", () => {
+  it("빠진 필수 문항이 있으면 오류 토스트를 띄우고 확인하기로 그 단계의 문항으로 간다", async () => {
+    setUp()
+    await renderAt(APPLY_PATH)
+    await goToLastStep()
+
+    fireEvent.click(screen.getByRole("button", { name: "제출하기" }))
+
+    const message = await screen.findByText(MISSING_REQUIRED_TOAST_MESSAGE, {
+      selector: ".umc-toast__message",
+    })
+    expect(message.closest(".umc-toast")).toHaveAttribute("data-color", "error")
+    expect(screen.queryByText(SUBMIT_CONFIRM_TITLE)).not.toBeInTheDocument()
+    expect(mockedSubmitApplication).not.toHaveBeenCalled()
+
+    // 첫 빈 문항은 첫 단계의 이름이다
+    fireEvent.click(
+      screen.getByText(MISSING_REQUIRED_TOAST_ACTION, {
+        selector: ".umc-toast__action",
+      }),
+    )
+    expect(
+      await screen.findByRole("button", { name: "다음 1/2" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("이름")).toBeInTheDocument()
+  })
+
+  it("희망 파트를 고르지 않고 파트 단계로 가려 하면 같은 토스트를 띄우고 이동하지 않는다", async () => {
+    setUp()
+    await renderAt(APPLY_PATH)
+
+    fireEvent.click(await screen.findByRole("button", { name: "다음 1/2" }))
+
+    expect(
+      await screen.findByText(MISSING_REQUIRED_TOAST_MESSAGE, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "다음 1/2" })).toBeInTheDocument()
+  })
+})
+
+describe("지원서 제출", () => {
+  async function fillRequired() {
+    fireEvent.click(await screen.findByRole("radio", { name: "Design" }))
+    const [name] = screen.getAllByRole("textbox")
+    fireEvent.change(name as HTMLElement, { target: { value: "이름" } })
+    fireEvent.change(screen.getByRole("textbox", { name: "지원 동기" }), {
+      target: { value: "동기" },
+    })
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: /09:00 ~ 09:30/,
+      })[0] as HTMLElement,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "다음 1/2" }))
+    fireEvent.change(await screen.findByRole("textbox"), {
+      target: { value: "Design 답" },
+    })
+  }
+
+  it("확인 모달에서 제출하면 고른 파트의 답만 보낸다", async () => {
+    setUp()
+    mockedSubmitApplication.mockResolvedValue({ applicationId: "a1" })
+    await renderAt(APPLY_PATH)
+    await fillRequired()
+
+    fireEvent.click(screen.getByRole("button", { name: "제출하기" }))
+
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText(SUBMIT_CONFIRM_TITLE)).toBeInTheDocument()
+    expect(within(dialog).getByText(NOTICE?.title ?? "")).toBeInTheDocument()
+    expect(within(dialog).getByText("Design")).toBeInTheDocument()
+    expect(mockedSubmitApplication).not.toHaveBeenCalled()
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: SUBMIT_CONFIRM_LABEL }),
+    )
+
+    await waitFor(() =>
+      expect(mockedSubmitApplication).toHaveBeenCalledTimes(1),
+    )
+    const request = mockedSubmitApplication.mock.calls[0]?.[0]
+    expect(request?.noticeId).toBe("notice-open-1")
+    expect(request?.firstChoice).toBe("DESIGN")
+    expect(request?.answers.map((answer) => answer.questionId)).toEqual([
+      "101",
+      "103",
+      "106",
+      "301",
+    ])
+  })
+
+  it("모달의 닫기를 누르면 제출하지 않는다", async () => {
+    setUp()
+    await renderAt(APPLY_PATH)
+    await fillRequired()
+
+    fireEvent.click(screen.getByRole("button", { name: "제출하기" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    expect(mockedSubmitApplication).not.toHaveBeenCalled()
+  })
+
+  it("제출이 실패하면 오류 토스트를 띄우고 제출하기 버튼을 다시 쓸 수 있다", async () => {
+    setUp()
+    mockedSubmitApplication.mockRejectedValue(new Error("fail"))
+    await renderAt(APPLY_PATH)
+    await fillRequired()
+
+    fireEvent.click(screen.getByRole("button", { name: "제출하기" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: SUBMIT_CONFIRM_LABEL }),
+    )
+
+    expect(
+      await screen.findByText(SUBMIT_FAILED_TOAST_MESSAGE, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "제출하기" }),
+    ).not.toHaveAttribute("data-loading")
   })
 })

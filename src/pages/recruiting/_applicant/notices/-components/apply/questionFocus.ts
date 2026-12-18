@@ -9,7 +9,7 @@ const FOCUSABLE_SELECTOR =
 export function focusQuestion(questionId: string): boolean {
   const element = document.getElementById(getQuestionElementId(questionId))
   if (!element) return false
-  element.scrollIntoView({ block: "center" })
+  element.scrollIntoView?.({ block: "center" })
   const target = element.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
   ;(target ?? element).focus({ preventScroll: true })
   return true
