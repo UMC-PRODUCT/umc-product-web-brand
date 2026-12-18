@@ -23,6 +23,10 @@ import { hasStoredSsoTokenSafely } from "@/auth/sso-client"
 import { routeTree } from "@/routeTree.gen"
 
 import {
+  LEAVE_DIALOG_DESCRIPTION,
+  LEAVE_DIALOG_LEAVE_LABEL,
+  LEAVE_DIALOG_STAY_LABEL,
+  LEAVE_DIALOG_TITLE,
   MISSING_REQUIRED_TOAST_ACTION,
   MISSING_REQUIRED_TOAST_MESSAGE,
   SUBMIT_FAILED_TOAST_MESSAGE,
@@ -395,5 +399,59 @@ describe("지원서 제출 완료 화면", () => {
     expect(
       await screen.findByText("지원서가 정상적으로 제출되었어요."),
     ).toBeInTheDocument()
+  })
+})
+
+describe("작성 중 페이지 이탈", () => {
+  it("작성한 내용이 있으면 이전을 눌렀을 때 확인 모달을 띄우고 계속 작성하기로 머문다", async () => {
+    setUp()
+    const router = await renderAt(APPLY_PATH)
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Design" }))
+    fireEvent.click(screen.getByRole("button", { name: "이전" }))
+
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText(LEAVE_DIALOG_TITLE)).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(LEAVE_DIALOG_DESCRIPTION),
+    ).toBeInTheDocument()
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: LEAVE_DIALOG_STAY_LABEL }),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    expect(router.state.location.pathname).toBe(APPLY_PATH)
+    expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
+  })
+
+  it("나가기를 누르면 공고 화면으로 나간다", async () => {
+    setUp()
+    const router = await renderAt(APPLY_PATH)
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Design" }))
+    fireEvent.click(screen.getByRole("button", { name: "이전" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: LEAVE_DIALOG_LEAVE_LABEL }),
+    )
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/recruiting/notices/open")
+    })
+  })
+
+  it("작성한 내용이 없으면 확인 없이 나간다", async () => {
+    setUp()
+    const router = await renderAt(APPLY_PATH)
+
+    fireEvent.click(await screen.findByRole("button", { name: "이전" }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/recruiting/notices/open")
+    })
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 })

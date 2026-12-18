@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
-import { WarningIcon } from "@umc-product/icons"
-import { Button, FormSheet, useToast } from "@umc-product/react"
+import { useBlocker, useNavigate } from "@tanstack/react-router"
+import { WarningIcon, WarningTriangleIcon } from "@umc-product/icons"
+import { Button, Dialog, FormSheet, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 
 import { submitApplication, uploadPortfolioFile } from "@/api/application.api"
@@ -23,7 +23,11 @@ import {
   buildApplicationSteps,
   FIRST_CHOICE_QUESTION_ID,
 } from "./applicationSteps"
-import { applyFormReducer, INITIAL_APPLY_FORM_STATE } from "./applyFormReducer"
+import {
+  applyFormReducer,
+  hasWrittenContent,
+  INITIAL_APPLY_FORM_STATE,
+} from "./applyFormReducer"
 import { PartChoiceField } from "./PartChoiceField"
 import { focusQuestion } from "./questionFocus"
 import { SubmitConfirmDialog } from "./SubmitConfirmDialog"
@@ -36,6 +40,13 @@ export const MISSING_REQUIRED_TOAST_ACTION = "확인하기"
 // 시안에 없는 문구라 디자이너 확인이 필요하다
 export const SUBMIT_FAILED_TOAST_MESSAGE =
   "지원서를 제출하지 못했어요. 다시 시도해 주세요."
+
+// Figma 2188:311957 페이지 이탈 모달
+export const LEAVE_DIALOG_TITLE = "페이지를 나가시겠어요?"
+export const LEAVE_DIALOG_DESCRIPTION =
+  "페이지를 나가면 작성중인 내용은 삭제되며, 복구할 수 없어요."
+export const LEAVE_DIALOG_LEAVE_LABEL = "나가기"
+export const LEAVE_DIALOG_STAY_LABEL = "계속 작성하기"
 
 interface ApplicationFormProps {
   notice: NoticeDetail
@@ -118,9 +129,23 @@ export function ApplicationForm({
     })
   }
 
+  // 작성한 내용이 있을 때만 페이지를 나가기 전에 확인한다. 제출이 끝나면 막지 않는다
+  const shouldBlockRef = useRef(false)
+  shouldBlockRef.current = hasWrittenContent(state)
+  const isSubmittedRef = useRef(false)
+  const isLeavingRef = useRef(false)
+  const blocker = useBlocker({
+    shouldBlockFn: () => shouldBlockRef.current && !isSubmittedRef.current,
+    enableBeforeUnload: () => shouldBlockRef.current && !isSubmittedRef.current,
+    withResolver: true,
+  })
+
   const submitMutation = useMutation({
     mutationFn: submitApplication,
-    onSuccess: (_response, request) => onSubmitted(request.firstChoice),
+    onSuccess: (_response, request) => {
+      isSubmittedRef.current = true
+      onSubmitted(request.firstChoice)
+    },
     onError: () => {
       toast.show({
         message: SUBMIT_FAILED_TOAST_MESSAGE,
@@ -277,6 +302,25 @@ export function ApplicationForm({
           {isLastStep ? "제출하기" : `다음 ${state.stepIndex + 1}/${stepCount}`}
         </Button>
       </div>
+
+      <Dialog
+        cancelLabel={LEAVE_DIALOG_LEAVE_LABEL}
+        color="error"
+        confirmLabel={LEAVE_DIALOG_STAY_LABEL}
+        description={LEAVE_DIALOG_DESCRIPTION}
+        icon={<WarningTriangleIcon />}
+        onCancel={() => {
+          isLeavingRef.current = true
+          blocker.proceed?.()
+        }}
+        onOpenChange={(open) => {
+          // 계속 작성하기와 바깥 클릭, Esc는 모두 이동을 취소한다. 나가기는 onCancel에서 이미 처리했다
+          if (!open && !isLeavingRef.current) blocker.reset?.()
+          if (open) isLeavingRef.current = false
+        }}
+        open={blocker.status === "blocked"}
+        title={LEAVE_DIALOG_TITLE}
+      />
 
       <SubmitConfirmDialog
         firstChoice={state.firstChoice}
