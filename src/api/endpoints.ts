@@ -31,6 +31,15 @@ export const ENDPOINTS = {
     previews: (gisuId: string) =>
       `/recruiting/admin/gisus/${gisuId}/quota-previews`,
   },
+  application: {
+    // 지원서 양식 조회 (RecruitingApplicationFormV2Response)
+    form: (noticeId: string) =>
+      `/recruiting/notices/${noticeId}/application-form`,
+    // 지원서 제출 (POST, 201)
+    submit: "/recruiting/applications",
+    // 지원 가능 여부 확인 (?noticeId=)
+    eligibility: "/recruiting/applications/eligibility",
+  },
   curriculum: {
     part: partCurriculumsPath,
     publish: (gisuId: string, partId: string) =>
