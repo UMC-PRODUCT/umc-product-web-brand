@@ -579,9 +579,48 @@ describe("비로그인 공고 목록", () => {
     })
     expect(mockedGetNotice).not.toHaveBeenCalled()
   })
+
+  it("토큰이 있어도 내 정보 조회가 실패하면 마감 공고 상세 대신 목록으로 보낸다", async () => {
+    mockedHasStoredSsoToken.mockReturnValue(true)
+    mockedGetMe.mockRejectedValue(new Error("network"))
+
+    const router = await renderAt("/recruiting/notices/closed/closed-2")
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/recruiting/notices/closed")
+    })
+    expect(mockedGetNotice).not.toHaveBeenCalled()
+  })
 })
 
 describe("로그인 확인 중", () => {
+  it("마감 공고 상세는 내 정보 응답이 온 뒤에 본문을 조회한다", async () => {
+    let resolveMe: ((me: MyInfo | null) => void) | undefined
+    mockedHasStoredSsoToken.mockReturnValue(true)
+    mockedGetMe.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveMe = resolve
+        }),
+    )
+    mockedGetNotice.mockResolvedValue(makeNotice())
+
+    await renderAt("/recruiting/notices/closed/closed-2")
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "마감된 공고를 불러오고 있어요.",
+    )
+    expect(mockedGetNotice).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveMe?.(SAMPLE_ME)
+    })
+    expect(
+      await screen.findByRole("button", { name: "지원하기" }),
+    ).toBeDisabled()
+    expect(mockedGetNotice).toHaveBeenCalledWith("closed-2")
+  })
+
   it("내 정보 응답이 오기 전에는 비로그인 목록도 내 학교 공고도 조회하지 않는다", async () => {
     let resolveMe: ((me: MyInfo | null) => void) | undefined
     mockedHasStoredSsoToken.mockReturnValue(true)
