@@ -2,66 +2,74 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { closedNoticesQuery } from "@/api/notice.queries"
-import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { useApplicantSession } from "@/components/recruiting/useApplicantSession"
 
-import { NoticeDetailCard } from "../-components/NoticeDetailCard"
+import { ClosedNoticeView } from "../-components/ClosedNoticeView"
 import { NoticeEmpty } from "../-components/NoticeEmpty"
 import { NoticeListItem } from "../-components/NoticeListItem"
+import {
+  NoticeLoadError,
+  NoticeLoading,
+  NoticePage,
+} from "../-components/NoticePage"
+import { NOTICE_MESSAGES } from "../-components/noticeMessages"
+import { parseNoticeListSearch } from "../-components/noticeSearch"
+import { PublicNoticeList } from "../-components/PublicNoticeList"
 
-const PAGE_DESCRIPTION = "마감된 공고를 확인할 수 있어요."
-const EMPTY_MESSAGE = "마감된 모집 공고가 없어요."
-const LOADING_MESSAGE = "마감된 공고를 불러오고 있어요."
-const LOAD_ERROR_MESSAGE = "마감된 공고를 불러오지 못했어요."
+const MESSAGES = NOTICE_MESSAGES.closed
 
 export const Route = createFileRoute("/recruiting/_applicant/notices/closed/")({
+  validateSearch: parseNoticeListSearch,
   component: ClosedNoticesPage,
 })
 
 function ClosedNoticesPage() {
-  const {
-    data: notices = [],
-    isPending,
-    isError,
-  } = useQuery(closedNoticesQuery())
-  const singleNotice = notices.length === 1 ? notices[0] : undefined
+  const session = useApplicantSession()
+  const { page = 1 } = Route.useSearch()
+  const navigate = Route.useNavigate()
 
   return (
-    // Figma 1766:278521 Contents Area 여백 48 120 80 32, 본문 최대 폭 1072
-    <div className="pt-(--umc-spacing-padding-48) pr-[120px] pb-[80px] pl-(--umc-spacing-padding-32)">
-      <div className="flex max-w-[1072px] flex-col gap-(--umc-spacing-gap-32)">
-        <RecruitingPageHeader
-          description={PAGE_DESCRIPTION}
-          title="마감된 공고"
+    <NoticePage description={MESSAGES.description} title={MESSAGES.title}>
+      {session.status === "checking" ? (
+        <NoticeLoading>{MESSAGES.loading}</NoticeLoading>
+      ) : session.status === "signed-in" ? (
+        <MySchoolClosedNotices />
+      ) : (
+        <PublicNoticeList
+          onPageChange={(next) =>
+            void navigate({
+              search: { page: next > 1 ? next : undefined },
+              replace: true,
+              resetScroll: false,
+            })
+          }
+          page={page}
+          status="closed"
         />
+      )}
+    </NoticePage>
+  )
+}
 
-        {isPending ? (
-          <p
-            className="py-16 text-center text-body-1-medium text-neutral-weak-500"
-            role="status"
-          >
-            {LOADING_MESSAGE}
-          </p>
-        ) : isError ? (
-          <p
-            className="py-16 text-center text-body-1-medium text-neutral-weak-500"
-            role="alert"
-          >
-            {LOAD_ERROR_MESSAGE}
-          </p>
-        ) : notices.length === 0 ? (
-          <NoticeEmpty message={EMPTY_MESSAGE} />
-        ) : singleNotice ? (
-          <NoticeDetailCard notice={singleNotice} />
-        ) : (
-          <ul className="flex flex-col gap-(--umc-spacing-gap-12)">
-            {notices.map((notice) => (
-              <li key={notice.noticeId}>
-                <NoticeListItem notice={notice} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+// 로그인하면 소속 학교의 마감 공고만 보여 준다. 1건이면 본문을 바로, 2건 이상이면 목록을 둔다
+function MySchoolClosedNotices() {
+  const { data: notices, isPending, isError } = useQuery(closedNoticesQuery())
+
+  if (isPending) return <NoticeLoading>{MESSAGES.loading}</NoticeLoading>
+  if (isError) return <NoticeLoadError>{MESSAGES.loadError}</NoticeLoadError>
+
+  const [firstNotice] = notices
+  if (!firstNotice) return <NoticeEmpty message={MESSAGES.empty} />
+  if (notices.length === 1) {
+    return <ClosedNoticeView noticeId={firstNotice.noticeId} />
+  }
+  return (
+    <ul className="flex flex-col gap-(--umc-spacing-gap-12)">
+      {notices.map((notice) => (
+        <li key={notice.noticeId}>
+          <NoticeListItem notice={notice} status="closed" />
+        </li>
+      ))}
+    </ul>
   )
 }
