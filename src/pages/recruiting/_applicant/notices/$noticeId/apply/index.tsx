@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { type BreadcrumbItem } from "@umc-product/react"
 import { useEffect } from "react"
 
@@ -9,6 +9,7 @@ import { applyStatusQuery, noticeDetailQuery } from "@/api/notice.queries"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 
 import { ApplicationForm } from "../../-components/apply/ApplicationForm"
+import { requireApplicantLogin } from "../../-components/apply/requireApplicantLogin"
 
 const PAGE_DESCRIPTION = "진행 중인 모집 공고를 확인하고 지원할 수 있어요."
 const LOADING_MESSAGE = "지원서 양식을 불러오고 있어요."
@@ -25,19 +26,8 @@ const APPLY_BREADCRUMBS: BreadcrumbItem[] = [
 export const Route = createFileRoute(
   "/recruiting/_applicant/notices/$noticeId/apply/",
 )({
-  // 로그인하지 않았으면 로그인 뒤 이 화면으로 돌아오게 한다(공고 화면의 지원하기 버튼과 같은 방식).
   // 지원 가능 여부는 화면에서 확인한다
-  beforeLoad: async ({ location }) => {
-    // beforeLoad는 코드 분할되지 않는다. SSO 패키지가 랜딩 첫 번들에 들어가지 않게 여기서 불러온다
-    const { hasStoredSsoTokenSafely } = await import("@/auth/sso-client")
-    if (!hasStoredSsoTokenSafely()) {
-      throw redirect({
-        to: "/login",
-        search: { redirect: location.href },
-        replace: true,
-      })
-    }
-  },
+  beforeLoad: ({ location }) => requireApplicantLogin(location),
   component: NoticeApplyPage,
 })
 
@@ -90,8 +80,14 @@ function NoticeApplyPage() {
           <ApplicationForm
             form={form.data}
             notice={notice.data}
-            // TODO: 제출 완료 화면 라우트를 추가하면 그곳으로 이동한다
-            onSubmitted={() => {}}
+            onSubmitted={(part) =>
+              void navigate({
+                to: "/recruiting/notices/$noticeId/apply/complete",
+                params: { noticeId },
+                search: { part },
+                replace: true,
+              })
+            }
           />
         )}
       </div>

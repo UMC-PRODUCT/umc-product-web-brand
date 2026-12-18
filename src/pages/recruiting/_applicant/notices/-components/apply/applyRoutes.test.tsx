@@ -261,10 +261,10 @@ describe("지원서 제출", () => {
     })
   }
 
-  it("확인 모달에서 제출하면 고른 파트의 답만 보낸다", async () => {
+  it("확인 모달에서 제출하면 고른 파트의 답만 보내고 완료 화면으로 간다", async () => {
     setUp()
     mockedSubmitApplication.mockResolvedValue({ applicationId: "a1" })
-    await renderAt(APPLY_PATH)
+    const router = await renderAt(APPLY_PATH)
     await fillRequired()
 
     fireEvent.click(screen.getByRole("button", { name: "제출하기" }))
@@ -291,6 +291,14 @@ describe("지원서 제출", () => {
       "106",
       "301",
     ])
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`${APPLY_PATH}/complete`)
+    })
+    expect(router.state.location.search).toEqual({ part: "DESIGN" })
+    expect(
+      await screen.findByText("Design 파트 지원서가 정상적으로 제출되었어요."),
+    ).toBeInTheDocument()
   })
 
   it("모달의 닫기를 누르면 제출하지 않는다", async () => {
@@ -328,5 +336,64 @@ describe("지원서 제출", () => {
     expect(
       screen.getByRole("button", { name: "제출하기" }),
     ).not.toHaveAttribute("data-loading")
+  })
+})
+
+describe("지원서 제출 완료 화면", () => {
+  const COMPLETE_PATH = `${APPLY_PATH}/complete?part=PLAN`
+
+  it("로그인하지 않았으면 로그인 화면으로 보낸다", async () => {
+    const router = await renderAt(COMPLETE_PATH)
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login")
+    })
+  })
+
+  it("제목과 제출한 파트, 안내, 모집 일정을 보여 준다", async () => {
+    setUp()
+
+    await renderAt(COMPLETE_PATH)
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "지원서 제출 완료",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText("PM 파트 지원서가 정상적으로 제출되었어요."),
+    ).toBeInTheDocument()
+    expect(screen.getByText("서류 모집 기간")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "내 지원서 보기" }),
+    ).toBeInTheDocument()
+    const nav = screen.getByRole("navigation", { name: "브레드크럼" })
+    expect(
+      within(nav)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["모집 공고", "진행 중인 공고", "지원하기", "지원서 제출 완료"])
+  })
+
+  it("이전을 누르면 진행 중인 공고로 간다", async () => {
+    setUp()
+    const router = await renderAt(COMPLETE_PATH)
+
+    fireEvent.click(await screen.findByRole("button", { name: "이전" }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/recruiting/notices/open")
+    })
+  })
+
+  it("알 수 없는 파트 값은 무시한다", async () => {
+    setUp()
+
+    await renderAt(`${APPLY_PATH}/complete?part=UNKNOWN`)
+
+    expect(
+      await screen.findByText("지원서가 정상적으로 제출되었어요."),
+    ).toBeInTheDocument()
   })
 })
