@@ -15,7 +15,8 @@ import {
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { submitApplication } from "@/api/application.api"
+import { getApplicationForm, submitApplication } from "@/api/application.api"
+import { createMockApplicationForm } from "@/api/applicationForm.mock"
 import { getApplyStatus, getNotice } from "@/api/notice.api"
 import { MOCK_OPEN_NOTICE } from "@/api/notice.mock"
 import { type ApplyStatus } from "@/api/notice.types"
@@ -38,6 +39,7 @@ import {
 
 vi.mock("@/api/application.api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/application.api")>()),
+  getApplicationForm: vi.fn(),
   submitApplication: vi.fn(),
 }))
 
@@ -68,6 +70,7 @@ vi.mock("@/auth/sso-client", () => ({
 
 const mockedGetApplyStatus = vi.mocked(getApplyStatus)
 const mockedGetNotice = vi.mocked(getNotice)
+const mockedGetApplicationForm = vi.mocked(getApplicationForm)
 const mockedSubmitApplication = vi.mocked(submitApplication)
 const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoTokenSafely)
 
@@ -99,6 +102,10 @@ function setUp(status: ApplyStatus = "available") {
   mockedHasStoredSsoToken.mockReturnValue(true)
   mockedGetApplyStatus.mockResolvedValue(status)
   mockedGetNotice.mockResolvedValue(NOTICE)
+  // 양식 내용이 바뀌어도 화면 흐름 테스트가 깨지지 않게 #257 mock 양식(2단계)으로 고정한다
+  mockedGetApplicationForm.mockImplementation(async (noticeId) =>
+    createMockApplicationForm(noticeId),
+  )
 }
 
 // jsdom에는 PointerEvent가 없어 디자인 시스템의 선택 입력(Base UI)이 클릭을 처리하지 못한다

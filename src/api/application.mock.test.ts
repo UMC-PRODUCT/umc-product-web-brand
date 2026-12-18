@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest"
+
+import { buildSubmitRequest } from "@/pages/recruiting/_applicant/notices/-components/apply/applicationAnswers"
+import { buildApplicationSteps } from "@/pages/recruiting/_applicant/notices/-components/apply/applicationSteps"
+
+import { createMockApplyForm } from "./application.mock"
+
+function trackFirstTitle(firstChoice: "PLAN" | "DESIGN"): string | undefined {
+  const plan = buildApplicationSteps(
+    createMockApplyForm("n").sections,
+    firstChoice,
+  )
+  const item = plan.steps[plan.trackStepIndex ?? -1]?.items[0]
+  return item?.kind === "question" ? item.question.title : undefined
+}
+
+describe("createMockApplyForm", () => {
+  it("시안과 같은 4단계로 나뉜다", () => {
+    const plan = buildApplicationSteps(createMockApplyForm("n").sections, null)
+
+    expect(plan.steps).toHaveLength(4)
+    expect(plan.steps.map((step) => step.kind)).toEqual([
+      "common",
+      "common",
+      "track",
+      "common",
+    ])
+    expect(plan.partChoiceStepIndex).toBe(1)
+    expect(plan.trackStepIndex).toBe(2)
+    expect(plan.steps[1]?.items[0]?.kind).toBe("part-choice")
+  })
+
+  it("문항 id가 양식 전체에서 겹치지 않는다", () => {
+    const ids = createMockApplyForm("n").sections.flatMap((section) =>
+      section.questions.map((question) => question.questionId),
+    )
+
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it("고른 파트에 따라 파트 단계의 문항이 바뀐다", () => {
+    expect(trackFirstTitle("PLAN")).toBeDefined()
+    expect(trackFirstTitle("DESIGN")).toBeDefined()
+    expect(trackFirstTitle("PLAN")).not.toBe(trackFirstTitle("DESIGN"))
+  })
+
+  it("제출 요청에 다른 파트 문항을 담지 않는다", () => {
+    const { sections } = createMockApplyForm("n")
+    const otherTrackQuestionIds = new Set(
+      sections
+        .filter(
+          (section) => section.type === "TRACK" && section.track !== "PLAN",
+        )
+        .flatMap((section) => section.questions.map((q) => q.questionId)),
+    )
+    const answers = Object.fromEntries(
+      sections.flatMap((section) =>
+        section.questions
+          .filter((question) => question.type === "LONG_TEXT")
+          .map((question) => [question.questionId, { text: "답" }]),
+      ),
+    )
+
+    const request = buildSubmitRequest("n", "PLAN", sections, answers)
+
+    expect(request.answers.length).toBeGreaterThan(0)
+    for (const answer of request.answers) {
+      expect(otherTrackQuestionIds.has(answer.questionId)).toBe(false)
+    }
+    expect(request.answers.map((answer) => answer.questionId)).toContain("301")
+  })
+
+  it("면접 일정 슬롯을 담는다", () => {
+    expect(createMockApplyForm("n").interviewSlots.length).toBeGreaterThan(0)
+  })
+})

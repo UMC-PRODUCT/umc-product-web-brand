@@ -1,4 +1,5 @@
 import {
+  createMockApplyForm,
   submitMockApplication,
   uploadMockPortfolioFile,
 } from "./application.mock"
@@ -7,7 +8,6 @@ import {
   type SubmitApplicationResponse,
   type UploadedApplicationFile,
 } from "./application.types"
-import { createMockApplicationForm } from "./applicationForm.mock"
 import { type RecruitingApplicationFormV2Response } from "./applicationForm.types"
 
 // 지원서 양식 조회·제출 API 연결 전이라 mock으로 연결한다.
@@ -17,7 +17,7 @@ import { type RecruitingApplicationFormV2Response } from "./applicationForm.type
 export async function getApplicationForm(
   noticeId: string,
 ): Promise<RecruitingApplicationFormV2Response> {
-  return createMockApplicationForm(noticeId)
+  return createMockApplyForm(noticeId)
 }
 
 // POST /api/v2/recruiting/applications (201)
