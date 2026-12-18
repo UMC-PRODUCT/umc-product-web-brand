@@ -1,0 +1,264 @@
+import {
+  FormAttachmentField,
+  FormChoiceList,
+  FormQuestion,
+  FormTextAnswer,
+  Select,
+  TextFieldBox,
+} from "@umc-product/react"
+import { useState } from "react"
+
+import {
+  type ApplicationAnswerDraft,
+  type UploadedApplicationFile,
+} from "@/api/application.types"
+import { type RecruitingApplicationFormV2Question } from "@/api/applicationForm.types"
+import { InterviewScheduleSelector } from "@/components/recruiting/interview-schedule/InterviewScheduleSelector"
+import { cn } from "@/utils/cn"
+
+import { getQuestionElementId } from "./questionFocus"
+
+export const SHORT_TEXT_PLACEHOLDER = "작성하세요"
+export const SELECT_PLACEHOLDER = "선택하세요"
+export const FILE_PLACEHOLDER =
+  "파일을 첨부하세요. 파일은 200MB 이하의 PDF 파일만 업로드 할 수 있어요."
+// Figma 2188:298788 포트폴리오 입력 상태
+export const PORTFOLIO_PLACEHOLDER =
+  "링크를 입력하거나 파일을 첨부하세요. 파일은 200MB 이하의 PDF 파일만 업로드 할 수 있어요."
+export const FILE_REJECT_MESSAGE = "200MB 이하의 PDF 파일만 올릴 수 있어요."
+// 시안에 없는 문구라 확인이 필요하다
+export const FILE_UPLOAD_FAILED_MESSAGE =
+  "파일을 올리지 못했어요. 다시 시도해 주세요."
+
+const PDF_ACCEPT = ["application/pdf"]
+// storage PORTFOLIO 카테고리 제한 200MB
+const FILE_MAX_SIZE = 200 * 1024 * 1024
+
+interface ApplicationQuestionFieldProps {
+  question: RecruitingApplicationFormV2Question
+  // 단계마다 01부터 매긴 번호
+  number: string
+  answer: ApplicationAnswerDraft | undefined
+  onAnswerChange?: (answer: ApplicationAnswerDraft) => void
+  // SCHEDULE 문항에 쓰는 서버 interviewSlots
+  interviewSlots?: readonly string[]
+  // 파일 업로드. 없으면 첨부 버튼을 눌러도 고른 파일을 올리지 않는다
+  onUploadFile?: (file: File) => Promise<UploadedApplicationFile>
+  readOnly?: boolean
+  // 필수 문항 미응답 강조
+  invalid?: boolean
+}
+
+// 지원서 문항 한 개. 문항 종류에 맞는 디자인 시스템 입력을 고른다
+export function ApplicationQuestionField({
+  question,
+  number,
+  answer,
+  onAnswerChange,
+  interviewSlots = [],
+  onUploadFile,
+  readOnly = false,
+  invalid = false,
+}: ApplicationQuestionFieldProps) {
+  return (
+    <div
+      className="scroll-mt-[120px] outline-none"
+      id={getQuestionElementId(question.questionId)}
+      tabIndex={-1}
+    >
+      <FormQuestion
+        description={
+          question.description ? (
+            <span className="whitespace-pre-line">{question.description}</span>
+          ) : undefined
+        }
+        number={number}
+        readOnly={readOnly}
+        required={question.required}
+        title={question.title}
+      >
+        <QuestionInput
+          answer={answer}
+          interviewSlots={interviewSlots}
+          invalid={invalid}
+          onAnswerChange={onAnswerChange}
+          onUploadFile={onUploadFile}
+          question={question}
+          readOnly={readOnly}
+        />
+      </FormQuestion>
+    </div>
+  )
+}
+
+type QuestionInputProps = Omit<ApplicationQuestionFieldProps, "number">
+
+function QuestionInput({
+  question,
+  answer,
+  onAnswerChange,
+  interviewSlots = [],
+  onUploadFile,
+  readOnly = false,
+  invalid = false,
+}: QuestionInputProps) {
+  // TODO: isOther(기타) 선택지의 직접 입력은 담을 필드가 정해지지 않아 일반 선택지로 그린다
+  const options = question.options.map((option) => ({
+    value: option.optionId,
+    label: option.content,
+  }))
+  const selectedIds = answer?.optionIds ?? []
+  // 디자인 시스템 FormChoiceList는 invalid가 없어 테두리만 덮는다
+  const choiceClassName = cn(invalid && "border-error-strong-500")
+
+  switch (question.type) {
+    case "SHORT_TEXT":
+      return (
+        <TextFieldBox
+          aria-label={question.title}
+          clearable={false}
+          invalid={invalid}
+          onChange={(event) =>
+            onAnswerChange?.({ ...answer, text: event.target.value })
+          }
+          placeholder={SHORT_TEXT_PLACEHOLDER}
+          readOnly={readOnly}
+          required={question.required}
+          value={answer?.text ?? ""}
+        />
+      )
+    case "LONG_TEXT":
+      return (
+        <FormTextAnswer
+          // 최대 글자 수를 받을 필드가 API에 없어 글자 수만 보여 준다
+          caption={readOnly ? undefined : `${(answer?.text ?? "").length}자`}
+          invalid={invalid}
+          onChange={(event) =>
+            onAnswerChange?.({ ...answer, text: event.target.value })
+          }
+          placeholder={SHORT_TEXT_PLACEHOLDER}
+          value={answer?.text ?? ""}
+        />
+      )
+    case "RADIO":
+      return (
+        <FormChoiceList
+          className={choiceClassName}
+          onValueChange={(value) =>
+            onAnswerChange?.({ ...answer, optionIds: [value] })
+          }
+          options={options}
+          type="single"
+          value={selectedIds[0] ?? null}
+        />
+      )
+    case "CHECKBOX":
+      return (
+        <FormChoiceList
+          className={choiceClassName}
+          onValueChange={(value) =>
+            onAnswerChange?.({ ...answer, optionIds: value })
+          }
+          options={options}
+          type="multiple"
+          value={selectedIds}
+        />
+      )
+    case "DROPDOWN":
+      return (
+        <Select
+          aria-label={question.title}
+          disabled={readOnly}
+          invalid={invalid}
+          onValueChange={(value) =>
+            onAnswerChange?.({ ...answer, optionIds: value ? [value] : [] })
+          }
+          options={options}
+          placeholder={SELECT_PLACEHOLDER}
+          value={selectedIds[0] ?? null}
+        />
+      )
+    case "SCHEDULE":
+      return (
+        <InterviewScheduleSelector
+          invalid={invalid}
+          onValueChange={(times) => onAnswerChange?.({ ...answer, times })}
+          readOnly={readOnly}
+          slots={interviewSlots}
+          value={answer?.times ?? []}
+        />
+      )
+    case "FILE":
+    case "PORTFOLIO":
+      return (
+        <AttachmentInput
+          answer={answer}
+          invalid={invalid}
+          onAnswerChange={onAnswerChange}
+          onUploadFile={onUploadFile}
+          question={question}
+          readOnly={readOnly}
+        />
+      )
+  }
+}
+
+function AttachmentInput({
+  question,
+  answer,
+  onAnswerChange,
+  onUploadFile,
+  readOnly = false,
+  invalid = false,
+}: QuestionInputProps) {
+  const [isUploading, setIsUploading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const isPortfolio = question.type === "PORTFOLIO"
+  const file = answer?.files?.[0]
+
+  const handleFileSelect = async (selected: File) => {
+    if (!onUploadFile) return
+    setErrorMessage(null)
+    setIsUploading(true)
+    try {
+      const uploaded = await onUploadFile(selected)
+      // 링크와 파일은 함께 보내지 않는다
+      onAnswerChange?.({ ...answer, text: undefined, files: [uploaded] })
+    } catch {
+      setErrorMessage(FILE_UPLOAD_FAILED_MESSAGE)
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  return (
+    <FormAttachmentField
+      accept={PDF_ACCEPT}
+      attachment={file ? { label: file.name } : null}
+      disabled={isUploading}
+      errorMessage={errorMessage}
+      invalid={invalid || errorMessage !== null}
+      maxSize={FILE_MAX_SIZE}
+      onAttachmentRemove={() => onAnswerChange?.({ ...answer, files: [] })}
+      onChange={
+        isPortfolio
+          ? (event) => onAnswerChange?.({ ...answer, text: event.target.value })
+          : undefined
+      }
+      // FILE 문항은 링크를 받지 않아 입력 칸에 글자가 들어가지 않게 막는다
+      onKeyDown={
+        isPortfolio
+          ? undefined
+          : (event) => {
+              if (event.key !== "Tab") event.preventDefault()
+            }
+      }
+      onPaste={isPortfolio ? undefined : (event) => event.preventDefault()}
+      onFileSelect={(selected) => void handleFileSelect(selected)}
+      onReject={() => setErrorMessage(FILE_REJECT_MESSAGE)}
+      placeholder={isPortfolio ? PORTFOLIO_PLACEHOLDER : FILE_PLACEHOLDER}
+      readOnly={readOnly}
+      value={isPortfolio ? (answer?.text ?? "") : ""}
+    />
+  )
+}
