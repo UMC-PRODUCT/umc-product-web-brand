@@ -161,9 +161,14 @@ describe("지원서 단계", () => {
 
     await renderAt(APPLY_PATH)
 
+    // 시안: 제목은 "UMC 11기 정규 모집", 둘째 줄은 학교 이름
     expect(
-      await screen.findByRole("heading", { level: 2, name: NOTICE?.title }),
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "UMC 11기 정규 모집",
+      }),
     ).toBeInTheDocument()
+    expect(screen.getByText("한양대학교 ERICA")).toBeInTheDocument()
     expect(screen.getByText("희망 파트")).toBeInTheDocument()
     expect(screen.getByRole("radio", { name: "Mobile PE" })).toBeInTheDocument()
     expect(screen.getByText("이름")).toBeInTheDocument()
@@ -184,6 +189,7 @@ describe("지원서 단계", () => {
       screen.queryByText("PM 파트에서 해 보고 싶은 일을 적어 주세요."),
     ).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "제출하기" })).toBeInTheDocument()
+    expect(screen.getByText("한양대학교 ERICA · Design")).toBeInTheDocument()
     expect(window.scrollTo).toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole("button", { name: "이전" }))
