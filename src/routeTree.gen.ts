@@ -24,9 +24,11 @@ import { Route as RecruitingAdminRouteRouteImport } from './pages/recruiting/_ad
 import { Route as RecruitingAdminManageRouteRouteImport } from './pages/recruiting/_admin/manage/route'
 import { Route as RecruitingApplicantNoticesIndexRouteImport } from './pages/recruiting/_applicant/notices/index'
 import { Route as RecruitingApplicantGuideIndexRouteImport } from './pages/recruiting/_applicant/guide/index'
+import { Route as RecruitingApplicantApplicationsIndexRouteImport } from './pages/recruiting/_applicant/applications/index'
 import { Route as RecruitingAdminManageIndexRouteImport } from './pages/recruiting/_admin/manage/index'
 import { Route as RecruitingApplicantNoticesOpenIndexRouteImport } from './pages/recruiting/_applicant/notices/open/index'
 import { Route as RecruitingApplicantNoticesClosedIndexRouteImport } from './pages/recruiting/_applicant/notices/closed/index'
+import { Route as RecruitingApplicantApplicationsApplicationIdIndexRouteImport } from './pages/recruiting/_applicant/applications/$applicationId/index'
 import { Route as RecruitingAdminSettingsGenerationsIndexRouteImport } from './pages/recruiting/_admin/settings/generations/index'
 import { Route as RecruitingAdminManageQuestionsIndexRouteImport } from './pages/recruiting/_admin/manage/questions/index'
 import { Route as RecruitingAdminManageNoticesIndexRouteImport } from './pages/recruiting/_admin/manage/notices/index'
@@ -34,6 +36,7 @@ import { Route as RecruitingAdminManageHeadcountIndexRouteImport } from './pages
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdRouteRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/route'
 import { Route as RecruitingApplicantNoticesClosedNoticeIdIndexRouteImport } from './pages/recruiting/_applicant/notices/closed/$noticeId/index'
 import { Route as RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport } from './pages/recruiting/_applicant/notices/$noticeId/apply/index'
+import { Route as RecruitingApplicantApplicationsApplicationIdFormIndexRouteImport } from './pages/recruiting/_applicant/applications/$applicationId/form/index'
 import { Route as RecruitingAdminSettingsGenerationsNewIndexRouteImport } from './pages/recruiting/_admin/settings/generations/new/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/index'
 import { Route as RecruitingAdminSettingsGenerationsGenerationIdSchoolsIndexRouteImport } from './pages/recruiting/_admin/settings/generations/$generationId/schools/index'
@@ -119,6 +122,12 @@ const RecruitingApplicantGuideIndexRoute =
     path: '/guide/',
     getParentRoute: () => RecruitingApplicantRouteRoute,
   } as any)
+const RecruitingApplicantApplicationsIndexRoute =
+  RecruitingApplicantApplicationsIndexRouteImport.update({
+    id: '/applications/',
+    path: '/applications/',
+    getParentRoute: () => RecruitingApplicantRouteRoute,
+  } as any)
 const RecruitingAdminManageIndexRoute =
   RecruitingAdminManageIndexRouteImport.update({
     id: '/',
@@ -135,6 +144,12 @@ const RecruitingApplicantNoticesClosedIndexRoute =
   RecruitingApplicantNoticesClosedIndexRouteImport.update({
     id: '/notices/closed/',
     path: '/notices/closed/',
+    getParentRoute: () => RecruitingApplicantRouteRoute,
+  } as any)
+const RecruitingApplicantApplicationsApplicationIdIndexRoute =
+  RecruitingApplicantApplicationsApplicationIdIndexRouteImport.update({
+    id: '/applications/$applicationId/',
+    path: '/applications/$applicationId/',
     getParentRoute: () => RecruitingApplicantRouteRoute,
   } as any)
 const RecruitingAdminSettingsGenerationsIndexRoute =
@@ -177,6 +192,12 @@ const RecruitingApplicantNoticesNoticeIdApplyIndexRoute =
   RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport.update({
     id: '/notices/$noticeId/apply/',
     path: '/notices/$noticeId/apply/',
+    getParentRoute: () => RecruitingApplicantRouteRoute,
+  } as any)
+const RecruitingApplicantApplicationsApplicationIdFormIndexRoute =
+  RecruitingApplicantApplicationsApplicationIdFormIndexRouteImport.update({
+    id: '/applications/$applicationId/form/',
+    path: '/applications/$applicationId/form/',
     getParentRoute: () => RecruitingApplicantRouteRoute,
   } as any)
 const RecruitingAdminSettingsGenerationsNewIndexRoute =
@@ -249,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/recruiting/': typeof RecruitingIndexRoute
   '/recruiting/manage': typeof RecruitingAdminManageRouteRouteWithChildren
   '/recruiting/manage/': typeof RecruitingAdminManageIndexRoute
+  '/recruiting/applications/': typeof RecruitingApplicantApplicationsIndexRoute
   '/recruiting/guide/': typeof RecruitingApplicantGuideIndexRoute
   '/recruiting/notices/': typeof RecruitingApplicantNoticesIndexRoute
   '/recruiting/settings/generations/$generationId': typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRouteWithChildren
@@ -256,10 +278,12 @@ export interface FileRoutesByFullPath {
   '/recruiting/manage/notices/': typeof RecruitingAdminManageNoticesIndexRoute
   '/recruiting/manage/questions/': typeof RecruitingAdminManageQuestionsIndexRoute
   '/recruiting/settings/generations/': typeof RecruitingAdminSettingsGenerationsIndexRoute
+  '/recruiting/applications/$applicationId/': typeof RecruitingApplicantApplicationsApplicationIdIndexRoute
   '/recruiting/notices/closed/': typeof RecruitingApplicantNoticesClosedIndexRoute
   '/recruiting/notices/open/': typeof RecruitingApplicantNoticesOpenIndexRoute
   '/recruiting/settings/generations/$generationId/': typeof RecruitingAdminSettingsGenerationsGenerationIdIndexRoute
   '/recruiting/settings/generations/new/': typeof RecruitingAdminSettingsGenerationsNewIndexRoute
+  '/recruiting/applications/$applicationId/form/': typeof RecruitingApplicantApplicationsApplicationIdFormIndexRoute
   '/recruiting/notices/$noticeId/apply/': typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   '/recruiting/notices/closed/$noticeId/': typeof RecruitingApplicantNoticesClosedNoticeIdIndexRoute
   '/recruiting/settings/generations/$generationId/chapters/': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
@@ -279,16 +303,19 @@ export interface FileRoutesByTo {
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects': typeof ProjectsIndexRoute
   '/recruiting/manage': typeof RecruitingAdminManageIndexRoute
+  '/recruiting/applications': typeof RecruitingApplicantApplicationsIndexRoute
   '/recruiting/guide': typeof RecruitingApplicantGuideIndexRoute
   '/recruiting/notices': typeof RecruitingApplicantNoticesIndexRoute
   '/recruiting/manage/headcount': typeof RecruitingAdminManageHeadcountIndexRoute
   '/recruiting/manage/notices': typeof RecruitingAdminManageNoticesIndexRoute
   '/recruiting/manage/questions': typeof RecruitingAdminManageQuestionsIndexRoute
   '/recruiting/settings/generations': typeof RecruitingAdminSettingsGenerationsIndexRoute
+  '/recruiting/applications/$applicationId': typeof RecruitingApplicantApplicationsApplicationIdIndexRoute
   '/recruiting/notices/closed': typeof RecruitingApplicantNoticesClosedIndexRoute
   '/recruiting/notices/open': typeof RecruitingApplicantNoticesOpenIndexRoute
   '/recruiting/settings/generations/$generationId': typeof RecruitingAdminSettingsGenerationsGenerationIdIndexRoute
   '/recruiting/settings/generations/new': typeof RecruitingAdminSettingsGenerationsNewIndexRoute
+  '/recruiting/applications/$applicationId/form': typeof RecruitingApplicantApplicationsApplicationIdFormIndexRoute
   '/recruiting/notices/$noticeId/apply': typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   '/recruiting/notices/closed/$noticeId': typeof RecruitingApplicantNoticesClosedNoticeIdIndexRoute
   '/recruiting/settings/generations/$generationId/chapters': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
@@ -313,6 +340,7 @@ export interface FileRoutesById {
   '/recruiting/': typeof RecruitingIndexRoute
   '/recruiting/_admin/manage': typeof RecruitingAdminManageRouteRouteWithChildren
   '/recruiting/_admin/manage/': typeof RecruitingAdminManageIndexRoute
+  '/recruiting/_applicant/applications/': typeof RecruitingApplicantApplicationsIndexRoute
   '/recruiting/_applicant/guide/': typeof RecruitingApplicantGuideIndexRoute
   '/recruiting/_applicant/notices/': typeof RecruitingApplicantNoticesIndexRoute
   '/recruiting/_admin/settings/generations/$generationId': typeof RecruitingAdminSettingsGenerationsGenerationIdRouteRouteWithChildren
@@ -320,10 +348,12 @@ export interface FileRoutesById {
   '/recruiting/_admin/manage/notices/': typeof RecruitingAdminManageNoticesIndexRoute
   '/recruiting/_admin/manage/questions/': typeof RecruitingAdminManageQuestionsIndexRoute
   '/recruiting/_admin/settings/generations/': typeof RecruitingAdminSettingsGenerationsIndexRoute
+  '/recruiting/_applicant/applications/$applicationId/': typeof RecruitingApplicantApplicationsApplicationIdIndexRoute
   '/recruiting/_applicant/notices/closed/': typeof RecruitingApplicantNoticesClosedIndexRoute
   '/recruiting/_applicant/notices/open/': typeof RecruitingApplicantNoticesOpenIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/': typeof RecruitingAdminSettingsGenerationsGenerationIdIndexRoute
   '/recruiting/_admin/settings/generations/new/': typeof RecruitingAdminSettingsGenerationsNewIndexRoute
+  '/recruiting/_applicant/applications/$applicationId/form/': typeof RecruitingApplicantApplicationsApplicationIdFormIndexRoute
   '/recruiting/_applicant/notices/$noticeId/apply/': typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   '/recruiting/_applicant/notices/closed/$noticeId/': typeof RecruitingApplicantNoticesClosedNoticeIdIndexRoute
   '/recruiting/_admin/settings/generations/$generationId/chapters/': typeof RecruitingAdminSettingsGenerationsGenerationIdChaptersIndexRoute
@@ -347,6 +377,7 @@ export interface FileRouteTypes {
     | '/recruiting/'
     | '/recruiting/manage'
     | '/recruiting/manage/'
+    | '/recruiting/applications/'
     | '/recruiting/guide/'
     | '/recruiting/notices/'
     | '/recruiting/settings/generations/$generationId'
@@ -354,10 +385,12 @@ export interface FileRouteTypes {
     | '/recruiting/manage/notices/'
     | '/recruiting/manage/questions/'
     | '/recruiting/settings/generations/'
+    | '/recruiting/applications/$applicationId/'
     | '/recruiting/notices/closed/'
     | '/recruiting/notices/open/'
     | '/recruiting/settings/generations/$generationId/'
     | '/recruiting/settings/generations/new/'
+    | '/recruiting/applications/$applicationId/form/'
     | '/recruiting/notices/$noticeId/apply/'
     | '/recruiting/notices/closed/$noticeId/'
     | '/recruiting/settings/generations/$generationId/chapters/'
@@ -377,16 +410,19 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/projects'
     | '/recruiting/manage'
+    | '/recruiting/applications'
     | '/recruiting/guide'
     | '/recruiting/notices'
     | '/recruiting/manage/headcount'
     | '/recruiting/manage/notices'
     | '/recruiting/manage/questions'
     | '/recruiting/settings/generations'
+    | '/recruiting/applications/$applicationId'
     | '/recruiting/notices/closed'
     | '/recruiting/notices/open'
     | '/recruiting/settings/generations/$generationId'
     | '/recruiting/settings/generations/new'
+    | '/recruiting/applications/$applicationId/form'
     | '/recruiting/notices/$noticeId/apply'
     | '/recruiting/notices/closed/$noticeId'
     | '/recruiting/settings/generations/$generationId/chapters'
@@ -410,6 +446,7 @@ export interface FileRouteTypes {
     | '/recruiting/'
     | '/recruiting/_admin/manage'
     | '/recruiting/_admin/manage/'
+    | '/recruiting/_applicant/applications/'
     | '/recruiting/_applicant/guide/'
     | '/recruiting/_applicant/notices/'
     | '/recruiting/_admin/settings/generations/$generationId'
@@ -417,10 +454,12 @@ export interface FileRouteTypes {
     | '/recruiting/_admin/manage/notices/'
     | '/recruiting/_admin/manage/questions/'
     | '/recruiting/_admin/settings/generations/'
+    | '/recruiting/_applicant/applications/$applicationId/'
     | '/recruiting/_applicant/notices/closed/'
     | '/recruiting/_applicant/notices/open/'
     | '/recruiting/_admin/settings/generations/$generationId/'
     | '/recruiting/_admin/settings/generations/new/'
+    | '/recruiting/_applicant/applications/$applicationId/form/'
     | '/recruiting/_applicant/notices/$noticeId/apply/'
     | '/recruiting/_applicant/notices/closed/$noticeId/'
     | '/recruiting/_admin/settings/generations/$generationId/chapters/'
@@ -549,6 +588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecruitingApplicantGuideIndexRouteImport
       parentRoute: typeof RecruitingApplicantRouteRoute
     }
+    '/recruiting/_applicant/applications/': {
+      id: '/recruiting/_applicant/applications/'
+      path: '/applications'
+      fullPath: '/recruiting/applications/'
+      preLoaderRoute: typeof RecruitingApplicantApplicationsIndexRouteImport
+      parentRoute: typeof RecruitingApplicantRouteRoute
+    }
     '/recruiting/_admin/manage/': {
       id: '/recruiting/_admin/manage/'
       path: '/'
@@ -568,6 +614,13 @@ declare module '@tanstack/react-router' {
       path: '/notices/closed'
       fullPath: '/recruiting/notices/closed/'
       preLoaderRoute: typeof RecruitingApplicantNoticesClosedIndexRouteImport
+      parentRoute: typeof RecruitingApplicantRouteRoute
+    }
+    '/recruiting/_applicant/applications/$applicationId/': {
+      id: '/recruiting/_applicant/applications/$applicationId/'
+      path: '/applications/$applicationId'
+      fullPath: '/recruiting/applications/$applicationId/'
+      preLoaderRoute: typeof RecruitingApplicantApplicationsApplicationIdIndexRouteImport
       parentRoute: typeof RecruitingApplicantRouteRoute
     }
     '/recruiting/_admin/settings/generations/': {
@@ -617,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/notices/$noticeId/apply'
       fullPath: '/recruiting/notices/$noticeId/apply/'
       preLoaderRoute: typeof RecruitingApplicantNoticesNoticeIdApplyIndexRouteImport
+      parentRoute: typeof RecruitingApplicantRouteRoute
+    }
+    '/recruiting/_applicant/applications/$applicationId/form/': {
+      id: '/recruiting/_applicant/applications/$applicationId/form/'
+      path: '/applications/$applicationId/form'
+      fullPath: '/recruiting/applications/$applicationId/form/'
+      preLoaderRoute: typeof RecruitingApplicantApplicationsApplicationIdFormIndexRouteImport
       parentRoute: typeof RecruitingApplicantRouteRoute
     }
     '/recruiting/_admin/settings/generations/new/': {
@@ -745,22 +805,31 @@ const RecruitingAdminRouteRouteWithChildren =
   RecruitingAdminRouteRoute._addFileChildren(RecruitingAdminRouteRouteChildren)
 
 interface RecruitingApplicantRouteRouteChildren {
+  RecruitingApplicantApplicationsIndexRoute: typeof RecruitingApplicantApplicationsIndexRoute
   RecruitingApplicantGuideIndexRoute: typeof RecruitingApplicantGuideIndexRoute
   RecruitingApplicantNoticesIndexRoute: typeof RecruitingApplicantNoticesIndexRoute
+  RecruitingApplicantApplicationsApplicationIdIndexRoute: typeof RecruitingApplicantApplicationsApplicationIdIndexRoute
   RecruitingApplicantNoticesClosedIndexRoute: typeof RecruitingApplicantNoticesClosedIndexRoute
   RecruitingApplicantNoticesOpenIndexRoute: typeof RecruitingApplicantNoticesOpenIndexRoute
+  RecruitingApplicantApplicationsApplicationIdFormIndexRoute: typeof RecruitingApplicantApplicationsApplicationIdFormIndexRoute
   RecruitingApplicantNoticesNoticeIdApplyIndexRoute: typeof RecruitingApplicantNoticesNoticeIdApplyIndexRoute
   RecruitingApplicantNoticesClosedNoticeIdIndexRoute: typeof RecruitingApplicantNoticesClosedNoticeIdIndexRoute
 }
 
 const RecruitingApplicantRouteRouteChildren: RecruitingApplicantRouteRouteChildren =
   {
+    RecruitingApplicantApplicationsIndexRoute:
+      RecruitingApplicantApplicationsIndexRoute,
     RecruitingApplicantGuideIndexRoute: RecruitingApplicantGuideIndexRoute,
     RecruitingApplicantNoticesIndexRoute: RecruitingApplicantNoticesIndexRoute,
+    RecruitingApplicantApplicationsApplicationIdIndexRoute:
+      RecruitingApplicantApplicationsApplicationIdIndexRoute,
     RecruitingApplicantNoticesClosedIndexRoute:
       RecruitingApplicantNoticesClosedIndexRoute,
     RecruitingApplicantNoticesOpenIndexRoute:
       RecruitingApplicantNoticesOpenIndexRoute,
+    RecruitingApplicantApplicationsApplicationIdFormIndexRoute:
+      RecruitingApplicantApplicationsApplicationIdFormIndexRoute,
     RecruitingApplicantNoticesNoticeIdApplyIndexRoute:
       RecruitingApplicantNoticesNoticeIdApplyIndexRoute,
     RecruitingApplicantNoticesClosedNoticeIdIndexRoute:
