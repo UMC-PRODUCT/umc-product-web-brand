@@ -46,6 +46,7 @@ vi.mock("@/api/generation.api", async (importOriginal) => {
     generationApi: {
       ...actual.generationApi,
       list: vi.fn(),
+      creationEligibility: vi.fn(),
       create: vi.fn(),
       detail: vi.fn(),
       update: vi.fn(),
@@ -137,6 +138,11 @@ async function renderAt(
   viewerRole.current = role
   vi.mocked(memberApi.getMe).mockResolvedValue(makeMyInfo(role))
   vi.mocked(generationApi.list).mockResolvedValue(generations)
+  if (!vi.mocked(generationApi.creationEligibility).getMockImplementation())
+    vi.mocked(generationApi.creationEligibility).mockResolvedValue({
+      canCreate: true,
+      creatableAt: null,
+    })
   if (!vi.mocked(generationApi.detail).getMockImplementation())
     vi.mocked(generationApi.detail).mockImplementation(async (gisuId) => {
       const found = SAMPLE_GENERATIONS.find((item) => item.id === gisuId)
@@ -205,26 +211,68 @@ describe("기수 설정 목록", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("현재 기수의 종료일이 50일보다 많이 남았으면 새 기수 버튼이 비활성이다", async () => {
-    await renderAt(LIST_PATH, "HQ_LEAD", [{ ...ELEVENTH, active: true }])
+  it("서버가 아직 만들 수 없다고 하면 새 기수 버튼이 비활성이다", async () => {
+    vi.mocked(generationApi.creationEligibility).mockResolvedValue({
+      canCreate: false,
+      creatableAt: "2099-07-11T15:00:00Z",
+    })
+    await renderAt(LIST_PATH, "HQ_LEAD")
 
     expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+    await waitFor(() =>
+      expect(generationApi.creationEligibility).toHaveBeenCalledWith("101"),
+    )
     expect(screen.getByRole("button", { name: "새 기수" })).toBeDisabled()
   })
 
-  it("현재 기수 종료일 50일 전이 지났으면 새 기수 버튼을 누를 수 있다", async () => {
-    await renderAt(LIST_PATH, "HQ_LEAD", [
-      {
-        ...ELEVENTH,
-        startDate: "2020-03-01",
-        endDate: "2020-08-31",
-        active: true,
-      },
-    ])
+  it("서버가 만들 수 있다고 하면 새 기수 버튼을 누를 수 있다", async () => {
+    await renderAt(LIST_PATH, "HQ_LEAD")
 
     expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "새 기수" })).toBeEnabled()
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "새 기수" })).toBeEnabled(),
+    )
   })
+
+  it("슈퍼 관리자는 직책 ID 없이 생성 가능 여부를 조회한다", async () => {
+    await renderAt(LIST_PATH, "SUPER_ADMIN")
+
+    await waitFor(() =>
+      expect(generationApi.creationEligibility).toHaveBeenCalledWith(null),
+    )
+  })
+
+  it("생성 가능 여부를 받기 전과 조회가 실패했을 때는 비활성이다", async () => {
+    let reject: (error: unknown) => void = () => {}
+    vi.mocked(generationApi.creationEligibility).mockImplementation(
+      () =>
+        new Promise((_resolve, rejectFn) => {
+          reject = rejectFn
+        }),
+    )
+    await renderAt(LIST_PATH, "HQ_LEAD")
+
+    expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "새 기수" })).toBeDisabled()
+
+    await act(async () => reject(serverError(500)))
+    expect(screen.getByRole("button", { name: "새 기수" })).toBeDisabled()
+  })
+
+  it.each([
+    "HQ_ADMIN",
+    "CHAPTER_ADMIN",
+    "SCHOOL_ADMIN",
+    "SCHOOL_STAFF",
+  ] as const)(
+    "%s는 읽기 권한이라 생성 가능 여부를 요청하지 않는다",
+    async (role) => {
+      await renderAt(LIST_PATH, role)
+
+      expect(await screen.findByText("UMC 11기")).toBeInTheDocument()
+      expect(generationApi.creationEligibility).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe("새 기수 생성 화면", () => {
@@ -450,7 +498,7 @@ describe("기수 관리 화면 조회", () => {
   })
 
   it.each(["SUPER_ADMIN", "HQ_LEAD"] as const)(
-    "활동이 종료된 과거 기수는 %s라도 수정·삭제 없이 조회만 할 수 있다",
+    "서버가 모든 권한을 막은 과거 기수는 %s라도 수정·삭제 없이 조회만 할 수 있다",
     async (role) => {
       const past: Generation = {
         id: "10",
@@ -464,9 +512,11 @@ describe("기수 관리 화면 조회", () => {
       vi.mocked(generationApi.detail).mockResolvedValue(
         toDetail(past, {
           active: false,
-          canEdit: true,
-          canEditParts: true,
-          canDelete: true,
+          canEdit: false,
+          canEditRecruitingStart: false,
+          canEditParts: false,
+          canDeleteParts: false,
+          canDelete: false,
         }),
       )
 
@@ -486,6 +536,38 @@ describe("기수 관리 화면 조회", () => {
       ).toBeInTheDocument()
     },
   )
+
+  it("활동 종료일이 지났어도 서버가 허용하면 화면이 시각을 다시 계산해 막지 않는다", async () => {
+    // 공식 리크루팅 종료 전이라 서버는 아직 설정이 열려 있다고 본다
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(
+        {
+          ...ELEVENTH,
+          startDate: "2020-03-01",
+          endDate: "2020-08-31",
+        },
+        { canDeleteParts: true },
+      ),
+    )
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+
+    expect(await screen.findByRole("textbox", { name: "기수" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "기수 삭제" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "파트 01 삭제" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeEnabled()
+  })
+
+  it("읽기 권한 운영진에게는 서버가 허용해도 추가하기를 비활성으로 둔다", async () => {
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(ELEVENTH, { canDeleteParts: true }),
+    )
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_ADMIN")
+
+    expect(await screen.findByRole("textbox", { name: "기수" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
+  })
 })
 
 describe("기수 관리 화면 수정", () => {

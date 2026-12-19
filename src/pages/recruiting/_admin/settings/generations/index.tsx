@@ -1,9 +1,10 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { AddIcon } from "@umc-product/icons"
 import { Button } from "@umc-product/react"
 
+import { generationCreationEligibilityQuery } from "@/api/generation.queries"
 import { type Generation } from "@/api/generation.types"
-import { canCreateNextGeneration } from "@/api/generationPeriod"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 import { useGenerationList } from "@/components/recruiting/useGenerationList"
 import { getSettingsAccess } from "@/pages/recruiting/-permission/permission"
@@ -30,9 +31,20 @@ const DESCRIPTION = {
 function GenerationsPage() {
   const { viewer } = Route.useRouteContext()
   const navigate = useNavigate()
-  const { data: generations, isPending, isError } = useGenerationList()
+  const {
+    data: generations,
+    isPending,
+    isError,
+    challengerRoleId,
+  } = useGenerationList()
   // SUPER_ADMIN, HQ_LEAD만 새 기수를 만든다 (permission.ts의 generations 표)
   const canCreate = getSettingsAccess(viewer, "generations") === "edit"
+  // 새 기수를 만들 수 있는 시점은 서버가 판단한다. 읽기 권한이면 버튼이 없으므로 요청하지 않는다
+  const { data: eligibility } = useQuery(
+    generationCreationEligibilityQuery(
+      canCreate ? challengerRoleId : undefined,
+    ),
+  )
 
   return (
     <main
@@ -47,9 +59,9 @@ function GenerationsPage() {
           canCreate && (
             // 디자인 시스템 Button은 <button>으로만 렌더링되어 눌렀을 때 이동한다
             // Figma Button Size=Sm, Color=Brand, Fill, 왼쪽 Icon/Add (14)
-            // 목록을 받기 전이나 생성 시점 전에는 비활성으로 둔다 (Figma 2656:148676)
+            // 서버가 만들 수 있다고 알려 주기 전(로딩·오류 포함)과 생성 시점 전에는 비활성으로 둔다 (Figma 2656:148676)
             <Button
-              disabled={!generations || !canCreateNextGeneration(generations)}
+              disabled={eligibility?.canCreate !== true}
               leadingIcon={<AddIcon size={14} weight="fill" />}
               onClick={() =>
                 void navigate({ to: "/recruiting/settings/generations/new" })

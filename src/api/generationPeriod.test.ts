@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { type Generation } from "./generation.types"
 import {
-  canCreateNextGeneration,
   fromIsoToKst,
-  isGenerationEnded,
   isWithinMaxRecruitingDays,
   toCreateGenerationRequest,
   toGeneration,
@@ -363,52 +360,6 @@ describe("generationPeriod", () => {
       ["연말을 넘는 포함 26일", "2026-12-20", "2027-01-14", false],
     ])("%s (%s ~ %s)이면 %s이다", (_label, start, end, expected) => {
       expect(isWithinMaxRecruitingDays(start, end)).toBe(expected)
-    })
-  })
-
-  it("활동 종료 시각(KST 59.999초)에 도달한 기수를 과거 기수로 판별한다", () => {
-    const period = { endDate: "2026-08-31", endTime: "23:59" }
-    const endMs = Date.parse("2026-08-31T14:59:59.999Z")
-
-    expect(isGenerationEnded(period, endMs - 1)).toBe(false)
-    expect(isGenerationEnded(period, endMs)).toBe(true)
-    expect(isGenerationEnded(period, endMs + 60_000)).toBe(true)
-  })
-
-  describe("새 기수를 만들 수 있는 시점", () => {
-    const CURRENT: Generation = {
-      id: "11",
-      generation: "11",
-      startDate: "2026-03-01",
-      startTime: "00:00",
-      endDate: "2026-08-31",
-      endTime: "23:59",
-      active: true,
-    }
-    // 2026-08-31의 50일 전은 2026-07-12이다
-    const openMs = Date.parse("2026-07-12T00:00:00+09:00")
-
-    it("현재 기수 종료일 50일 전 0시(한국 시간)부터 만들 수 있다", () => {
-      expect(canCreateNextGeneration([CURRENT], openMs - 1)).toBe(false)
-      expect(canCreateNextGeneration([CURRENT], openMs)).toBe(true)
-    })
-
-    it("현재 기수가 아닌 기수의 종료일은 보지 않는다", () => {
-      const next = {
-        ...CURRENT,
-        id: "12",
-        endDate: "2027-02-28",
-        active: false,
-      }
-
-      expect(canCreateNextGeneration([next, CURRENT], openMs)).toBe(true)
-    })
-
-    it("현재 기수가 없으면 만들 수 있다", () => {
-      expect(canCreateNextGeneration([], openMs - 1)).toBe(true)
-      expect(
-        canCreateNextGeneration([{ ...CURRENT, active: false }], openMs - 1),
-      ).toBe(true)
     })
   })
 })

@@ -190,30 +190,3 @@ export function isWithinMaxRecruitingDays(
   }
   return (toUtcMs(endDate) - toUtcMs(startDate)) / DAY_MS < MAX_RECRUITING_DAYS
 }
-
-// 활동 종료 시각에 도달한 기수(과거 기수)인지 판별한다.
-// 서버 삭제 제한(#1668)과 같은 기준(now >= endAt)을 쓴다
-export function isGenerationEnded(
-  period: Pick<Generation, "endDate" | "endTime">,
-  nowMs = Date.now(),
-): boolean {
-  const endMs = Date.parse(
-    toKstIsoString(period.endDate, period.endTime, "end"),
-  )
-  return !Number.isNaN(endMs) && nowMs >= endMs
-}
-
-// Figma 1766:291494 "현재 기수의 활동 종료일 50일 전부터 UMC의 새 기수를 생성할 수 있어요."
-const NEXT_GENERATION_OPEN_DAYS = 50
-
-// 새 기수를 만들 수 있는 시점인지 판별한다. 종료일에서 50일을 뺀 날의 0시(한국 시간)부터 만들 수 있다.
-// 현재 기수가 없으면 막을 기준이 없어 만들 수 있는 것으로 본다
-export function canCreateNextGeneration(
-  generations: readonly Generation[],
-  nowMs = Date.now(),
-): boolean {
-  const current = generations.find((item) => item.active)
-  if (!current) return true
-  const endDateMs = Date.parse(toKstIsoString(current.endDate, "00:00"))
-  return nowMs >= endDateMs - NEXT_GENERATION_OPEN_DAYS * DAY_MS
-}
