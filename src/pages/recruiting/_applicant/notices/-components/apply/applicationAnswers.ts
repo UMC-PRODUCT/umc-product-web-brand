@@ -14,6 +14,7 @@ import {
   type ApplicationStepPlan,
   FIRST_CHOICE_QUESTION_ID,
 } from "./applicationSteps"
+import { normalizePortfolioLink } from "./portfolioLink"
 
 export interface MissingRequiredQuestion {
   stepIndex: number
@@ -46,20 +47,23 @@ export function isQuestionAnswered(
     case "FILE":
       return hasFile(draft)
     case "PORTFOLIO":
-      return hasText(draft) || hasFile(draft)
+      // 링크로 읽히지 않는 글은 첨부로 보지 않는다
+      return (
+        normalizePortfolioLink(draft?.text ?? "") !== null || hasFile(draft)
+      )
     case "DATE":
       // 있는 날짜이고 오늘까지인 날짜만 답으로 본다. 오늘은 부를 때 읽는다
       return isSelectableDateText((draft?.text ?? "").trim())
   }
 }
 
-// 선택 문항이어도 제출을 막는 답. 값이 있는데 날짜로 읽을 수 없으면 조용히 버리지 않고 고치게 한다
+// 선택 문항이어도 제출을 막는 답. 값이 있는데 날짜나 링크로 읽을 수 없으면 조용히 버리지 않고 고치게 한다
 function hasInvalidAnswer(
   question: ApplyFormQuestion,
   draft: ApplicationAnswerDraft | undefined,
 ): boolean {
   return (
-    question.type === "DATE" &&
+    (question.type === "DATE" || question.type === "PORTFOLIO") &&
     hasText(draft) &&
     !isQuestionAnswered(question, draft)
   )
@@ -121,15 +125,18 @@ function toAnswerRequest(
       return hasFile(draft)
         ? { questionId, fileIds: (draft.files ?? []).map((f) => f.fileId) }
         : null
-    case "PORTFOLIO":
-      // 링크와 파일은 함께 보내지 않는다. 파일이 있으면 파일을 보낸다
+    case "PORTFOLIO": {
+      // 링크와 파일은 함께 보내지 않는다. 파일이 있으면 파일을 보낸다.
+      // 링크는 scheme을 붙인 주소로 보내고, 링크로 읽을 수 없는 글은 보내지 않는다(제출 전 검사가 먼저 막는다)
       if (hasFile(draft)) {
         return {
           questionId,
           fileIds: (draft.files ?? []).map((f) => f.fileId),
         }
       }
-      return hasText(draft) ? { questionId, textValue: draft.text } : null
+      const link = normalizePortfolioLink(draft.text ?? "")
+      return link ? { questionId, textValue: link } : null
+    }
     case "DATE": {
       // 읽을 수 없거나 미래인 날짜는 보내지 않는다. 제출 전 검사가 먼저 막는다
       const text = (draft.text ?? "").trim()

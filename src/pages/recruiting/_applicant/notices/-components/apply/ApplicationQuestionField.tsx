@@ -19,6 +19,7 @@ import { DateField } from "@/components/recruiting/date-field/DateField"
 import { InterviewScheduleSelector } from "@/components/recruiting/interview-schedule/InterviewScheduleSelector"
 import { cn } from "@/utils/cn"
 
+import { PortfolioField } from "./PortfolioField"
 import { getQuestionElementId } from "./questionFocus"
 
 export const SHORT_TEXT_PLACEHOLDER = "작성하세요"
@@ -283,34 +284,42 @@ function AttachmentInput({
     }
   }
 
+  const uploadProps = {
+    accept: PDF_ACCEPT,
+    disabled: isUploading,
+    maxSize: FILE_MAX_SIZE,
+    onFileSelect: (selected: File) => void handleFileSelect(selected),
+    onReject: () => setErrorMessage(FILE_REJECT_MESSAGE),
+  }
+
+  if (isPortfolio) {
+    return (
+      <PortfolioField
+        answer={answer}
+        invalid={invalid}
+        onAnswerChange={onAnswerChange}
+        readOnly={readOnly}
+        uploadError={errorMessage}
+        uploadProps={{ ...uploadProps, placeholder: PORTFOLIO_PLACEHOLDER }}
+      />
+    )
+  }
+
   return (
     <FormAttachmentField
-      accept={PDF_ACCEPT}
+      {...uploadProps}
       attachment={file ? { label: file.name } : null}
-      disabled={isUploading}
       errorMessage={errorMessage}
       invalid={invalid || errorMessage !== null}
-      maxSize={FILE_MAX_SIZE}
       onAttachmentRemove={() => onAnswerChange?.({ ...answer, files: [] })}
-      onChange={
-        isPortfolio
-          ? (event) => onAnswerChange?.({ ...answer, text: event.target.value })
-          : undefined
-      }
       // FILE 문항은 링크를 받지 않아 입력 칸에 글자가 들어가지 않게 막는다
-      onKeyDown={
-        isPortfolio
-          ? undefined
-          : (event) => {
-              if (event.key !== "Tab") event.preventDefault()
-            }
-      }
-      onPaste={isPortfolio ? undefined : (event) => event.preventDefault()}
-      onFileSelect={(selected) => void handleFileSelect(selected)}
-      onReject={() => setErrorMessage(FILE_REJECT_MESSAGE)}
-      placeholder={isPortfolio ? PORTFOLIO_PLACEHOLDER : FILE_PLACEHOLDER}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") event.preventDefault()
+      }}
+      onPaste={(event) => event.preventDefault()}
+      placeholder={FILE_PLACEHOLDER}
       readOnly={readOnly}
-      value={isPortfolio ? (answer?.text ?? "") : ""}
+      value=""
     />
   )
 }

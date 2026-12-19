@@ -98,7 +98,19 @@ describe("isQuestionAnswered", () => {
     const portfolio = question("q", "PORTFOLIO")
     expect(isQuestionAnswered(portfolio, undefined)).toBe(false)
     expect(isQuestionAnswered(portfolio, { text: "https://a.b" })).toBe(true)
+    expect(isQuestionAnswered(portfolio, { text: "github.com/umc" })).toBe(true)
     expect(isQuestionAnswered(portfolio, { files: [FILE] })).toBe(true)
+  })
+
+  it("포트폴리오에 링크로 읽히지 않는 글만 있으면 답이 아니다", () => {
+    const portfolio = question("q", "PORTFOLIO")
+    for (const text of ["포트폴리오", "1234", "resume.pdf", "javascript:x"]) {
+      expect(isQuestionAnswered(portfolio, { text })).toBe(false)
+    }
+    // 파일이 있으면 글자와 상관없이 답이다
+    expect(isQuestionAnswered(portfolio, { text: "1234", files: [FILE] })).toBe(
+      true,
+    )
   })
 
   it("선택, 일정, 파일은 한 개 이상 있어야 답이다", () => {
@@ -237,6 +249,24 @@ describe("buildSubmitRequest", () => {
     ])
   })
 
+  it("포트폴리오 링크는 scheme을 붙인 주소로 보낸다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, {
+      portfolio: { text: " github.com/umc " },
+    })
+
+    expect(request.answers).toEqual([
+      { questionId: "portfolio", textValue: "https://github.com/umc" },
+    ])
+  })
+
+  it("포트폴리오에 링크로 읽히지 않는 글만 있으면 보내지 않는다", () => {
+    const request = buildSubmitRequest("n1", "PLAN", SECTIONS, {
+      portfolio: { text: "포트폴리오" },
+    })
+
+    expect(request.answers).toEqual([])
+  })
+
   it("다른 파트를 고르면 그 파트 문항을 담는다", () => {
     const request = buildSubmitRequest("n1", "DESIGN", SECTIONS, answers)
 
@@ -358,5 +388,71 @@ describe("날짜 문항", () => {
         "birth-optional": { text: "2004-12" },
       }).answers,
     ).toEqual([{ questionId: "birth", textValue: "2004-12-20" }])
+  })
+})
+
+describe("포트폴리오 문항 제출 전 검사", () => {
+  const sections: ApplyFormSection[] = [
+    {
+      sectionId: "c1",
+      type: "COMMON",
+      track: null,
+      title: "기본",
+      description: null,
+      orderNo: "0",
+      questions: [
+        question("portfolio", "PORTFOLIO", true, "0"),
+        question("portfolio-optional", "PORTFOLIO", false, "1"),
+      ],
+    },
+  ]
+  const plan = buildApplicationSteps(sections, null)
+
+  const missing = (answers: ApplicationAnswerDrafts) =>
+    findMissingRequiredQuestions(plan, answers, "PLAN").filter(
+      (item) => item.questionId !== FIRST_CHOICE_QUESTION_ID,
+    )
+
+  it("필수 포트폴리오에 링크가 아닌 글만 있으면 빠진 문항으로 본다", () => {
+    for (const text of ["", "포트폴리오", "1234", "resume.pdf"]) {
+      expect(missing({ portfolio: { text } })).toEqual([
+        { stepIndex: 0, questionId: "portfolio" },
+      ])
+    }
+  })
+
+  it("링크나 파일이면 통과한다", () => {
+    expect(missing({ portfolio: { text: "https://a.b" } })).toEqual([])
+    expect(missing({ portfolio: { files: [FILE] } })).toEqual([])
+  })
+
+  it("선택 포트폴리오가 비어 있으면 막지 않는다", () => {
+    expect(
+      missing({ portfolio: { files: [FILE] }, "portfolio-optional": {} }),
+    ).toEqual([])
+  })
+
+  it("선택 포트폴리오에 링크가 아닌 글이 있으면 조용히 버리지 않고 막는다", () => {
+    expect(
+      missing({
+        portfolio: { files: [FILE] },
+        "portfolio-optional": { text: "포트폴리오" },
+      }),
+    ).toEqual([{ stepIndex: 0, questionId: "portfolio-optional" }])
+  })
+
+  it("선택 포트폴리오에 링크나 파일이 있으면 통과한다", () => {
+    expect(
+      missing({
+        portfolio: { files: [FILE] },
+        "portfolio-optional": { text: "github.com/umc" },
+      }),
+    ).toEqual([])
+    expect(
+      missing({
+        portfolio: { files: [FILE] },
+        "portfolio-optional": { text: "포트폴리오", files: [FILE] },
+      }),
+    ).toEqual([])
   })
 })
