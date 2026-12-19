@@ -65,8 +65,8 @@ export interface RecruitingGisuDetailV2Response {
 // PATCH /api/v2/recruiting/admin/gisus/{gisuId} 요청 본문 (UpdateRecruitingGisuV2Request)
 // 상세의 canEdit이 false인 기수에 기수 정보 칸(generation·startAt·endAt·recruiting*)을 보내면
 // 409 ORGANIZATION-0101이다. 보내지 않은 칸은 그대로 둔다.
-// 공식 리크루팅이 시작된 뒤에는 recruitingStartAt을 보내면 안 된다. 같은 시각이어도 값이 있으면
-// 다른 값으로 보고 409 ORGANIZATION-0108로 거절한다.
+// 공식 리크루팅이 시작된 뒤에는 recruitingStartAt이 서버 값과 초만 달라도 409 ORGANIZATION-0108이다.
+// 화면은 분까지만 다루므로 아예 보내지 않는다.
 // parts는 partId가 있으면 이름을 바꾸고, partId가 없으면 맨 뒤에 새 파트로 더한다.
 // 지울 파트는 deletePartIds에 담는다. 같은 파트를 둘 다에 담으면 400 RECRUITING-0603이다.
 // 최종 이름이 비었거나 겹치면 400 RECRUITING-0600이고, 하나라도 거절되면 아무것도 바꾸지 않는다
@@ -81,7 +81,8 @@ export interface UpdateRecruitingGisuV2Request {
 }
 
 // GET /api/v2/recruiting/admin/gisus/creation-eligibility 응답.
-// creatableAt은 새 기수를 만들 수 있게 되는 시각이다. 알 수 없으면 null이다
+// creatableAt은 새 기수를 만들 수 있게 되는 시각이다. 이미 지났어도 온다.
+// 기수가 하나도 없거나 만들 권한이 없으면 null이다
 export interface GenerationCreationEligibility {
   canCreate: boolean
   creatableAt: string | null

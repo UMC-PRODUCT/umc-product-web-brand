@@ -154,7 +154,7 @@ const SERVER_MESSAGE_CREATE_ERRORS: ReadonlySet<string> = new Set([
   "RECRUITING-0600",
   // 공식 리크루팅 기간 규칙 위반
   "ORGANIZATION-0107",
-  // 현재 기수 종료 50일 전보다 이른 생성
+  // 번호가 가장 큰 기수의 활동 종료 50일 전보다 이른 생성
   "ORGANIZATION-0110",
 ])
 
@@ -400,7 +400,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     if (props.mode === "create") return
     const payload: GenerationUpdateInput = {}
     if (infoDirty) {
-      // 리크루팅이 시작된 뒤에는 시작 시각을 같은 값으로라도 보내면 서버가 거절하므로 아예 뺀다
+      // 리크루팅이 시작된 뒤에는 서버 값과 초만 달라도 거절되므로 시작 시각을 아예 뺀다
       const { recruitingStartDate, recruitingStartTime, ...withoutStart } =
         values
       payload.info = canEditRecruitingStart ? values : withoutStart

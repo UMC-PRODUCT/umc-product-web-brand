@@ -425,7 +425,7 @@ describe("generation.mock", () => {
       })
       expect(mock.getMockCreationEligibility(Date.parse(OPEN))).toEqual({
         canCreate: true,
-        creatableAt: null,
+        creatableAt: "2026-07-11T15:00:00Z",
       })
     })
 

@@ -90,10 +90,10 @@ function toDetail(
 }
 
 // axios 오류 모양(isAxiosError, response.status, response.data.message)만 흉내 낸다
-function serverError(status: number, message?: string) {
+function serverError(status: number, message?: string, code = "TEST") {
   return Object.assign(new Error(`Request failed with status ${status}`), {
     isAxiosError: true,
-    response: { status, data: message ? { code: "TEST", message } : {} },
+    response: { status, data: message ? { code, message } : {} },
   })
 }
 
@@ -787,7 +787,7 @@ describe("기수 관리 화면 수정", () => {
     )
   })
 
-  it("저장이 409로 거절되면 서버 문구를 토스트로 보여 주고 상세를 다시 조회해 폼을 서버 값으로 되돌린다", async () => {
+  it("그사이 파트를 지울 수 없게 돼 저장이 거절되면 서버 문구를 보여 주고 상세를 다시 조회해 폼을 서버 값으로 되돌린다", async () => {
     const message = "공식 리크루팅이 시작되어 파트를 삭제할 수 없어요."
     vi.mocked(generationApi.detail).mockResolvedValue(
       toDetail(ELEVENTH, {
@@ -798,7 +798,9 @@ describe("기수 관리 화면 수정", () => {
         ],
       }),
     )
-    vi.mocked(generationApi.update).mockRejectedValue(serverError(409, message))
+    vi.mocked(generationApi.update).mockRejectedValue(
+      serverError(409, message, "RECRUITING-0602"),
+    )
 
     await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
     fireEvent.click(await screen.findByRole("button", { name: "파트 02 삭제" }))
@@ -812,6 +814,30 @@ describe("기수 관리 화면 수정", () => {
     expect(
       await screen.findByRole("textbox", { name: "파트 02 이름" }),
     ).toHaveValue("Design")
+  })
+
+  it("이미 있는 기수 번호라 409로 거절되면 고친 값을 그대로 둔다", async () => {
+    const message = "이미 존재하는 기수예요. 기존 기수를 확인해주세요."
+    vi.mocked(generationApi.detail).mockResolvedValue(toDetail(ELEVENTH))
+    vi.mocked(generationApi.update).mockRejectedValue(
+      serverError(409, message, "ORGANIZATION-0028"),
+    )
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    fireEvent.change(await screen.findByRole("textbox", { name: "기수" }), {
+      target: { value: "10" },
+    })
+    fireEvent.change(screen.getByRole("textbox", { name: "파트 01 이름" }), {
+      target: { value: "기획" },
+    })
+    await save()
+
+    expect(await toastText(message)).toBeVisible()
+    expect(screen.getByRole("textbox", { name: "기수" })).toHaveValue("10")
+    expect(screen.getByRole("textbox", { name: "파트 01 이름" })).toHaveValue(
+      "기획",
+    )
+    expect(generationApi.detail).toHaveBeenCalledTimes(1)
   })
 
   it("삭제한 파트의 커리큘럼 캐시만 비운다", async () => {

@@ -69,7 +69,7 @@ function hasInvalidPartNames(names: readonly string[]): boolean {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
-// 현재 기수의 활동 종료일 50일 전부터 새 기수를 만들 수 있다 (Figma 1766:291494)
+// 가장 최근 기수의 활동 종료일 50일 전부터 새 기수를 만들 수 있다 (Figma 2656:148683)
 const CREATION_OPEN_DAYS = 50
 
 function toMs(date: string, time: string, boundary: "start" | "end"): number {
@@ -189,12 +189,10 @@ export function getMockCreationEligibility(
   const creatableMs =
     Date.parse(toKstIsoString(last.endDate, "00:00")) -
     CREATION_OPEN_DAYS * DAY_MS
-  return nowMs >= creatableMs
-    ? { canCreate: true, creatableAt: null }
-    : {
-        canCreate: false,
-        creatableAt: new Date(creatableMs).toISOString().replace(".000Z", "Z"),
-      }
+  return {
+    canCreate: nowMs >= creatableMs,
+    creatableAt: new Date(creatableMs).toISOString().replace(".000Z", "Z"),
+  }
 }
 
 export function createMockGeneration(input: GenerationCreateInput): Generation {
@@ -307,7 +305,8 @@ export function updateMockGeneration(
       info.recruitingEndDate ?? "",
       info.recruitingEndTime ?? "",
     )
-    // 공식 리크루팅이 시작된 뒤에는 시작 시각을 보내기만 해도 거절한다 (ORGANIZATION-0108)
+    // 서버는 시작된 리크루팅의 시작 시각이 달라질 때만 거절한다 (ORGANIZATION-0108).
+    // mock은 화면이 시작 시각을 빼고 보내는지 드러나도록 보내기만 해도 거절한다
     if (hasStart && !access.canEditRecruitingStart)
       throw new GenerationUpdateError(
         "공식 리크루팅 시작 일시는 수정할 수 없어요.",

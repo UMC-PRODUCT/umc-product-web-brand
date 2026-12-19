@@ -4,7 +4,11 @@ import { CheckCircleIcon, WarningIcon } from "@umc-product/icons"
 import { Button, useToast } from "@umc-product/react"
 import { useState } from "react"
 
-import { getErrorStatus, getServerErrorMessage } from "@/api/errors"
+import {
+  getErrorStatus,
+  getServerErrorCode,
+  getServerErrorMessage,
+} from "@/api/errors"
 import { generationApi } from "@/api/generation.api"
 import {
   generationDetailQuery,
@@ -62,6 +66,20 @@ function getDescription(canEdit: boolean, canDelete: boolean): string {
   return DESCRIPTION.read
 }
 
+// 저장하는 사이 기수의 잠금 상태나 파트가 바뀌어, 다시 보내도 같은 이유로 거절되는 오류
+const STALE_GENERATION_ERRORS: ReadonlySet<string> = new Set([
+  // 운영 중인 기수의 정보 수정
+  "ORGANIZATION-0101",
+  // 이미 시작된 리크루팅의 시작일 변경
+  "ORGANIZATION-0108",
+  // 종료된 기수 설정 변경
+  "ORGANIZATION-0109",
+  // 기수에 없는 파트
+  "RECRUITING-0601",
+  // 리크루팅이 시작된 뒤의 파트 삭제
+  "RECRUITING-0602",
+])
+
 // 상세 응답에서 폼이 쓰는 아홉 칸만 넘긴다
 function toFormValues(detail: GenerationDetail): GenerationFormValues {
   return {
@@ -118,8 +136,9 @@ function GenerationPage() {
     : getDescription(hasEditRole, hasEditRole)
   const titleGeneration = detail?.generation ?? generation
 
-  // 저장이 409·404로 거절되면 그사이 서버 쪽이 바뀐 것이다 (리크루팅이 시작됐거나 파트가 사라진 경우).
-  // 상세를 다시 받고, 폼도 서버 값으로 다시 그려 지금은 보낼 수 없는 값이 남지 않게 한다.
+  // 그사이 리크루팅이 시작됐거나 파트가 사라져 저장이 거절되면 상세를 다시 받고,
+  // 폼도 서버 값으로 다시 그려 지금은 보낼 수 없는 값이 남지 않게 한다.
+  // 이미 있는 기수 번호(409 ORGANIZATION-0028)처럼 고쳐서 다시 저장할 수 있는 오류는 입력을 그대로 둔다.
   // 토스트는 서버 문구를 그대로 보여 준다 (폼이 띄운다)
   const [conflictCount, setConflictCount] = useState(0)
 
@@ -140,8 +159,8 @@ function GenerationPage() {
     try {
       await generationApi.update(generationId, challengerRoleId ?? null, input)
     } catch (saveError) {
-      const status = getErrorStatus(saveError)
-      if (status === 409 || status === 404) {
+      const code = getServerErrorCode(saveError)
+      if (code && STALE_GENERATION_ERRORS.has(code)) {
         await refreshGenerations()
         setConflictCount((count) => count + 1)
       }

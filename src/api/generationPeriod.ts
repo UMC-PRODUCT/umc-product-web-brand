@@ -103,7 +103,7 @@ function toPartRequest({
 
 // 수정 본문도 생성과 같은 규칙(시작 00초, 종료 59.999초)으로 보낸다.
 // 고칠 수 없는 기수는 기수 정보 칸이 하나라도 있으면 서버가 거절하므로 info가 있을 때만 담는다.
-// 공식 리크루팅이 시작된 뒤에는 시작 시각이 같아도 보내면 거절당하므로,
+// 공식 리크루팅이 시작된 뒤에는 시작 시각이 서버 값과 초만 달라도 거절당하므로,
 // 시작 날짜·시간이 비어 있으면 recruitingStartAt을 아예 담지 않는다
 export function toUpdateGenerationRequest({
   info,
