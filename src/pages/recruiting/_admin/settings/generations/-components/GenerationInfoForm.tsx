@@ -9,6 +9,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type ReactNode,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -50,12 +51,14 @@ import {
 import {
   appendGenerationPart,
   createInitialGenerationParts,
+  findPartIdsByName,
   fromServerGenerationParts,
   type GenerationPart,
-  getChangedGenerationPartRenames,
   getEmptyGenerationPartKeys,
+  getGenerationPartChanges,
   INITIAL_CREATE_PART_COUNT,
   isSameGenerationParts,
+  linkGenerationPartIds,
   normalizeGenerationPartNames,
   removeGenerationPart,
   renameGenerationPart,
@@ -89,8 +92,11 @@ interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
   canEdit: boolean
   // 공식 리크루팅 시작 날짜·시간을 고칠 수 있는지. 리크루팅이 시작된 뒤에는 false다. 생략하면 canEdit을 따른다
   canEditRecruitingStart?: boolean
-  // 활동 파트 이름을 고칠 수 있는지. 운영 중인 기수는 정보를 못 고쳐도 true다. 생략하면 canEdit을 따른다
+  // 활동 파트를 더하고 이름을 고칠 수 있는지. 운영 중인 기수는 정보를 못 고쳐도 true다. 생략하면 canEdit을 따른다
   canEditParts?: boolean
+  // 저장된 활동 파트를 지울 수 있는지. 공식 리크루팅이 시작되면 false다. 새로 더한 줄은 상관없이 지울 수 있다.
+  // 생략하면 지울 수 없다
+  canDeleteParts?: boolean
   // 기수 삭제 버튼. 서버가 수정과 삭제 가능 여부를 따로 준다. 생략하면 canEdit을 따른다
   canDelete?: boolean
   onSave: (input: GenerationUpdateInput) => Promise<void>
@@ -110,6 +116,9 @@ interface GenerationCreateFormProps extends GenerationInfoFormBaseProps {
 type GenerationInfoFormProps =
   | GenerationEditFormProps
   | GenerationCreateFormProps
+
+// initialParts를 받지 않는 화면에서 effect 의존성이 렌더마다 바뀌지 않도록 하나만 둔다
+const NO_PARTS: readonly GenerationActivityPart[] = []
 
 const MASKS = {
   startDate: DATE_MASK,
@@ -156,6 +165,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const lastGeneration = props.mode === "create" ? props.lastGeneration : ""
   const canEditInfo = isCreate || props.canEdit
   const canEditParts = isCreate || (props.canEditParts ?? props.canEdit)
+  const canDeleteSavedParts = isCreate || (props.canDeleteParts ?? false)
+  const serverParts =
+    props.mode === "create" ? NO_PARTS : (props.initialParts ?? NO_PARTS)
   // 리크루팅이 시작된 뒤에는 시작 날짜·시간만 잠그고 종료는 고칠 수 있다
   const canEditRecruitingStart =
     isCreate || (props.canEditRecruitingStart ?? props.canEdit)
@@ -184,6 +196,8 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     isCreate ? [] : initialPartRows,
   )
   const [parts, setParts] = useState<GenerationPart[]>(initialPartRows)
+  // 이 폼에서 저장 요청으로 지운 파트의 partId. 상세가 아직 오래된 값일 때 새 파트가 지운 파트에 연결되지 않게 거른다
+  const deletedPartIdsRef = useRef<Set<string>>(new Set())
   // 저장을 누를 때 검사한 오류. 고치기 시작한 칸의 오류는 바로 지우고, 다시 저장할 때 검사한다
   const [errors, setErrors] = useState<GenerationFormErrors>({})
   const [invalidPartKeys, setInvalidPartKeys] = useState<ReadonlySet<string>>(
@@ -206,13 +220,26 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     pendingCaret.input.setSelectionRange(pendingCaret.caret, pendingCaret.caret)
   })
 
+  // 새 파트를 저장하면 PATCH 응답에 partId가 없어, 상세를 다시 받아 이름으로 찾아 붙일 때까지 partId 없는 줄이 남는다.
+  // 그동안 저장하면 같은 파트를 또 더하게 되므로 파트 카드를 읽기 전용으로 두고 저장을 막는다
+  const awaitingPartIds = savedParts.some((part) => part.partId === undefined)
+  useEffect(() => {
+    if (!savedParts.some((part) => part.partId === undefined)) return
+    const links = findPartIdsByName(
+      savedParts,
+      serverParts,
+      deletedPartIdsRef.current,
+    )
+    if (!links) return
+    setSavedParts((current) => linkGenerationPartIds(current, links))
+    setParts((current) => linkGenerationPartIds(current, links))
+  }, [savedParts, serverParts])
+
   const infoReadOnly = !canEditInfo
   // 공식 리크루팅 기간이 없는 기수는 비운 채로 저장할 수 있다. 하나라도 채우면 네 칸 모두 필요하다
   const allowEmptyRecruiting =
     !isCreate && RECRUITING_FIELDS.every((field) => savedValues[field] === "")
-  // 관리 화면은 파트를 더할 수 없어 파트가 없으면 고칠 것도 없다
-  const hasEditableParts = canEditParts && parts.length > 0
-  const canSave = !isCreate && (canEditInfo || hasEditableParts)
+  const canSave = !isCreate && (canEditInfo || canEditParts)
   const infoDirty = canEditInfo && !isSameForm(values, savedValues)
   const partsDirty = canEditParts && !isSameGenerationParts(parts, savedParts)
   const isDirty = infoDirty || partsDirty
@@ -338,6 +365,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    if (awaitingPartIds) return
     const nextErrors = canEditInfo
       ? validateGenerationForm(values, { allowEmptyRecruiting })
       : {}
@@ -377,15 +405,16 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         values
       payload.info = canEditRecruitingStart ? values : withoutStart
     }
-    const partRenames = canEditParts
-      ? getChangedGenerationPartRenames(parts, savedParts)
-      : []
-    if (partRenames.length > 0)
-      payload.parts = { renamed: partRenames, added: [], deletedIds: [] }
+    const partChanges = canEditParts
+      ? getGenerationPartChanges(parts, savedParts)
+      : undefined
+    if (partChanges) payload.parts = partChanges
     if (!payload.info && !payload.parts) return
     setPending("save")
     try {
       await props.onSave(payload)
+      for (const partId of partChanges?.deletedIds ?? [])
+        deletedPartIdsRef.current.add(partId)
       const normalizedParts = normalizeGenerationPartNames(parts)
       setSavedValues(values)
       setSavedParts(normalizedParts)
@@ -570,13 +599,14 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         </section>
 
         <GenerationPartsCard
-          canAddRemove={isCreate}
+          allowRemoveLast={!isCreate && savedParts.length === 0}
+          canDeleteSaved={canDeleteSavedParts}
           invalidPartKeys={invalidPartKeys}
           onAdd={handleAddPart}
           onChange={handleChangePart}
           onRemove={handleRemovePart}
           parts={parts}
-          readOnly={!canEditParts}
+          readOnly={!canEditParts || awaitingPartIds}
           requiredErrorId={ids.requiredError}
         />
 
@@ -629,7 +659,7 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
                   초기화
                 </Button>
                 <Button
-                  disabled={!isDirty}
+                  disabled={!isDirty || awaitingPartIds}
                   isLoading={pending === "save"}
                   size="md"
                   type="submit"

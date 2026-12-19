@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest"
 import {
   appendGenerationPart,
   createInitialGenerationParts,
+  findPartIdsByName,
   formatGenerationPartNumber,
   fromServerGenerationParts,
-  getChangedGenerationPartRenames,
   getEmptyGenerationPartKeys,
+  getGenerationPartChanges,
   INITIAL_CREATE_PART_COUNT,
   isSameGenerationParts,
+  linkGenerationPartIds,
   normalizeGenerationPartNames,
   removeGenerationPart,
   renameGenerationPart,
@@ -68,7 +70,7 @@ describe("generationParts", () => {
     ).toEqual([])
   })
 
-  it("두 파트 목록의 길이와 이름이 순서대로 같을 때만 같은 것으로 본다", () => {
+  it("두 파트 목록의 길이와 이름, partId가 순서대로 같을 때만 같은 것으로 본다", () => {
     const a = [
       { key: "a1", name: "PM" },
       { key: "a2", name: "Design" },
@@ -89,6 +91,14 @@ describe("generationParts", () => {
     expect(isSameGenerationParts(a, differentLength)).toBe(false)
   })
 
+  it("저장된 줄을 지우고 같은 이름을 새로 더하면 이름이 같아도 바뀐 것으로 본다", () => {
+    const savedParts = [{ key: "1", partId: "1", name: "PM" }]
+    const replaced = [{ key: "n1", name: "PM" }]
+
+    expect(isSameGenerationParts(replaced, savedParts)).toBe(false)
+    expect(isSameGenerationParts(savedParts, savedParts)).toBe(true)
+  })
+
   const saved = fromServerGenerationParts([
     { partId: "1", name: "PM" },
     { partId: "2", name: "Design" },
@@ -103,27 +113,128 @@ describe("generationParts", () => {
     ])
   })
 
-  it("이름이 달라진 파트만 공백을 빼서 돌려준다", () => {
-    expect(getChangedGenerationPartRenames(saved, saved)).toEqual([])
+  it("바뀐 것이 없으면 undefined고, 앞뒤 공백만 다른 이름은 바뀐 것이 아니다", () => {
+    expect(getGenerationPartChanges(saved, saved)).toBeUndefined()
     expect(
-      getChangedGenerationPartRenames(rename(" PM ", "Design  "), saved),
-    ).toEqual([])
-    expect(
-      getChangedGenerationPartRenames(rename("PM", " Server "), saved),
-    ).toEqual([{ partId: "2", name: "Server" }])
-    // partId가 없는 줄은 이름을 바꿀 대상이 아니다
-    expect(
-      getChangedGenerationPartRenames([{ key: "new", name: "Web" }], saved),
-    ).toEqual([])
+      getGenerationPartChanges(rename(" PM ", "Design  "), saved),
+    ).toBeUndefined()
   })
 
-  it("두 파트의 이름을 맞바꾸면 둘 다 돌려준다", () => {
+  it("이름이 달라진 저장된 파트는 공백을 빼서 renamed에 담는다", () => {
+    expect(getGenerationPartChanges(rename("PM", " Server "), saved)).toEqual({
+      renamed: [{ partId: "2", name: "Server" }],
+      added: [],
+      deletedIds: [],
+    })
+  })
+
+  it("두 파트의 이름을 맞바꾸면 둘 다 renamed에 담는다", () => {
+    expect(getGenerationPartChanges(rename("Design", "PM"), saved)).toEqual({
+      renamed: [
+        { partId: "1", name: "Design" },
+        { partId: "2", name: "PM" },
+      ],
+      added: [],
+      deletedIds: [],
+    })
+  })
+
+  it("partId가 없는 줄은 이름을 added에, 목록에서 빠진 저장된 파트는 deletedIds에 담는다", () => {
     expect(
-      getChangedGenerationPartRenames(rename("Design", "PM"), saved),
-    ).toEqual([
-      { partId: "1", name: "Design" },
-      { partId: "2", name: "PM" },
-    ])
+      getGenerationPartChanges(
+        [
+          { key: "1", partId: "1", name: "PM" },
+          { key: "new-1", name: " Web " },
+          { key: "new-2", name: "Android" },
+        ],
+        saved,
+      ),
+    ).toEqual({
+      renamed: [],
+      added: ["Web", "Android"],
+      deletedIds: ["2"],
+    })
+  })
+
+  it("이름 변경, 추가, 삭제를 한 번에 돌려준다", () => {
+    expect(
+      getGenerationPartChanges(
+        [
+          { key: "1", partId: "1", name: "Product" },
+          { key: "new-1", name: "Web" },
+        ],
+        saved,
+      ),
+    ).toEqual({
+      renamed: [{ partId: "1", name: "Product" }],
+      added: ["Web"],
+      deletedIds: ["2"],
+    })
+  })
+
+  it("파트가 하나도 없던 기수에 더한 줄은 added다", () => {
+    expect(
+      getGenerationPartChanges([{ key: "new-1", name: "PM" }], []),
+    ).toEqual({ renamed: [], added: ["PM"], deletedIds: [] })
+  })
+
+  describe("새로 저장한 파트에 partId 붙이기", () => {
+    const afterSave = [
+      { key: "1", partId: "1", name: "PM" },
+      { key: "new-1", name: "Web" },
+    ]
+    const serverParts = [
+      { partId: "1", name: "PM" },
+      { partId: "5", name: "Web" },
+    ]
+
+    it("partId가 없는 줄을 이름으로 찾아 key와 짝을 짓는다", () => {
+      expect(findPartIdsByName(afterSave, serverParts, new Set())).toEqual(
+        new Map([["new-1", "5"]]),
+      )
+    })
+
+    it("상세가 아직 오래된 값이라 이름이 없으면 undefined다", () => {
+      expect(
+        findPartIdsByName(afterSave, [{ partId: "1", name: "PM" }], new Set()),
+      ).toBeUndefined()
+    })
+
+    it("방금 지운 파트나 이미 쓰는 partId는 같은 이름이어도 고르지 않는다", () => {
+      // 오래된 상세에는 지운 Web(partId 4)이 아직 남아 있다
+      const stale = [
+        { partId: "1", name: "PM" },
+        { partId: "4", name: "Web" },
+      ]
+      expect(
+        findPartIdsByName(afterSave, stale, new Set(["4"])),
+      ).toBeUndefined()
+      // 저장된 줄 PM의 partId 1을 같은 이름의 새 줄에 붙이지 않는다
+      expect(
+        findPartIdsByName(
+          [
+            { key: "1", partId: "1", name: "Product" },
+            { key: "new-1", name: "PM" },
+          ],
+          [{ partId: "1", name: "PM" }],
+          new Set(),
+        ),
+      ).toBeUndefined()
+    })
+
+    it("줄 key를 지키고 이름은 덮지 않은 채 partId만 붙인다", () => {
+      const typedMore = [
+        { key: "1", partId: "1", name: "PM" },
+        { key: "new-1", name: "WebX" },
+      ]
+
+      expect(
+        linkGenerationPartIds(typedMore, new Map([["new-1", "5"]])),
+      ).toEqual([
+        { key: "1", partId: "1", name: "PM" },
+        { key: "new-1", partId: "5", name: "WebX" },
+      ])
+    })
   })
 
   it("저장한 이름은 앞뒤 공백을 뺀다", () => {

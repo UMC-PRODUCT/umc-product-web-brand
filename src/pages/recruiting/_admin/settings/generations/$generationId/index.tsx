@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon, WarningIcon } from "@umc-product/icons"
 import { Button, useToast } from "@umc-product/react"
+import { useState } from "react"
 
 import { getErrorStatus, getServerErrorMessage } from "@/api/errors"
 import { generationApi } from "@/api/generation.api"
@@ -31,6 +32,7 @@ import {
   getActionErrorMessage,
 } from "../-components/GenerationInfoForm"
 import { type GenerationFormValues } from "../-components/generationForm"
+import { curriculumKeys } from "./curriculum/-api/curriculum.queries"
 
 export const Route = createFileRoute(
   "/recruiting/_admin/settings/generations/$generationId/",
@@ -111,17 +113,47 @@ function GenerationPage() {
   const canEditParts = detail
     ? hasEditRole && !isEnded && detail.canEditParts
     : false
+  const canDeleteParts = detail
+    ? hasEditRole && !isEnded && detail.canDeleteParts
+    : false
   const canDelete = detail ? hasEditRole && !isEnded && detail.canDelete : false
-  // 운영 중인 기수는 정보를 못 고쳐도 파트 이름은 고칠 수 있다
-  const canEditAny =
-    canEdit || (canEditParts && (detail?.parts.length ?? 0) > 0)
+  // 운영 중인 기수는 정보를 못 고쳐도 파트는 더하고 고칠 수 있다
+  const canEditAny = canEdit || canEditParts
   const description = detail
     ? getDescription(canEditAny, canDelete)
     : getDescription(hasEditRole, hasEditRole)
   const titleGeneration = detail?.generation ?? generation
 
+  // 저장이 409·404로 거절되면 그사이 서버 쪽이 바뀐 것이다 (리크루팅이 시작됐거나 파트가 사라진 경우).
+  // 상세를 다시 받고, 폼도 서버 값으로 다시 그려 지금은 보낼 수 없는 값이 남지 않게 한다.
+  // 토스트는 서버 문구를 그대로 보여 준다 (폼이 띄운다)
+  const [conflictCount, setConflictCount] = useState(0)
+
+  // 지운 파트의 커리큘럼은 서버에서 함께 사라지므로 캐시도 비운다.
+  // 직책 ID가 기수 화면과 다르게 골라질 수 있어 기수 ID와 partId만 맞춘다
+  const removeDeletedPartCurricula = (deletedIds: readonly string[]) => {
+    if (deletedIds.length === 0) return
+    queryClient.removeQueries({
+      queryKey: curriculumKeys.all,
+      predicate: ({ queryKey }) =>
+        queryKey[1] === generationId &&
+        queryKey[3] === "part" &&
+        deletedIds.includes(String(queryKey[4])),
+    })
+  }
+
   const saveGeneration = async (input: GenerationUpdateInput) => {
-    await generationApi.update(generationId, challengerRoleId ?? null, input)
+    try {
+      await generationApi.update(generationId, challengerRoleId ?? null, input)
+    } catch (saveError) {
+      const status = getErrorStatus(saveError)
+      if (status === 409 || status === 404) {
+        await refreshGenerations()
+        setConflictCount((count) => count + 1)
+      }
+      throw saveError
+    }
+    removeDeletedPartCurricula(input.parts?.deletedIds ?? [])
     await refreshGenerations()
   }
 
@@ -237,12 +269,14 @@ function GenerationPage() {
         <GenerationInfoForm
           canDelete={canDelete}
           canEdit={canEdit}
+          canDeleteParts={canDeleteParts}
           canEditParts={canEditParts}
           canEditRecruitingStart={canEditRecruitingStart}
           initialParts={detail.parts}
           initialValues={toFormValues(detail)}
-          // 서버가 고칠 수 없다고 알려 준 칸에 저장되지 않을 값이 남지 않도록, 잠금 상태가 바뀌면 서버 값으로 다시 그린다
-          key={`${generationId}-${canEdit}-${canEditRecruitingStart}-${canEditParts}`}
+          // 서버가 고칠 수 없다고 알려 준 칸에 저장되지 않을 값이 남지 않도록, 잠금 상태가 바뀌거나 저장이 충돌하면 서버 값으로 다시 그린다.
+          // canDeleteParts는 넣지 않는다. 저장된 파트를 지울 수 없게 돼도 사용자가 고친 값은 그대로 두어야 한다
+          key={`${generationId}-${canEdit}-${canEditRecruitingStart}-${canEditParts}-${conflictCount}`}
           onDelete={removeGeneration}
           onSave={saveGeneration}
         />

@@ -22,6 +22,8 @@ import { type MyInfo } from "@/api/member.types"
 import { type RecruitingRole } from "@/pages/recruiting/-permission/roles"
 import { routeTree } from "@/routeTree.gen"
 
+import { curriculumKeys } from "../$generationId/curriculum/-api/curriculum.queries"
+
 // 운영진 진입 가드는 SSO와 내 정보 API를 부른다. 테스트에서는 정한 역할로 통과시킨다
 const viewerRole = vi.hoisted(() => ({ current: "HQ_LEAD" as string }))
 vi.mock("@/pages/recruiting/_admin/-guard/load-admin-access", () => ({
@@ -419,6 +421,7 @@ describe("기수 관리 화면 조회", () => {
       toDetail(ELEVENTH, {
         active: true,
         canEdit: false,
+        canEditParts: false,
         canDelete: true,
         parts: [],
       }),
@@ -648,6 +651,132 @@ describe("기수 관리 화면 수정", () => {
     )
     expect(screen.getByRole("heading", { name: "12기" })).toBeInTheDocument()
     expect(partField()).toHaveValue("Server")
+  })
+
+  it("새 파트를 저장한 뒤 상세 재조회가 실패하면 파트를 저장할 수 없고, 다시 시도로 풀린다", async () => {
+    const withWeb = toDetail(ELEVENTH, {
+      parts: [
+        { partId: "1", name: "PM" },
+        { partId: "2", name: "Web" },
+      ],
+    })
+    vi.mocked(generationApi.detail)
+      .mockResolvedValueOnce(toDetail(ELEVENTH))
+      .mockRejectedValueOnce(serverError(500, "Internal Server Error"))
+      .mockResolvedValueOnce(withWeb)
+    vi.mocked(generationApi.update).mockResolvedValue(ELEVENTH)
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    fireEvent.click(await screen.findByRole("button", { name: "추가하기" }))
+    change("파트 02 이름", "Web")
+    await save()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "최신 기수 정보를 불러오지 못했어요.",
+    )
+    expect(generationApi.update).toHaveBeenLastCalledWith("11", "101", {
+      parts: { renamed: [], added: ["Web"], deletedIds: [] },
+    })
+    // partId를 모르는 새 파트를 또 저장하지 못하게 막는다
+    expect(screen.getByRole("textbox", { name: "파트 02 이름" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "추가하기" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: "파트 02 이름" }),
+      ).toBeEnabled(),
+    )
+    change("파트 02 이름", "Server")
+    await save()
+    await waitFor(() =>
+      expect(generationApi.update).toHaveBeenLastCalledWith("11", "101", {
+        parts: {
+          renamed: [{ partId: "2", name: "Server" }],
+          added: [],
+          deletedIds: [],
+        },
+      }),
+    )
+  })
+
+  it("저장이 409로 거절되면 서버 문구를 토스트로 보여 주고 상세를 다시 조회해 폼을 서버 값으로 되돌린다", async () => {
+    const message = "공식 리크루팅이 시작되어 파트를 삭제할 수 없어요."
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(ELEVENTH, {
+        canDeleteParts: true,
+        parts: [
+          { partId: "1", name: "PM" },
+          { partId: "2", name: "Design" },
+        ],
+      }),
+    )
+    vi.mocked(generationApi.update).mockRejectedValue(serverError(409, message))
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    fireEvent.click(await screen.findByRole("button", { name: "파트 02 삭제" }))
+    expect(screen.queryByRole("textbox", { name: "파트 02 이름" })).toBeNull()
+    expect(generationApi.detail).toHaveBeenCalledTimes(1)
+    await save()
+
+    expect(await toastText(message)).toBeVisible()
+    await waitFor(() => expect(generationApi.detail).toHaveBeenCalledTimes(2))
+    // 보낼 수 없게 된 삭제가 화면에 남지 않는다
+    expect(
+      await screen.findByRole("textbox", { name: "파트 02 이름" }),
+    ).toHaveValue("Design")
+  })
+
+  it("삭제한 파트의 커리큘럼 캐시만 비운다", async () => {
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(ELEVENTH, {
+        canDeleteParts: true,
+        parts: [
+          { partId: "1", name: "PM" },
+          { partId: "2", name: "Design" },
+        ],
+      }),
+    )
+    vi.mocked(generationApi.update).mockResolvedValue(ELEVENTH)
+
+    const router = await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    const { queryClient } = router.options.context as {
+      queryClient: QueryClient
+    }
+    // 직책 ID는 기수 화면과 달라도 기수 ID와 partId만 맞으면 지운다
+    queryClient.setQueryData(curriculumKeys.part("11", "101", "2"), "design")
+    queryClient.setQueryData(
+      curriculumKeys.part("11", null, "2"),
+      "design-null",
+    )
+    queryClient.setQueryData(curriculumKeys.part("11", "101", "1"), "pm")
+    queryClient.setQueryData(
+      curriculumKeys.part("12", "101", "2"),
+      "other-gisu",
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: "파트 02 삭제" }))
+    await save()
+
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData(curriculumKeys.part("11", "101", "2")),
+      ).toBeUndefined(),
+    )
+    expect(
+      queryClient.getQueryData(curriculumKeys.part("11", null, "2")),
+    ).toBeUndefined()
+    expect(
+      queryClient.getQueryData(curriculumKeys.part("11", "101", "1")),
+    ).toBe("pm")
+    expect(
+      queryClient.getQueryData(curriculumKeys.part("12", "101", "2")),
+    ).toBe("other-gisu")
   })
 
   it.each([
