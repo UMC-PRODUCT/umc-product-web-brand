@@ -145,32 +145,69 @@ const COMMON_QUESTIONS: ApplyQuestionInput[] = [
   },
 ]
 
-// 파트마다 첫 문항만 다르고, 두 번째 문항과 포트폴리오 문항은 같다
-const TRACK_FIRST_QUESTIONS: Record<
-  Extract<
-    ChallengerTrack,
-    "PLAN" | "DESIGN" | "WEB_PRODUCT_ENGINEER" | "MOBILE_PRODUCT_ENGINEER"
-  >,
-  { title: string; description: string }
-> = {
-  PLAN: {
-    title:
-      "실제로 개발하고 싶은 서비스가 있다면 어떤 서비스를 만들고 싶으신가요?",
+// 파트 문항. 문구는 Figma 파트별 지원 문항 시안(PM, Design, Web PE)을 그대로 옮겼다.
+// 시안의 마지막 마침표는 PM·Design에만 빠져 있어 모든 파트에 찍는다. 번호는 시안 Design의 "04" 오타 대신 03으로 한다.
+// 시안의 설명에는 일부 글자(없음)가 굵게 되어 있지만 설명은 일반 글자로만 둔다
+type TrackQuestionInput = Omit<ApplyQuestionInput, "questionId">
+
+const EXPECT_QUESTION: TrackQuestionInput = {
+  title: "UMC를 통해 얻어가고 싶은 것과 기대하는 바를 서술해주세요.",
+  type: "LONG_TEXT",
+  description: "500자 내외로 작성해주세요.",
+  maxLength: 500,
+}
+
+const PORTFOLIO_QUESTION: TrackQuestionInput = {
+  title:
+    "본인을 표현할 수 있는 포트폴리오 또는 프로젝트 경험 관련 서류를 제출해 주세요.",
+  type: "PORTFOLIO",
+  description:
+    "협업하면서 어려웠던 점과 극복한 방법, 협업을 어떻게 진행했는지, 해당 프로젝트를 진행한 이유, 프로젝트 내 나의 파트 등을 자세하게 서술해 주세요\n앱 런칭 프로젝트를 진행함에 있어 협업은 필수이므로 소통, 적극성 등 다양한 역량이 중요합니다. 협업 경험이 없는 경우 자기소개서를 제출하셔도 괜찮습니다.\n\n• 하나의 PDF 파일로 병합 후 제출 부탁드립니다.\n• 최대 파일 크기는 10MB입니다.",
+}
+
+// Web PE와 Mobile PE는 문항이 같다
+const PRODUCT_ENGINEER_QUESTIONS: TrackQuestionInput[] = [
+  {
+    title: "코딩 경험 유무 & 개발 경험이 있는 언어를 알려주세요.",
+    type: "SHORT_TEXT",
     description:
-      "500자 내외로 작성해주세요.\nUMC는 학기 중에 배운 것을 바탕으로 방학동안 팀을 구성하여 앱 런칭을 진행해요.",
+      "개발 경험이 있는 언어들을 쉼표로 구분하여 나열해 주세요! 없는 경우 없음으로 적어주세요.\nex) Java, C++",
   },
-  DESIGN: {
-    title: "최근 인상 깊었던 서비스의 디자인과 그 이유를 설명해주세요.",
-    description: "500자 내외로 작성해주세요.",
-  },
-  WEB_PRODUCT_ENGINEER: {
-    title: "최근 학습한 웹 기술과 직접 만들어 본 결과물을 소개해주세요.",
-    description: "500자 내외로 작성해주세요.",
-  },
-  MOBILE_PRODUCT_ENGINEER: {
-    title: "최근 학습한 모바일 기술과 직접 만들어 본 결과물을 소개해주세요.",
-    description: "500자 내외로 작성해주세요.",
-  },
+  { title: "본인의 깃허브 링크를 제출해주세요.", type: "SHORT_TEXT" },
+  EXPECT_QUESTION,
+  PORTFOLIO_QUESTION,
+]
+
+type ApplyTrack = Extract<
+  ChallengerTrack,
+  "PLAN" | "DESIGN" | "WEB_PRODUCT_ENGINEER" | "MOBILE_PRODUCT_ENGINEER"
+>
+
+const TRACK_QUESTIONS: Record<ApplyTrack, TrackQuestionInput[]> = {
+  PLAN: [
+    {
+      title:
+        "실제로 개발하고 싶은 서비스가 있다면 어떤 서비스를 만들고 싶으신가요?",
+      type: "LONG_TEXT",
+      description:
+        "500자 내외로 작성해주세요.\nUMC는 학기 중에 배운 것을 바탕으로 방학동안 팀을 구성하여 앱 런칭을 진행해요.",
+      maxLength: 500,
+    },
+    EXPECT_QUESTION,
+    PORTFOLIO_QUESTION,
+  ],
+  DESIGN: [
+    {
+      title: "디자인 경험 유무 & 다룰 수 있는 툴을 알려주세요.",
+      type: "SHORT_TEXT",
+      description:
+        "다룰 수 있는 툴을 쉼표로 구분하여 나열해 주세요! 없는 경우 없음으로 적어주세요.\nex) figma, xd",
+    },
+    EXPECT_QUESTION,
+    PORTFOLIO_QUESTION,
+  ],
+  WEB_PRODUCT_ENGINEER: PRODUCT_ENGINEER_QUESTIONS,
+  MOBILE_PRODUCT_ENGINEER: PRODUCT_ENGINEER_QUESTIONS,
 }
 
 const APPLY_TRACKS = [
@@ -178,13 +215,12 @@ const APPLY_TRACKS = [
   "DESIGN",
   "WEB_PRODUCT_ENGINEER",
   "MOBILE_PRODUCT_ENGINEER",
-] as const
+] as const satisfies readonly ApplyTrack[]
 
 // 문항 id는 양식 전체에서 겹치면 안 되므로 파트마다 100번대를 따로 쓴다 (301~, 401~, ...)
 function createApplyTrackSections(): ApplyFormSection[] {
   return APPLY_TRACKS.map((track, index) => {
     const base = 300 + index * 100
-    const first = TRACK_FIRST_QUESTIONS[track]
     return {
       sectionId: String(3 + index),
       type: "TRACK",
@@ -192,27 +228,12 @@ function createApplyTrackSections(): ApplyFormSection[] {
       title: "파트 문항",
       description: null,
       orderNo: String(2 + index),
-      questions: toApplyQuestions([
-        {
-          questionId: String(base + 1),
-          title: first.title,
-          type: "LONG_TEXT",
-          description: first.description,
-          maxLength: 500,
-        },
-        {
-          questionId: String(base + 2),
-          title: "UMC를 통해 얻어가고 싶은 것과 기대하는 바를 서술해주세요",
-          type: "LONG_TEXT",
-          maxLength: 500,
-        },
-        {
-          questionId: String(base + 3),
-          title:
-            "본인을 표현할 수 있는 포트폴리오 또는 프로젝트 경험 관련 서류를 제출해 주세요.",
-          type: "PORTFOLIO",
-        },
-      ]),
+      questions: toApplyQuestions(
+        TRACK_QUESTIONS[track].map((input, questionIndex) => ({
+          ...input,
+          questionId: String(base + questionIndex + 1),
+        })),
+      ),
     }
   })
 }

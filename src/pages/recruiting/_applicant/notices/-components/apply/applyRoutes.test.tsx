@@ -16,6 +16,7 @@ import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { getApplicationForm, submitApplication } from "@/api/application.api"
+import { createMockApplyForm } from "@/api/application.mock"
 import { createMockApplicationForm } from "@/api/applicationForm.mock"
 import { getApplyStatus, getNotice } from "@/api/notice.api"
 import { MOCK_OPEN_NOTICE } from "@/api/notice.mock"
@@ -216,6 +217,94 @@ async function goToLastStep() {
   fireEvent.click(screen.getByRole("button", { name: "다음 1/2" }))
   await screen.findByRole("button", { name: "제출하기" })
 }
+
+describe("파트 단계 문항", () => {
+  // 지원하기 화면용 mock 양식(4단계)으로 바꿔 파트별 문항을 확인한다
+  function useApplyForm() {
+    setUp()
+    mockedGetApplicationForm.mockImplementation(async (noticeId) =>
+      createMockApplyForm(noticeId),
+    )
+  }
+
+  // 1단계 다음의 2단계에서 희망 파트를 고르고, 그 다음이 파트 단계(3/4)다
+  async function goToTrackStep(label: string) {
+    fireEvent.click(await screen.findByRole("button", { name: "다음 1/4" }))
+    fireEvent.click(await screen.findByRole("radio", { name: label }))
+    fireEvent.click(screen.getByRole("button", { name: "다음 2/4" }))
+    await screen.findByRole("button", { name: "다음 3/4" })
+  }
+
+  const numbers = () =>
+    screen.getAllByText(/^0\d$/).map((element) => element.textContent)
+
+  it.each([
+    { label: "PM", count: 3 },
+    { label: "Design", count: 3 },
+    { label: "Web PE", count: 4 },
+    { label: "Mobile PE", count: 4 },
+  ])(
+    "$label를 고르면 헤더 둘째 줄에 그 파트를 보여 주고 문항 $count개를 그린다",
+    async ({ label, count }) => {
+      useApplyForm()
+      await renderAt(APPLY_PATH)
+
+      await goToTrackStep(label)
+
+      expect(
+        screen.getByText(`한양대학교 ERICA · ${label}`),
+      ).toBeInTheDocument()
+      expect(numbers()).toEqual(["01", "02", "03", "04"].slice(0, count))
+      // 고르지 않은 파트의 이름은 헤더에 없다
+      for (const other of ["PM", "Design", "Web PE", "Mobile PE"]) {
+        if (other === label) continue
+        expect(
+          screen.queryByText(`한양대학교 ERICA · ${other}`),
+        ).not.toBeInTheDocument()
+      }
+    },
+  )
+
+  it("Mobile PE는 Web PE 문항과 같은 문항을 보여 주고 장문에 글자 수 칸이 있다", async () => {
+    useApplyForm()
+    await renderAt(APPLY_PATH)
+
+    await goToTrackStep("Mobile PE")
+
+    expect(
+      screen.getByText("코딩 경험 유무 & 개발 경험이 있는 언어를 알려주세요."),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("본인의 깃허브 링크를 제출해주세요."),
+    ).toBeInTheDocument()
+    expect(screen.getByText("0/500")).toBeInTheDocument()
+    expect(screen.queryByText(/Web PE/)).not.toBeInTheDocument()
+  })
+
+  it("파트를 바꾸면 파트 단계의 문항과 헤더가 그 파트로 바뀐다", async () => {
+    useApplyForm()
+    await renderAt(APPLY_PATH)
+    await goToTrackStep("Design")
+    expect(
+      screen.getByText("디자인 경험 유무 & 다룰 수 있는 툴을 알려주세요."),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "이전" }))
+    fireEvent.click(await screen.findByRole("radio", { name: "Web PE" }))
+    fireEvent.click(screen.getByRole("button", { name: "다음 2/4" }))
+    await screen.findByRole("button", { name: "다음 3/4" })
+
+    expect(
+      await screen.findByText(
+        "코딩 경험 유무 & 개발 경험이 있는 언어를 알려주세요.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText("디자인 경험 유무 & 다룰 수 있는 툴을 알려주세요."),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText("한양대학교 ERICA · Web PE")).toBeInTheDocument()
+  })
+})
 
 describe("필수 문항 확인", () => {
   it("빠진 필수 문항이 있으면 오류 토스트를 띄우고 확인하기로 그 단계의 문항으로 간다", async () => {
