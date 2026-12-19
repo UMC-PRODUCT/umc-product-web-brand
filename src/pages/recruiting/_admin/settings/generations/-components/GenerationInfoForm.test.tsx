@@ -412,6 +412,10 @@ describe("GenerationInfoForm 새 기수 생성", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
+        recruitingStartDate: "",
+        recruitingStartTime: "",
+        recruitingEndDate: "",
+        recruitingEndTime: "",
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
@@ -556,6 +560,10 @@ describe("GenerationInfoForm 활동 파트", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
+        recruitingStartDate: "",
+        recruitingStartTime: "",
+        recruitingEndDate: "",
+        recruitingEndTime: "",
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
@@ -661,7 +669,11 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
     expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
-      parts: [{ partId: "2", name: "Server" }],
+      parts: {
+        renamed: [{ partId: "2", name: "Server" }],
+        added: [],
+        deletedIds: [],
+      },
     })
     await waitFor(() => expect(input("파트 02 이름")).toHaveValue("Server"))
     expect(button("저장")).toBeDisabled()
@@ -676,7 +688,13 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
     [
       "파트만",
       () => type("파트 01 이름", "Server"),
-      { parts: [{ partId: "1", name: "Server" }] },
+      {
+        parts: {
+          renamed: [{ partId: "1", name: "Server" }],
+          added: [],
+          deletedIds: [],
+        },
+      },
     ],
     [
       "둘 다",
@@ -686,7 +704,11 @@ describe("GenerationInfoForm 관리 화면 활동 파트", () => {
       },
       {
         info: { ...VALUES, generation: "12" },
-        parts: [{ partId: "1", name: "Server" }],
+        parts: {
+          renamed: [{ partId: "1", name: "Server" }],
+          added: [],
+          deletedIds: [],
+        },
       },
     ],
   ])(
@@ -776,11 +798,14 @@ describe("GenerationInfoForm 공식 리크루팅 기간", () => {
     }
   })
 
-  it("채우거나 잘못 채워도 생성 요청 값에 넣지 않는다", async () => {
+  it("채운 값을 생성 요청 값에 넣는다", async () => {
     const { onCreate } = renderCreateForm()
 
     fillValid()
-    type("리크루팅 시작 날짜", "20269999")
+    type("리크루팅 시작 날짜", "20260810")
+    type("리크루팅 시작 시간", "0900")
+    type("리크루팅 종료 날짜", "20260824")
+    type("리크루팅 종료 시간", "2359")
     fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
     fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
 
@@ -791,6 +816,10 @@ describe("GenerationInfoForm 공식 리크루팅 기간", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
+        recruitingStartDate: "2026-08-10",
+        recruitingStartTime: "09:00",
+        recruitingEndDate: "2026-08-24",
+        recruitingEndTime: "23:59",
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )

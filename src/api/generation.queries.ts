@@ -40,6 +40,9 @@ export const generationKeys = {
     [...generationKeys.all, "list", challengerRoleId] as const,
   detail: (gisuId: string, challengerRoleId: string | null | undefined) =>
     [...generationKeys.all, "detail", gisuId, challengerRoleId] as const,
+  // 기수를 만들거나 고치거나 지우면 만들 수 있는 시점이 바뀌므로 all 아래에 둔다
+  creationEligibility: (challengerRoleId: string | null | undefined) =>
+    [...generationKeys.all, "creation-eligibility", challengerRoleId] as const,
 }
 
 // 내 정보가 아직 없어 challengerRoleId가 undefined일 때는 요청하지 않는다
@@ -65,6 +68,18 @@ export const generationDetailQuery = (
       challengerRoleId === undefined
         ? skipToken
         : () => generationApi.detail(gisuId, challengerRoleId),
+  })
+
+// 내 정보가 아직 없어 challengerRoleId가 undefined일 때는 요청하지 않는다
+export const generationCreationEligibilityQuery = (
+  challengerRoleId: string | null | undefined,
+) =>
+  queryOptions({
+    queryKey: generationKeys.creationEligibility(challengerRoleId),
+    queryFn:
+      challengerRoleId === undefined
+        ? skipToken
+        : () => generationApi.creationEligibility(challengerRoleId),
   })
 
 // 기수 입력칸 아래 안내("현재 마지막 기수는 11기예요.")에 쓰는 가장 큰 기수 번호. 기수가 없으면 빈 문자열

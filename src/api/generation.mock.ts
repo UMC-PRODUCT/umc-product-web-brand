@@ -2,13 +2,20 @@ import {
   type Generation,
   type GenerationActivityPart,
   type GenerationCreateInput,
+  type GenerationCreationEligibility,
   type GenerationDetail,
+  type GenerationInput,
+  type GenerationPartChanges,
   type GenerationUpdateInput,
+  type RecruitingPeriodInput,
 } from "./generation.types"
+import { isWithinMaxRecruitingDays, toKstIsoString } from "./generationPeriod"
 
 // 기수 목록·생성·상세·수정·삭제 mock (VITE_API_MOCK=true).
 // 처음 목록의 id는 기수 번호와 같고, 새로 만든 기수는 번호와 상관없는 id를 받는다.
-// 기수 번호는 수정할 수 있어 id로 쓰면 수정 뒤 만든 기수와 id가 겹친다. 실제 id(gisuId)와도 이어지지 않는다
+// 기수 번호는 수정할 수 있어 id로 쓰면 수정 뒤 만든 기수와 id가 겹친다. 실제 id(gisuId)와도 이어지지 않는다.
+// 수정·삭제 가능 여부는 서버처럼 지금 시각(Date.now())과 공식 리크루팅 기간으로 계산한다.
+// 처음 예시 기수는 모두 지난 기수라 읽기 전용이고, 새로 만든 기수만 고칠 수 있다
 
 // 화면 확인용 예시 값. 상반기 기수는 3~8월, 하반기 기수는 9월~다음 해 2월로 둔다
 function createSampleGeneration(generation: number): Generation {
@@ -47,9 +54,105 @@ const samplePartsByGisuId = new Map<string, GenerationActivityPart[]>(
   ]),
 )
 
+// 기수별 공식 리크루팅 기간. 목록 응답에는 없고 상세에만 있어 따로 둔다. 처음 예시 기수는 기간이 없다
+const NO_RECRUITING_PERIOD: RecruitingPeriodInput = {
+  recruitingStartDate: "",
+  recruitingStartTime: "",
+  recruitingEndDate: "",
+  recruitingEndTime: "",
+}
+const recruitingPeriodByGisuId = new Map<string, RecruitingPeriodInput>()
+
 // 서버의 RECRUITING-0600(빈 이름, 같은 기수 안의 중복 이름)을 흉내 낸다
 function hasInvalidPartNames(names: readonly string[]): boolean {
   return names.includes("") || new Set(names).size !== names.length
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+// 현재 기수의 활동 종료일 50일 전부터 새 기수를 만들 수 있다 (Figma 1766:291494)
+const CREATION_OPEN_DAYS = 50
+
+function toMs(date: string, time: string, boundary: "start" | "end"): number {
+  return Date.parse(toKstIsoString(date, time, boundary))
+}
+
+function isRecruitingSet(date: string, time: string): boolean {
+  return date !== "" && time !== ""
+}
+
+// 서버의 ORGANIZATION-0107을 흉내 낸다. 둘 다 비면 통과, 하나만 있으면 거절한다.
+// 시작이 종료보다 앞이고, 종료가 활동 시작보다 앞이며, 한국 날짜로 포함해 25일 이내여야 한다
+function isValidRecruitingPeriod(
+  activity: GenerationInput,
+  recruiting: RecruitingPeriodInput,
+): boolean {
+  const hasStart = isRecruitingSet(
+    recruiting.recruitingStartDate,
+    recruiting.recruitingStartTime,
+  )
+  const hasEnd = isRecruitingSet(
+    recruiting.recruitingEndDate,
+    recruiting.recruitingEndTime,
+  )
+  if (!hasStart && !hasEnd) return true
+  if (!hasStart || !hasEnd) return false
+  const start = toMs(
+    recruiting.recruitingStartDate,
+    recruiting.recruitingStartTime,
+    "start",
+  )
+  const end = toMs(
+    recruiting.recruitingEndDate,
+    recruiting.recruitingEndTime,
+    "end",
+  )
+  const activityStart = toMs(activity.startDate, activity.startTime, "start")
+  return (
+    start < end &&
+    end < activityStart &&
+    isWithinMaxRecruitingDays(
+      recruiting.recruitingStartDate,
+      recruiting.recruitingEndDate,
+    )
+  )
+}
+
+// 서버 권한 계산을 같은 식으로 흉내 낸다 (관리 권한은 있는 것으로 본다).
+// 설정은 공식 리크루팅 종료(없으면 활동 종료)에 닫히고, 삭제는 공식 리크루팅 시작(없으면 활동 종료) 전까지다
+function getMockAccess(
+  item: Generation,
+  recruiting: RecruitingPeriodInput,
+  nowMs: number,
+) {
+  const hasRecruiting = isRecruitingSet(
+    recruiting.recruitingStartDate,
+    recruiting.recruitingStartTime,
+  )
+  const recruitingStartMs = hasRecruiting
+    ? toMs(
+        recruiting.recruitingStartDate,
+        recruiting.recruitingStartTime,
+        "start",
+      )
+    : null
+  const settingsEndMs = isRecruitingSet(
+    recruiting.recruitingEndDate,
+    recruiting.recruitingEndTime,
+  )
+    ? toMs(recruiting.recruitingEndDate, recruiting.recruitingEndTime, "end")
+    : toMs(item.endDate, item.endTime, "end")
+  const open = nowMs < settingsEndMs
+  const canEdit = open && (recruitingStartMs !== null || !item.active)
+  const beforeRecruiting =
+    recruitingStartMs === null || nowMs < recruitingStartMs
+  return {
+    canEdit,
+    canEditRecruitingStart: canEdit && beforeRecruiting,
+    canEditParts: open,
+    canDeleteParts: open && recruitingStartMs !== null && beforeRecruiting,
+    canDelete:
+      nowMs < (recruitingStartMs ?? toMs(item.endDate, item.endTime, "end")),
+  }
 }
 
 export class GenerationCreateError extends Error {}
@@ -70,55 +173,113 @@ export function listMockGenerations(): Generation[] {
   )
 }
 
+// 서버의 creation-eligibility를 흉내 낸다. 번호가 가장 큰 기수의 활동 종료일 50일 전 0시(한국 시간)부터 만들 수 있다.
+// 기수가 없으면 막을 기준이 없어 만들 수 있다
+export function getMockCreationEligibility(
+  nowMs = Date.now(),
+): GenerationCreationEligibility {
+  const last = sampleGenerations.reduce<Generation | undefined>(
+    (max, item) =>
+      max === undefined || Number(item.generation) > Number(max.generation)
+        ? item
+        : max,
+    undefined,
+  )
+  if (!last) return { canCreate: true, creatableAt: null }
+  const creatableMs =
+    Date.parse(toKstIsoString(last.endDate, "00:00")) -
+    CREATION_OPEN_DAYS * DAY_MS
+  return nowMs >= creatableMs
+    ? { canCreate: true, creatableAt: null }
+    : {
+        canCreate: false,
+        creatableAt: new Date(creatableMs).toISOString().replace(".000Z", "Z"),
+      }
+}
+
 export function createMockGeneration(input: GenerationCreateInput): Generation {
-  const { parts = [], ...info } = input
+  const {
+    parts = [],
+    recruitingStartDate,
+    recruitingStartTime,
+    recruitingEndDate,
+    recruitingEndTime,
+    ...info
+  } = input
+  const recruiting = {
+    recruitingStartDate,
+    recruitingStartTime,
+    recruitingEndDate,
+    recruitingEndTime,
+  }
+  if (!getMockCreationEligibility().canCreate)
+    throw new GenerationCreateError("아직 새 기수를 생성할 수 없어요.")
   if (hasGeneration(info.generation))
     throw new GenerationCreateError("이미 있는 기수예요.")
+  // 생성할 때는 공식 리크루팅 기간이 필수다
+  if (
+    !isRecruitingSet(recruitingStartDate, recruitingStartTime) ||
+    !isRecruitingSet(recruitingEndDate, recruitingEndTime) ||
+    !isValidRecruitingPeriod(info, recruiting)
+  )
+    throw new GenerationCreateError("공식 리크루팅 기간을 확인해주세요.")
   const names = parts.map((name) => name.trim())
   if (hasInvalidPartNames(names))
     throw new GenerationCreateError("활동 파트 이름을 확인해주세요.")
   createdCount += 1
   const created = { ...info, id: `created-${createdCount}`, active: false }
   sampleGenerations = [...sampleGenerations, created]
+  recruitingPeriodByGisuId.set(created.id, recruiting)
   samplePartsByGisuId.set(created.id, names.map(createSamplePart))
   return created
 }
 
-// mock에서는 모든 기수를 수정·삭제할 수 있는 비활성 기수로 보여 준다
 export function getMockGenerationDetail(id: string): GenerationDetail {
   const found = sampleGenerations.find((item) => item.id === id)
   if (!found) throw new GenerationNotFoundError("기수를 찾을 수 없어요.")
+  const recruiting = recruitingPeriodByGisuId.get(id) ?? NO_RECRUITING_PERIOD
   return {
     ...found,
-    canEdit: true,
-    canEditParts: true,
-    canDelete: true,
+    ...recruiting,
+    ...getMockAccess(found, recruiting, Date.now()),
     parts: (samplePartsByGisuId.get(id) ?? []).map((part) => ({ ...part })),
   }
 }
 
-// 파트 이름 변경을 반영한 목록. 한 요청 안에서 두 파트의 이름을 맞바꿀 수 있어 최종 이름으로 검사한다
-function renameSampleParts(
+// 파트 변경을 반영한 목록. 한 요청 안에서 두 파트의 이름을 맞바꿀 수 있어 최종 이름으로 검사한다.
+// 새 파트는 검사를 모두 통과한 뒤에 partId를 받는다
+function applySamplePartChanges(
   id: string,
-  renames: readonly GenerationActivityPart[],
+  { renamed, added, deletedIds }: GenerationPartChanges,
+  access: ReturnType<typeof getMockAccess>,
 ): GenerationActivityPart[] {
+  if (!access.canEditParts)
+    throw new GenerationUpdateError("활동 파트를 수정할 수 없어요.")
   const stored = samplePartsByGisuId.get(id) ?? []
   const storedIds = new Set(stored.map((part) => part.partId))
-  const nameById = new Map(
-    renames.map((part) => [part.partId, part.name.trim()]),
-  )
-  if (renames.some((part) => !storedIds.has(part.partId)))
-    throw new GenerationUpdateError("없는 활동 파트예요.")
-  const renamed = stored.map((part) => ({
-    ...part,
-    name: nameById.get(part.partId) ?? part.name,
-  }))
   if (
-    nameById.size !== renames.length ||
-    hasInvalidPartNames(renamed.map((part) => part.name))
+    renamed.some((part) => !storedIds.has(part.partId)) ||
+    deletedIds.some((partId) => !storedIds.has(partId))
+  )
+    throw new GenerationUpdateError("없는 활동 파트예요.")
+  // 같은 파트를 이름 변경과 삭제에 함께 담을 수 없다 (RECRUITING-0603)
+  if (renamed.some((part) => deletedIds.includes(part.partId)))
+    throw new GenerationUpdateError("같은 활동 파트를 고치면서 지울 수 없어요.")
+  if (deletedIds.length > 0 && !access.canDeleteParts)
+    throw new GenerationUpdateError("활동 파트를 지울 수 없어요.")
+  const nameById = new Map(
+    renamed.map((part) => [part.partId, part.name.trim()]),
+  )
+  const kept = stored
+    .filter((part) => !deletedIds.includes(part.partId))
+    .map((part) => ({ ...part, name: nameById.get(part.partId) ?? part.name }))
+  const addedNames = added.map((name) => name.trim())
+  if (
+    nameById.size !== renamed.length ||
+    hasInvalidPartNames([...kept.map((part) => part.name), ...addedNames])
   )
     throw new GenerationUpdateError("활동 파트 이름을 확인해주세요.")
-  return renamed
+  return [...kept, ...addedNames.map(createSamplePart)]
 }
 
 export function updateMockGeneration(
@@ -127,19 +288,65 @@ export function updateMockGeneration(
 ): Generation {
   const found = sampleGenerations.find((item) => item.id === id)
   if (!found) throw new GenerationUpdateError("없는 기수예요.")
-  if (info && hasGeneration(info.generation, id))
-    throw new GenerationUpdateError("이미 있는 기수예요.")
+  const savedRecruiting =
+    recruitingPeriodByGisuId.get(id) ?? NO_RECRUITING_PERIOD
+  const access = getMockAccess(found, savedRecruiting, Date.now())
   // 서버처럼 하나라도 거절되면 아무것도 바꾸지 않도록 검사를 모두 마친 뒤 반영한다
-  const renamed = parts ? renameSampleParts(id, parts) : undefined
-  const updated = info ? { ...found, ...info } : found
+  let updated = found
+  let recruiting = savedRecruiting
+  if (info) {
+    if (!access.canEdit)
+      throw new GenerationUpdateError("기수 정보를 수정할 수 없어요.")
+    if (hasGeneration(info.generation, id))
+      throw new GenerationUpdateError("이미 있는 기수예요.")
+    const hasStart = isRecruitingSet(
+      info.recruitingStartDate ?? "",
+      info.recruitingStartTime ?? "",
+    )
+    const hasEnd = isRecruitingSet(
+      info.recruitingEndDate ?? "",
+      info.recruitingEndTime ?? "",
+    )
+    // 공식 리크루팅이 시작된 뒤에는 시작 시각을 보내기만 해도 거절한다 (ORGANIZATION-0108)
+    if (hasStart && !access.canEditRecruitingStart)
+      throw new GenerationUpdateError(
+        "공식 리크루팅 시작 일시는 수정할 수 없어요.",
+      )
+    const {
+      recruitingStartDate,
+      recruitingStartTime,
+      recruitingEndDate,
+      recruitingEndTime,
+      ...activity
+    } = info
+    updated = { ...found, ...activity }
+    recruiting = {
+      ...savedRecruiting,
+      ...(hasStart && {
+        recruitingStartDate: recruitingStartDate ?? "",
+        recruitingStartTime: recruitingStartTime ?? "",
+      }),
+      ...(hasEnd && {
+        recruitingEndDate: recruitingEndDate ?? "",
+        recruitingEndTime: recruitingEndTime ?? "",
+      }),
+    }
+    if (!isValidRecruitingPeriod(updated, recruiting))
+      throw new GenerationUpdateError("공식 리크루팅 기간을 확인해주세요.")
+  }
+  const nextParts = parts
+    ? applySamplePartChanges(id, parts, access)
+    : undefined
   sampleGenerations = sampleGenerations.map((item) =>
     item.id === id ? updated : item,
   )
-  if (renamed) samplePartsByGisuId.set(id, renamed)
+  recruitingPeriodByGisuId.set(id, recruiting)
+  if (nextParts) samplePartsByGisuId.set(id, nextParts)
   return updated
 }
 
 export function removeMockGeneration(id: string): void {
   sampleGenerations = sampleGenerations.filter((item) => item.id !== id)
   samplePartsByGisuId.delete(id)
+  recruitingPeriodByGisuId.delete(id)
 }

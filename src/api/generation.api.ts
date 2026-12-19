@@ -5,6 +5,7 @@ import {
   GenerationCreateError,
   GenerationNotFoundError,
   GenerationUpdateError,
+  getMockCreationEligibility,
   getMockGenerationDetail,
   listMockGenerations,
   removeMockGeneration,
@@ -13,6 +14,7 @@ import {
 import {
   type Generation,
   type GenerationCreateInput,
+  type GenerationCreationEligibility,
   type GenerationDetail,
   type GenerationUpdateInput,
   type RecruitingGisuDetailV2Response,
@@ -50,6 +52,19 @@ export const generationApi = {
     return sortByGenerationDesc(data.result.map(toGeneration))
   },
 
+  // 새 기수를 만들 수 있는 시점인지. 서버가 판단한 값을 그대로 쓴다
+  creationEligibility: async (
+    challengerRoleId: string | null,
+  ): Promise<GenerationCreationEligibility> => {
+    if (import.meta.env.VITE_API_MOCK === "true")
+      return getMockCreationEligibility()
+    const { data } = await api.get<ApiResponse<GenerationCreationEligibility>>(
+      ENDPOINTS.gisu.creationEligibility,
+      roleParams(challengerRoleId),
+    )
+    return data.result
+  },
+
   create: async (
     challengerRoleId: string | null,
     input: GenerationCreateInput,
@@ -66,7 +81,7 @@ export const generationApi = {
     return toGeneration(data.result)
   },
 
-  // 기수 관리 화면. 활동 파트와 수정·삭제 가능 여부(canEdit, canEditParts, canDelete)를 함께 받는다
+  // 기수 관리 화면. 활동 파트, 공식 리크루팅 기간, 수정·삭제 가능 여부(can*)를 함께 받는다
   detail: async (
     gisuId: string,
     challengerRoleId: string | null,

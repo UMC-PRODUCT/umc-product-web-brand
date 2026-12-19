@@ -332,7 +332,8 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     const partRenames = canEditParts
       ? getChangedGenerationPartRenames(parts, savedParts)
       : []
-    if (partRenames.length > 0) payload.parts = partRenames
+    if (partRenames.length > 0)
+      payload.parts = { renamed: partRenames, added: [], deletedIds: [] }
     if (!payload.info && !payload.parts) return
     setPending("save")
     try {
@@ -378,6 +379,10 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     try {
       await props.onCreate({
         ...values,
+        recruitingStartDate: recruitingPeriod.startDate,
+        recruitingStartTime: recruitingPeriod.startTime,
+        recruitingEndDate: recruitingPeriod.endDate,
+        recruitingEndTime: recruitingPeriod.endTime,
         parts: parts.map((part) => part.name.trim()),
       })
     } catch (error) {

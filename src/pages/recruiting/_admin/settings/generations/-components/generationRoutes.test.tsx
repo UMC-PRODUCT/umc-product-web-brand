@@ -72,8 +72,14 @@ function toDetail(
 ): GenerationDetail {
   return {
     ...generation,
+    recruitingStartDate: "",
+    recruitingStartTime: "",
+    recruitingEndDate: "",
+    recruitingEndTime: "",
     canEdit: true,
+    canEditRecruitingStart: true,
     canEditParts: true,
+    canDeleteParts: false,
     canDelete: true,
     parts: [{ partId: "1", name: "PM" }],
     ...overrides,
@@ -275,6 +281,10 @@ describe("새 기수 생성 요청", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
+        recruitingStartDate: "",
+        recruitingStartTime: "",
+        recruitingEndDate: "",
+        recruitingEndTime: "",
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
@@ -507,7 +517,11 @@ describe("기수 관리 화면 수정", () => {
 
     await waitFor(() =>
       expect(generationApi.update).toHaveBeenCalledWith("11", "101", {
-        parts: [{ partId: "1", name: "Server" }],
+        parts: {
+          renamed: [{ partId: "1", name: "Server" }],
+          added: [],
+          deletedIds: [],
+        },
       }),
     )
     expect(partField()).toHaveValue("Server")
@@ -546,7 +560,11 @@ describe("기수 관리 화면 수정", () => {
           endDate: "2099-08-31",
           endTime: "23:59",
         },
-        parts: [{ partId: "1", name: "Server" }],
+        parts: {
+          renamed: [{ partId: "1", name: "Server" }],
+          added: [],
+          deletedIds: [],
+        },
       }),
     )
     expect(
