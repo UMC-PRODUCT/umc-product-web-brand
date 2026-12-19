@@ -216,6 +216,9 @@ describe("지원자 라우트와 레이아웃", () => {
     expect(
       within(sidebar).getByRole("link", { name: "마감된 공고" }),
     ).toHaveAttribute("href", "/recruiting/notices/closed")
+    expect(
+      within(sidebar).getByRole("link", { name: "내 지원서" }),
+    ).toHaveAttribute("href", "/recruiting/applications")
     expect(getBreadcrumbLabels()).toEqual(["모집 공고", "진행 중인 공고"])
   })
 })
@@ -316,11 +319,11 @@ describe("진행 중인 공고 화면 (로그인)", () => {
     ).toHaveAttribute("href", "/recruiting/notices/open")
   })
 
-  it("이미 지원한 상태이면 안내 다이얼로그를 띄우고 확인 시 닫는다", async () => {
+  it("이미 지원한 상태이면 안내 다이얼로그를 띄우고 확인하면 내 지원서로 이동한다", async () => {
     mockedGetOpenNotice.mockResolvedValue(makeNotice())
     mockedGetApplyStatus.mockResolvedValue("already-applied")
 
-    await renderAt("/recruiting/notices/open")
+    const router = await renderAt("/recruiting/notices/open")
 
     fireEvent.click(await screen.findByRole("button", { name: "지원하기" }))
 
@@ -334,9 +337,7 @@ describe("진행 중인 공고 화면 (로그인)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "내 지원서 보기" }))
     await waitFor(() => {
-      expect(
-        screen.queryByText("이미 제출한 지원서가 있어요."),
-      ).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe("/recruiting/applications")
     })
   })
 

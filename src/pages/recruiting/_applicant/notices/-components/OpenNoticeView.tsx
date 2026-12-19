@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@tanstack/react-router"
+import { Link, useLocation, useNavigate } from "@tanstack/react-router"
 import { CheckPictogram, WarningIcon } from "@umc-product/icons"
 import { Button, Dialog, useToast } from "@umc-product/react"
 import { useState } from "react"
@@ -98,18 +98,19 @@ export function OpenNoticeView({ notice }: OpenNoticeViewProps) {
         confirmLabel="내 지원서 보기"
         description={
           <>
-            {/* Figma 2188:286903: "내 지원서"만 SemiBold, #02746c, 밑줄. 내 지원서 화면이 생기면 링크로 바꾼다 */}
-            <span className="font-semibold text-brand-default-600 underline">
+            {/* Figma 2188:286903: "내 지원서"만 SemiBold, #02746c, 밑줄 */}
+            <Link
+              className="font-semibold text-brand-default-600 underline"
+              to="/recruiting/applications"
+            >
               내 지원서
-            </span>
+            </Link>
             에서 지원 내역을 확인할 수 있어요.
           </>
         }
         // Figma .primitive/Feedback Graphic Success = Pictogram/Check
         icon={<CheckPictogram />}
-        onConfirm={() => {
-          // TODO: 내 지원서 화면 라우트가 생기면 내 지원서 페이지로 이동한다
-        }}
+        onConfirm={() => void navigate({ to: "/recruiting/applications" })}
         onOpenChange={setIsAlreadyAppliedDialogOpen}
         open={isAlreadyAppliedDialogOpen}
         title="이미 제출한 지원서가 있어요."

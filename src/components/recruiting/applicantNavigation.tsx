@@ -10,7 +10,7 @@ function MenuIcon() {
   return <PeoplePictogram color="currentColor" size={20} />
 }
 
-// 지원자 사이드바. 시안에는 내 지원서도 있지만 아직 라우트가 없어 생략한다. 라우트가 생기면 여기에 추가한다
+// 지원자 사이드바
 export const APPLICANT_NAVIGATION: SideNavigationItem[] = [
   {
     label: "지원 방법",
@@ -24,5 +24,10 @@ export const APPLICANT_NAVIGATION: SideNavigationItem[] = [
       { label: "진행 중인 공고", href: "/recruiting/notices/open" },
       { label: "마감된 공고", href: "/recruiting/notices/closed" },
     ],
+  },
+  {
+    label: "내 지원서",
+    href: "/recruiting/applications",
+    icon: <MenuIcon />,
   },
 ]
