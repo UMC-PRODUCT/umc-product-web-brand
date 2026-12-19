@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router"
+import { Link, type LinkProps } from "@tanstack/react-router"
 import { PartTag, Tag } from "@umc-product/react"
 
 import { type NoticeStatus, type NoticeSummary } from "@/api/notice.types"
@@ -21,15 +21,24 @@ const CARD_ACTION_CLASS = cn(
 interface NoticeListItemProps {
   notice: NoticeSummary
   status: NoticeStatus
-  // 비로그인 목록은 로그인 모달을 연다. 없으면 마감 공고 상세로 가는 링크가 된다
+  // 상태 태그의 문구를 바꿀 때만 넘긴다 (예: 내 지원서의 "모집 마감 D-10")
+  tagLabel?: string
+  // 비로그인 목록은 로그인 모달을 연다. 없으면 link로 이동한다
   onSelect?: () => void
+  // 기본은 마감 공고 상세다
+  link?: Pick<LinkProps, "to" | "params">
 }
 
 // Figma 1766:291404 Brand/Recruiting/List Item (Default, Hover, image)
 export function NoticeListItem({
   notice,
   status,
+  tagLabel,
   onSelect,
+  link = {
+    to: "/recruiting/notices/closed/$noticeId",
+    params: { noticeId: notice.noticeId },
+  },
 }: NoticeListItemProps) {
   const tag = STATUS_TAG[status]
 
@@ -77,11 +86,7 @@ export function NoticeListItem({
                     {notice.title}
                   </button>
                 ) : (
-                  <Link
-                    className={CARD_ACTION_CLASS}
-                    params={{ noticeId: notice.noticeId }}
-                    to="/recruiting/notices/closed/$noticeId"
-                  >
+                  <Link {...link} className={CARD_ACTION_CLASS}>
                     {notice.title}
                   </Link>
                 )}
@@ -109,7 +114,7 @@ export function NoticeListItem({
           size="sm"
           variant="weak"
         >
-          {tag.label}
+          {tagLabel ?? tag.label}
         </Tag>
       </div>
     </article>
