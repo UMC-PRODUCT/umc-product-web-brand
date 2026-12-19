@@ -19,7 +19,13 @@ export type ApplyQuestionType = QuestionType | "DATE"
 export type ApplyFormQuestion = Omit<
   RecruitingApplicationFormV2Question,
   "type"
-> & { type: ApplyQuestionType }
+> & {
+  type: ApplyQuestionType
+  // 장문 문항의 최대 글자 수. 입력 칸에 "0/500"으로 보여 주고 그 이상은 입력되지 않는다.
+  // TODO: 서버 양식 응답에 최대 글자 수 필드가 있을지, 이름이 무엇일지 정해지지 않아 임시로 둔다.
+  // 확정되면 필드 이름을 맞추고 #257 타입으로 합친다. 안내 문구(description)에서 숫자를 읽어 오지 않는다
+  maxLength?: number
+}
 
 type WithApplyQuestions<Section extends { questions: unknown }> = Omit<
   Section,

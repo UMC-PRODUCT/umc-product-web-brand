@@ -127,6 +127,40 @@ describe("ApplicationQuestionField", () => {
     expect(screen.getByText("5자")).toBeInTheDocument()
   })
 
+  it("최대 글자 수가 있으면 입력 칸 안에 글자 수를 보여 주고 N자는 숨긴다", () => {
+    render(<Harness question={makeQuestion("LONG_TEXT", { maxLength: 500 })} />)
+
+    expect(screen.getByText("0/500")).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "다섯글자요" },
+    })
+
+    expect(screen.getByText("5/500")).toBeInTheDocument()
+    expect(screen.queryByText("5자")).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox")).toHaveAttribute("maxlength", "500")
+  })
+
+  it("최대 글자 수가 없는 장문에는 글자 수 칸이 없다", () => {
+    render(<Harness question={makeQuestion("LONG_TEXT")} />)
+
+    expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox")).not.toHaveAttribute("maxlength")
+  })
+
+  it("읽기 전용 장문은 최대 글자 수가 있어도 글자 수를 숨긴다", () => {
+    render(
+      <Harness
+        initial={{ text: "저장된 답" }}
+        question={makeQuestion("LONG_TEXT", { maxLength: 500 })}
+        readOnly
+      />,
+    )
+
+    expect(screen.queryByText("5/500")).not.toBeInTheDocument()
+    expect(screen.queryByText("5자")).not.toBeInTheDocument()
+  })
+
   it("단일 선택은 고른 선택지 id 하나를 올린다", () => {
     const onChange = vi.fn()
     render(<Harness onChange={onChange} question={makeQuestion("RADIO")} />)

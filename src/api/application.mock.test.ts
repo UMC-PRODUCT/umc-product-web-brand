@@ -101,6 +101,12 @@ describe("createMockApplyForm", () => {
     expect(request.answers.map((answer) => answer.questionId)).toContain("301")
   })
 
+  it("공통 장문 문항은 안내 글자 수와 같은 최대 글자 수를 가진다", () => {
+    const common = createMockApplyForm("n").sections[1]
+
+    expect(common?.questions.map((q) => q.maxLength)).toEqual([500, 500, 700])
+  })
+
   it("면접 일정 슬롯을 담는다", () => {
     expect(createMockApplyForm("n").interviewSlots.length).toBeGreaterThan(0)
   })

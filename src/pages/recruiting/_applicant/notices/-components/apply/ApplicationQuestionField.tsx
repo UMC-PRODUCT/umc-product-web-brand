@@ -135,9 +135,14 @@ function QuestionInput({
     case "LONG_TEXT":
       return (
         <FormTextAnswer
-          // 최대 글자 수를 받을 필드가 API에 없어 글자 수만 보여 준다
-          caption={readOnly ? undefined : `${(answer?.text ?? "").length}자`}
+          // 최대 글자 수가 있으면 입력 칸 안의 "0/500"이 글자 수를 보여 준다. 없으면 "N자"만 보여 준다
+          caption={
+            readOnly || question.maxLength !== undefined
+              ? undefined
+              : `${(answer?.text ?? "").length}자`
+          }
           invalid={invalid}
+          maxLength={question.maxLength}
           onChange={(event) =>
             onAnswerChange?.({ ...answer, text: event.target.value })
           }

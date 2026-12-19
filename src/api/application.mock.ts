@@ -43,6 +43,7 @@ interface ApplyQuestionInput {
   type: ApplyQuestionType
   description?: string
   options?: string[]
+  maxLength?: number
 }
 
 // 시안의 문항은 모두 필수다
@@ -53,6 +54,7 @@ function toApplyQuestions(inputs: ApplyQuestionInput[]): ApplyFormQuestion[] {
     description: input.description ?? null,
     type: input.type,
     required: true,
+    ...(input.maxLength === undefined ? {} : { maxLength: input.maxLength }),
     orderNo: String(index),
     options: (input.options ?? []).map((content, optionIndex) => ({
       optionId: `${input.questionId}${optionIndex + 1}`,
@@ -124,12 +126,14 @@ const COMMON_QUESTIONS: ApplyQuestionInput[] = [
     title: "위 파트를 선택한 이유는 무엇인가요?",
     type: "LONG_TEXT",
     description: "500자 내외로 작성해주세요.",
+    maxLength: 500,
   },
   {
     questionId: "202",
     title: "UMC에 지원한 동기가 무엇인가요?",
     type: "LONG_TEXT",
     description: "500자 내외로 작성해주세요.",
+    maxLength: 500,
   },
   {
     questionId: "203",
@@ -137,6 +141,7 @@ const COMMON_QUESTIONS: ApplyQuestionInput[] = [
     type: "LONG_TEXT",
     description:
       "700자 내외로 작성해주세요. 기술적인 어려움이 아니더라도 괜찮아요.",
+    maxLength: 700,
   },
 ]
 
@@ -193,11 +198,13 @@ function createApplyTrackSections(): ApplyFormSection[] {
           title: first.title,
           type: "LONG_TEXT",
           description: first.description,
+          maxLength: 500,
         },
         {
           questionId: String(base + 2),
           title: "UMC를 통해 얻어가고 싶은 것과 기대하는 바를 서술해주세요",
           type: "LONG_TEXT",
+          maxLength: 500,
         },
         {
           questionId: String(base + 3),
