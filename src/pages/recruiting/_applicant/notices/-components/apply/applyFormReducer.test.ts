@@ -74,6 +74,15 @@ describe("hasWrittenContent", () => {
     ).toBe(false)
   })
 
+  it("날짜만 써도 내용으로 본다", () => {
+    expect(
+      hasWrittenContent({
+        ...INITIAL_APPLY_FORM_STATE,
+        answers: { birth: { text: "2004-1" } },
+      }),
+    ).toBe(true)
+  })
+
   it("답이나 희망 파트가 있으면 true다", () => {
     expect(
       hasWrittenContent({

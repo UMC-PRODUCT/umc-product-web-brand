@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { type ApplicationAnswerDrafts } from "@/api/application.types"
 import {
-  type QuestionType,
-  type RecruitingApplicationFormV2Question,
-  type RecruitingApplicationFormV2Section,
-} from "@/api/applicationForm.types"
+  type ApplicationAnswerDrafts,
+  type ApplyFormQuestion,
+  type ApplyFormSection,
+  type ApplyQuestionType,
+} from "@/api/application.types"
 
 import {
   buildSubmitRequest,
@@ -19,10 +19,10 @@ import {
 
 function question(
   id: string,
-  type: QuestionType,
+  type: ApplyQuestionType,
   required = true,
   orderNo = "0",
-): RecruitingApplicationFormV2Question {
+): ApplyFormQuestion {
   return {
     questionId: id,
     title: id,
@@ -34,7 +34,7 @@ function question(
   }
 }
 
-const SECTIONS: RecruitingApplicationFormV2Section[] = [
+const SECTIONS: ApplyFormSection[] = [
   {
     sectionId: "c1",
     type: "COMMON",
@@ -246,5 +246,117 @@ describe("buildSubmitRequest", () => {
     expect(request.answers.map((answer) => answer.questionId)).not.toContain(
       "pm-why",
     )
+  })
+})
+
+describe("날짜 문항", () => {
+  // 오늘을 2026-12-19로 고정한다
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 19, 12, 0, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const date = (required = true) => question("birth", "DATE", required)
+
+  it.each([
+    ["2004-12-20", true],
+    ["2026-12-19", true],
+    ["1900-01-01", true],
+    ["2004-12", false],
+    ["2004-12-2", false],
+    ["2025-02-30", false],
+    ["1899-12-31", false],
+    ["2026-12-20", false],
+    ["", false],
+    ["   ", false],
+  ])("isQuestionAnswered는 %s를 %s로 본다", (text, expected) => {
+    expect(isQuestionAnswered(date(), { text })).toBe(expected)
+  })
+
+  it("답이 없으면 답이 아니다", () => {
+    expect(isQuestionAnswered(date(), undefined)).toBe(false)
+  })
+
+  describe("제출 전 검사", () => {
+    const sections: ApplyFormSection[] = [
+      {
+        sectionId: "c1",
+        type: "COMMON",
+        track: null,
+        title: "기본",
+        description: null,
+        orderNo: "0",
+        questions: [
+          question("birth", "DATE", true, "0"),
+          question("birth-optional", "DATE", false, "1"),
+        ],
+      },
+    ]
+    const plan = buildApplicationSteps(sections, null)
+
+    const missing = (answers: ApplicationAnswerDrafts) =>
+      findMissingRequiredQuestions(plan, answers, "PLAN").filter(
+        (item) => item.questionId !== FIRST_CHOICE_QUESTION_ID,
+      )
+
+    it("필수 날짜가 비었거나 덜 쓴 날짜, 없는 날짜, 미래 날짜면 빠진 문항으로 본다", () => {
+      for (const text of ["", "2004-12", "2025-02-30", "2026-12-20"]) {
+        expect(missing({ birth: { text } })).toEqual([
+          { stepIndex: 0, questionId: "birth" },
+        ])
+      }
+    })
+
+    it("올바른 날짜면 통과한다", () => {
+      expect(missing({ birth: { text: "2004-12-20" } })).toEqual([])
+    })
+
+    it("선택 날짜가 비어 있으면 막지 않는다", () => {
+      expect(
+        missing({
+          birth: { text: "2004-12-20" },
+          "birth-optional": { text: "" },
+        }),
+      ).toEqual([])
+    })
+
+    it("선택 날짜에 올바르지 않은 값이 있으면 조용히 버리지 않고 막는다", () => {
+      for (const text of ["2004-12", "2025-02-30", "2026-12-20"]) {
+        expect(
+          missing({
+            birth: { text: "2004-12-20" },
+            "birth-optional": { text },
+          }),
+        ).toEqual([{ stepIndex: 0, questionId: "birth-optional" }])
+      }
+    })
+  })
+
+  it("제출 요청에는 올바른 날짜만 textValue로 담는다", () => {
+    const sections: ApplyFormSection[] = [
+      {
+        sectionId: "c1",
+        type: "COMMON",
+        track: null,
+        title: "기본",
+        description: null,
+        orderNo: "0",
+        questions: [
+          question("birth", "DATE", true, "0"),
+          question("birth-optional", "DATE", false, "1"),
+        ],
+      },
+    ]
+
+    expect(
+      buildSubmitRequest("n1", "PLAN", sections, {
+        birth: { text: " 2004-12-20 " },
+        "birth-optional": { text: "2004-12" },
+      }).answers,
+    ).toEqual([{ questionId: "birth", textValue: "2004-12-20" }])
   })
 })

@@ -1,3 +1,4 @@
+import { WarningIcon } from "@umc-product/icons"
 import {
   FormAttachmentField,
   FormChoiceList,
@@ -5,14 +6,16 @@ import {
   FormTextAnswer,
   Select,
   TextFieldBox,
+  useToast,
 } from "@umc-product/react"
 import { useState } from "react"
 
 import {
   type ApplicationAnswerDraft,
+  type ApplyFormQuestion,
   type UploadedApplicationFile,
 } from "@/api/application.types"
-import { type RecruitingApplicationFormV2Question } from "@/api/applicationForm.types"
+import { DateField } from "@/components/recruiting/date-field/DateField"
 import { InterviewScheduleSelector } from "@/components/recruiting/interview-schedule/InterviewScheduleSelector"
 import { cn } from "@/utils/cn"
 
@@ -25,6 +28,8 @@ export const FILE_PLACEHOLDER =
 // Figma 2188:298788 포트폴리오 입력 상태
 export const PORTFOLIO_PLACEHOLDER =
   "링크를 입력하거나 파일을 첨부하세요. 파일은 200MB 이하의 PDF 파일만 업로드 할 수 있어요."
+// Figma 미래 날짜 선택 토스트
+export const FUTURE_DATE_TOAST_MESSAGE = "미래 날짜는 선택할 수 없어요."
 export const FILE_REJECT_MESSAGE = "200MB 이하의 PDF 파일만 올릴 수 있어요."
 // 시안에 없는 문구라 확인이 필요하다
 export const FILE_UPLOAD_FAILED_MESSAGE =
@@ -35,7 +40,7 @@ const PDF_ACCEPT = ["application/pdf"]
 const FILE_MAX_SIZE = 200 * 1024 * 1024
 
 interface ApplicationQuestionFieldProps {
-  question: RecruitingApplicationFormV2Question
+  question: ApplyFormQuestion
   // 단계마다 01부터 매긴 번호
   number: string
   answer: ApplicationAnswerDraft | undefined
@@ -188,6 +193,16 @@ function QuestionInput({
           value={answer?.times ?? []}
         />
       )
+    case "DATE":
+      return (
+        <DateQuestionInput
+          answer={answer}
+          invalid={invalid}
+          onAnswerChange={onAnswerChange}
+          question={question}
+          readOnly={readOnly}
+        />
+      )
     case "FILE":
     case "PORTFOLIO":
       return (
@@ -201,6 +216,38 @@ function QuestionInput({
         />
       )
   }
+}
+
+// 날짜 문항. 토스트가 ToastProvider를 필요로 해서 날짜 문항일 때만 이 컴포넌트에서 useToast를 쓴다
+function DateQuestionInput({
+  question,
+  answer,
+  onAnswerChange,
+  readOnly = false,
+  invalid = false,
+}: QuestionInputProps) {
+  const toast = useToast()
+
+  return (
+    <DateField
+      aria-label={question.title}
+      // 지금은 생년월일 문항만 날짜라서 자동 완성 힌트를 bday로 둔다.
+      // TODO: 다른 날짜 문항이 생기면 문항별로 받는다
+      autoComplete="bday"
+      invalid={invalid}
+      onFutureDate={() =>
+        toast.show({
+          message: FUTURE_DATE_TOAST_MESSAGE,
+          color: "error",
+          icon: <WarningIcon weight="fill" />,
+        })
+      }
+      onValueChange={(text) => onAnswerChange?.({ ...answer, text })}
+      readOnly={readOnly}
+      required={question.required}
+      value={answer?.text ?? ""}
+    />
+  )
 }
 
 function AttachmentInput({

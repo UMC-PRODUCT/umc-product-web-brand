@@ -1,16 +1,14 @@
 import {
+  type ApplyFormQuestion,
+  type ApplyFormResponse,
+  type ApplyFormSection,
+  type ApplyQuestionType,
   type SubmitApplicationRequest,
   type SubmitApplicationResponse,
   type UploadedApplicationFile,
 } from "./application.types"
 import { createMockApplicationForm } from "./applicationForm.mock"
-import {
-  type ChallengerTrack,
-  type QuestionType,
-  type RecruitingApplicationFormV2Question,
-  type RecruitingApplicationFormV2Response,
-  type RecruitingApplicationFormV2Section,
-} from "./applicationForm.types"
+import { type ChallengerTrack } from "./applicationForm.types"
 
 // 서버 지원서 제출·파일 업로드 API 연결 전까지 쓰는 mock. 개인정보나 실제 파일은 다루지 않는다
 const MOCK_DELAY_MS = 600
@@ -37,20 +35,18 @@ export async function uploadMockPortfolioFile(
 }
 
 // 지원하기 화면용 mock 양식. 시안의 4단계(기본 문항, 공통 문항, 파트 문항, 활동 관련 문항) 구성을 따른다.
-// 생년월일은 서버에 날짜 문항 유형이 없어 뺐다. 희망 파트는 문항이 아니라 화면이 단계에 끼워 넣는다.
+// 생년월일은 서버에 날짜 문항 유형이 없어 임시 유형 "DATE"로 둔다. 희망 파트는 문항이 아니라 화면이 단계에 끼워 넣는다.
 // 면접 일정은 #257 mock의 슬롯을 그대로 쓴다. 개인정보는 담지 않는다
 interface ApplyQuestionInput {
   questionId: string
   title: string
-  type: QuestionType
+  type: ApplyQuestionType
   description?: string
   options?: string[]
 }
 
 // 시안의 문항은 모두 필수다
-function toApplyQuestions(
-  inputs: ApplyQuestionInput[],
-): RecruitingApplicationFormV2Question[] {
+function toApplyQuestions(inputs: ApplyQuestionInput[]): ApplyFormQuestion[] {
   return inputs.map((input, index) => ({
     questionId: input.questionId,
     title: input.title,
@@ -69,6 +65,8 @@ function toApplyQuestions(
 
 const BASIC_QUESTIONS: ApplyQuestionInput[] = [
   { questionId: "101", title: "이름", type: "SHORT_TEXT" },
+  // 기존 문항 id(101~108)를 건드리지 않으려고 새 id 109를 쓴다. 화면 순서는 배열 순서를 따른다
+  { questionId: "109", title: "생년월일", type: "DATE" },
   {
     questionId: "102",
     title: "성별",
@@ -178,7 +176,7 @@ const APPLY_TRACKS = [
 ] as const
 
 // 문항 id는 양식 전체에서 겹치면 안 되므로 파트마다 100번대를 따로 쓴다 (301~, 401~, ...)
-function createApplyTrackSections(): RecruitingApplicationFormV2Section[] {
+function createApplyTrackSections(): ApplyFormSection[] {
   return APPLY_TRACKS.map((track, index) => {
     const base = 300 + index * 100
     const first = TRACK_FIRST_QUESTIONS[track]
@@ -238,9 +236,7 @@ const ACTIVITY_QUESTIONS: ApplyQuestionInput[] = [
   },
 ]
 
-export function createMockApplyForm(
-  noticeId: string,
-): RecruitingApplicationFormV2Response {
+export function createMockApplyForm(noticeId: string): ApplyFormResponse {
   return {
     noticeId,
     sections: [

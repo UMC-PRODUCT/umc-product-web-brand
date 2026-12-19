@@ -30,6 +30,37 @@ describe("createMockApplyForm", () => {
     expect(plan.steps[1]?.items[0]?.kind).toBe("part-choice")
   })
 
+  it("첫 단계는 시안 순서대로 아홉 문항이다", () => {
+    const plan = buildApplicationSteps(createMockApplyForm("n").sections, null)
+    const titles = plan.steps[0]?.items.map((item) =>
+      item.kind === "question" ? item.question.title : null,
+    )
+
+    expect(titles).toEqual([
+      "이름",
+      "생년월일",
+      "성별",
+      "연락처",
+      "학번",
+      "학과",
+      "학년",
+      "노션 (Notion) 사용 이메일",
+      "디스코드 (Discord) 사용 이메일",
+    ])
+  })
+
+  it("생년월일은 설명 없는 필수 날짜 문항이다", () => {
+    const birth = createMockApplyForm("n")
+      .sections.flatMap((section) => section.questions)
+      .find((question) => question.title === "생년월일")
+
+    expect(birth).toMatchObject({
+      type: "DATE",
+      required: true,
+      description: null,
+    })
+  })
+
   it("문항 id가 양식 전체에서 겹치지 않는다", () => {
     const ids = createMockApplyForm("n").sections.flatMap((section) =>
       section.questions.map((question) => question.questionId),

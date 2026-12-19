@@ -5,10 +5,8 @@ import { Button, Dialog, FormSheet, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 
 import { submitApplication, uploadPortfolioFile } from "@/api/application.api"
-import {
-  type ChallengerTrack,
-  type RecruitingApplicationFormV2Response,
-} from "@/api/applicationForm.types"
+import { type ApplyFormResponse } from "@/api/application.types"
+import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { type NoticeDetail } from "@/api/notice.types"
 
 import { ApplicationFormHeader } from "./ApplicationFormHeader"
@@ -50,7 +48,7 @@ export const LEAVE_DIALOG_STAY_LABEL = "계속 작성하기"
 
 interface ApplicationFormProps {
   notice: NoticeDetail
-  form: RecruitingApplicationFormV2Response
+  form: ApplyFormResponse
   // 제출이 끝나면 부른다. 완료 화면으로 보내는 일은 부르는 쪽이 한다
   onSubmitted: (firstChoice: ChallengerTrack) => void
 }

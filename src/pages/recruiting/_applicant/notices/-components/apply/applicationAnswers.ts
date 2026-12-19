@@ -2,13 +2,12 @@ import {
   type ApplicationAnswerDraft,
   type ApplicationAnswerDrafts,
   type ApplicationAnswerRequest,
+  type ApplyFormQuestion,
+  type ApplyFormSection,
   type SubmitApplicationRequest,
 } from "@/api/application.types"
-import {
-  type ChallengerTrack,
-  type RecruitingApplicationFormV2Question,
-  type RecruitingApplicationFormV2Section,
-} from "@/api/applicationForm.types"
+import { type ChallengerTrack } from "@/api/applicationForm.types"
+import { isSelectableDateText } from "@/components/recruiting/date-field/dateValue"
 import { sortSlots } from "@/components/recruiting/interview-schedule/interviewSlots"
 
 import {
@@ -31,7 +30,7 @@ function hasFile(draft: ApplicationAnswerDraft | undefined): boolean {
 }
 
 export function isQuestionAnswered(
-  question: RecruitingApplicationFormV2Question,
+  question: ApplyFormQuestion,
   draft: ApplicationAnswerDraft | undefined,
 ): boolean {
   switch (question.type) {
@@ -48,11 +47,26 @@ export function isQuestionAnswered(
       return hasFile(draft)
     case "PORTFOLIO":
       return hasText(draft) || hasFile(draft)
+    case "DATE":
+      // 있는 날짜이고 오늘까지인 날짜만 답으로 본다. 오늘은 부를 때 읽는다
+      return isSelectableDateText((draft?.text ?? "").trim())
   }
 }
 
-// 고른 파트 단계에 그려진 필수 문항 중 답이 없는 문항을 화면 순서대로 돌려준다.
-// 희망 파트는 필수다. 제출 전 검사와 파트 단계로 들어갈 때의 검사가 같은 함수를 쓴다
+// 선택 문항이어도 제출을 막는 답. 값이 있는데 날짜로 읽을 수 없으면 조용히 버리지 않고 고치게 한다
+function hasInvalidAnswer(
+  question: ApplyFormQuestion,
+  draft: ApplicationAnswerDraft | undefined,
+): boolean {
+  return (
+    question.type === "DATE" &&
+    hasText(draft) &&
+    !isQuestionAnswered(question, draft)
+  )
+}
+
+// 고른 파트 단계에 그려진 필수 문항 중 답이 없는 문항과, 선택 문항이지만 쓴 답이 올바르지 않은 문항
+// (잘못된 날짜 등)을 화면 순서대로 돌려준다. 희망 파트는 필수다. 제출 전 검사와 파트 단계로 들어갈 때의 검사가 같은 함수를 쓴다
 export function findMissingRequiredQuestions(
   plan: ApplicationStepPlan,
   answers: ApplicationAnswerDrafts,
@@ -68,9 +82,10 @@ export function findMissingRequiredQuestions(
         continue
       }
       const { question } = item
+      const draft = answers[question.questionId]
       if (
-        question.required &&
-        !isQuestionAnswered(question, answers[question.questionId])
+        (question.required && !isQuestionAnswered(question, draft)) ||
+        hasInvalidAnswer(question, draft)
       ) {
         missing.push({ stepIndex, questionId: question.questionId })
       }
@@ -80,7 +95,7 @@ export function findMissingRequiredQuestions(
 }
 
 function toAnswerRequest(
-  question: RecruitingApplicationFormV2Question,
+  question: ApplyFormQuestion,
   draft: ApplicationAnswerDraft | undefined,
 ): ApplicationAnswerRequest | null {
   if (!draft) return null
@@ -115,6 +130,11 @@ function toAnswerRequest(
         }
       }
       return hasText(draft) ? { questionId, textValue: draft.text } : null
+    case "DATE": {
+      // 읽을 수 없거나 미래인 날짜는 보내지 않는다. 제출 전 검사가 먼저 막는다
+      const text = (draft.text ?? "").trim()
+      return isSelectableDateText(text) ? { questionId, textValue: text } : null
+    }
   }
 }
 
@@ -123,7 +143,7 @@ function toAnswerRequest(
 export function buildSubmitRequest(
   noticeId: string,
   firstChoice: ChallengerTrack,
-  sections: readonly RecruitingApplicationFormV2Section[],
+  sections: readonly ApplyFormSection[],
   answers: ApplicationAnswerDrafts,
 ): SubmitApplicationRequest {
   const included = sections

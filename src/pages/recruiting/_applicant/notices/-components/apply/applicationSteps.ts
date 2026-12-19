@@ -1,8 +1,8 @@
 import {
-  type ChallengerTrack,
-  type RecruitingApplicationFormV2Question,
-  type RecruitingApplicationFormV2Section,
-} from "@/api/applicationForm.types"
+  type ApplyFormQuestion,
+  type ApplyFormSection,
+} from "@/api/application.types"
+import { type ChallengerTrack } from "@/api/applicationForm.types"
 
 // 희망 파트(firstChoice)는 양식 문항이 아니라서 문항 id 대신 쓰는 고정 id
 export const FIRST_CHOICE_QUESTION_ID = "first-choice"
@@ -13,7 +13,7 @@ export type ApplicationStepItem =
   | { kind: "part-choice"; number: string }
   | {
       kind: "question"
-      question: RecruitingApplicationFormV2Question
+      question: ApplyFormQuestion
       number: string
     }
 
@@ -49,7 +49,7 @@ export function formatQuestionNumber(index: number): string {
 // - 희망 파트 선택은 파트 단계 바로 앞 단계의 첫 문항. 파트 단계가 맨 앞이면 파트 단계의 첫 문항
 // - 문항 번호는 단계마다 01부터이고 희망 파트가 있는 단계는 희망 파트가 01이다
 export function buildApplicationSteps(
-  sections: readonly RecruitingApplicationFormV2Section[],
+  sections: readonly ApplyFormSection[],
   firstChoice: ChallengerTrack | null,
 ): ApplicationStepPlan {
   const ordered = [...sections].sort(byOrderNo)
@@ -62,7 +62,7 @@ export function buildApplicationSteps(
 
   const drafts: {
     kind: ApplicationStepKind
-    questions: RecruitingApplicationFormV2Question[]
+    questions: ApplyFormQuestion[]
   }[] = []
   let trackStepIndex: number | null = null
   for (const section of ordered) {
@@ -100,8 +100,6 @@ export function buildApplicationSteps(
   return { steps, parts, partChoiceStepIndex, trackStepIndex }
 }
 
-function sortedQuestions(
-  section: RecruitingApplicationFormV2Section,
-): RecruitingApplicationFormV2Question[] {
+function sortedQuestions(section: ApplyFormSection): ApplyFormQuestion[] {
   return [...section.questions].sort(byOrderNo)
 }

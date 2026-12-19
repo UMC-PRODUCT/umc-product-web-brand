@@ -4,11 +4,11 @@ import {
   uploadMockPortfolioFile,
 } from "./application.mock"
 import {
+  type ApplyFormResponse,
   type SubmitApplicationRequest,
   type SubmitApplicationResponse,
   type UploadedApplicationFile,
 } from "./application.types"
-import { type RecruitingApplicationFormV2Response } from "./applicationForm.types"
 
 // 지원서 양식 조회·제출 API 연결 전이라 mock으로 연결한다.
 // 서버 경로는 ENDPOINTS.application에 있다. 연결할 때 이 파일의 함수만 실제 요청으로 바꾼다
@@ -16,7 +16,7 @@ import { type RecruitingApplicationFormV2Response } from "./applicationForm.type
 // GET /api/v2/recruiting/notices/{noticeId}/application-form
 export async function getApplicationForm(
   noticeId: string,
-): Promise<RecruitingApplicationFormV2Response> {
+): Promise<ApplyFormResponse> {
   return createMockApplyForm(noticeId)
 }
 

@@ -1,23 +1,34 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { ToastProvider } from "@umc-product/react"
 import { useState } from "react"
-import { beforeAll, describe, expect, it, vi } from "vitest"
-
-import { type ApplicationAnswerDraft } from "@/api/application.types"
 import {
-  type QuestionType,
-  type RecruitingApplicationFormV2Question,
-} from "@/api/applicationForm.types"
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
+
+import {
+  type ApplicationAnswerDraft,
+  type ApplyFormQuestion,
+  type ApplyQuestionType,
+} from "@/api/application.types"
 
 import {
   ApplicationQuestionField,
   FILE_REJECT_MESSAGE,
   FILE_UPLOAD_FAILED_MESSAGE,
+  FUTURE_DATE_TOAST_MESSAGE,
 } from "./ApplicationQuestionField"
+import { focusQuestion } from "./questionFocus"
 
 function makeQuestion(
-  type: QuestionType,
-  overrides: Partial<RecruitingApplicationFormV2Question> = {},
-): RecruitingApplicationFormV2Question {
+  type: ApplyQuestionType,
+  overrides: Partial<ApplyFormQuestion> = {},
+): ApplyFormQuestion {
   return {
     questionId: "q1",
     title: "문항 제목",
@@ -41,7 +52,7 @@ function Harness({
   invalid,
   initial,
 }: {
-  question: RecruitingApplicationFormV2Question
+  question: ApplyFormQuestion
   onChange?: (answer: ApplicationAnswerDraft) => void
   onUploadFile?: (file: File) => Promise<{ fileId: string; name: string }>
   readOnly?: boolean
@@ -52,19 +63,21 @@ function Harness({
     initial,
   )
   return (
-    <ApplicationQuestionField
-      answer={answer}
-      interviewSlots={["2026-10-24T09:00:00+09:00"]}
-      invalid={invalid}
-      number="01"
-      onAnswerChange={(next) => {
-        setAnswer(next)
-        onChange?.(next)
-      }}
-      onUploadFile={onUploadFile}
-      question={question}
-      readOnly={readOnly}
-    />
+    <ToastProvider>
+      <ApplicationQuestionField
+        answer={answer}
+        interviewSlots={["2026-10-24T09:00:00+09:00"]}
+        invalid={invalid}
+        number="01"
+        onAnswerChange={(next) => {
+          setAnswer(next)
+          onChange?.(next)
+        }}
+        onUploadFile={onUploadFile}
+        question={question}
+        readOnly={readOnly}
+      />
+    </ToastProvider>
   )
 }
 
@@ -270,5 +283,98 @@ describe("ApplicationQuestionField", () => {
     await waitFor(() =>
       expect(screen.getByText(FILE_UPLOAD_FAILED_MESSAGE)).toBeInTheDocument(),
     )
+  })
+})
+
+describe("ApplicationQuestionField 날짜 문항", () => {
+  // 오늘을 2026-12-19로 고정한다
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 19, 12, 0, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const dateQuestion = () =>
+    makeQuestion("DATE", { title: "생년월일", options: [] })
+  const dateInput = () => screen.getByRole("textbox", { name: "생년월일" })
+
+  it("입력한 날짜를 text로 올리고 생년월일 자동 완성 힌트를 단다", () => {
+    const onChange = vi.fn()
+    render(<Harness onChange={onChange} question={dateQuestion()} />)
+
+    fireEvent.change(dateInput(), { target: { value: "20041220" } })
+
+    expect(onChange).toHaveBeenLastCalledWith({ text: "2004-12-20" })
+    expect(dateInput()).toHaveValue("2004-12-20")
+    expect(dateInput()).toHaveAttribute("autocomplete", "bday")
+  })
+
+  it("캘린더에서 고른 날짜를 text로 올린다", () => {
+    const onChange = vi.fn()
+    render(<Harness onChange={onChange} question={dateQuestion()} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "캘린더 열기" }))
+    fireEvent.click(screen.getByRole("button", { name: /^2026년 12월 15일/ }))
+
+    expect(onChange).toHaveBeenLastCalledWith({ text: "2026-12-15" })
+  })
+
+  it("미래 날짜를 고르면 오류 토스트를 띄우고 값은 그대로 둔다", async () => {
+    const onChange = vi.fn()
+    render(<Harness onChange={onChange} question={dateQuestion()} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "캘린더 열기" }))
+    fireEvent.click(screen.getByRole("button", { name: /^2026년 12월 25일/ }))
+
+    // 토스트는 화면 낭독용 영역에도 같은 문구를 한 번 더 둔다
+    expect(
+      (await screen.findAllByText(FUTURE_DATE_TOAST_MESSAGE)).length,
+    ).toBeGreaterThan(0)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(dateInput()).toHaveValue("")
+  })
+
+  it("미래 날짜를 끝까지 입력해도 토스트를 띄우고 글자는 남긴다", async () => {
+    render(<Harness question={dateQuestion()} />)
+
+    fireEvent.change(dateInput(), { target: { value: "2027-01-01" } })
+
+    // 토스트는 화면 낭독용 영역에도 같은 문구를 한 번 더 둔다
+    expect(
+      (await screen.findAllByText(FUTURE_DATE_TOAST_MESSAGE)).length,
+    ).toBeGreaterThan(0)
+    expect(dateInput()).toHaveValue("2027-01-01")
+  })
+
+  it("읽기 전용이면 캘린더 버튼이 없다", () => {
+    render(
+      <Harness
+        initial={{ text: "2004-12-20" }}
+        question={dateQuestion()}
+        readOnly
+      />,
+    )
+
+    expect(dateInput()).toHaveAttribute("readonly")
+    expect(
+      screen.queryByRole("button", { name: "캘린더 열기" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("필수 미응답 강조를 입력 칸에 보여 준다", () => {
+    render(<Harness invalid question={dateQuestion()} />)
+
+    expect(dateInput()).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("확인하기가 쓰는 focusQuestion이 날짜 입력 칸에 포커스를 준다", () => {
+    render(<Harness question={dateQuestion()} />)
+
+    expect(focusQuestion("q1")).toBe(true)
+
+    expect(dateInput()).toHaveFocus()
   })
 })
