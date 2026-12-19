@@ -166,7 +166,7 @@ describe("내 지원서 (로그인)", () => {
     expect(getBreadcrumbLabels()).toEqual(["내 지원서"])
   })
 
-  it("지원 내역마다 결과를 보여 주고, 면접 일정 버튼은 서류 합격이고 일정이 있을 때만 둔다", async () => {
+  it("지원 내역마다 결과를 보여 주고, 면접 일정 버튼은 서류 합격에만 두고 일정이 정해지면 켠다", async () => {
     mockedGetMyApplications.mockResolvedValue([
       makeApplication({ applicationId: "a-1", result: "passed" }),
       makeApplication({
@@ -187,9 +187,12 @@ describe("내 지원서 (로그인)", () => {
     expect(screen.getByText("불합격")).toBeInTheDocument()
     expect(screen.getAllByText("26-07-04")).toHaveLength(5)
     expect(screen.getAllByText("모집 마감")).toHaveLength(5)
-    expect(
-      screen.getAllByRole("button", { name: "면접 일정 확인하기" }),
-    ).toHaveLength(1)
+    const interviewButtons = screen.getAllByRole("button", {
+      name: "면접 일정 확인하기",
+    })
+    expect(interviewButtons).toHaveLength(2)
+    expect(interviewButtons[0]).toBeEnabled()
+    expect(interviewButtons[1]).toBeDisabled()
     expect(
       screen.getAllByRole("button", { name: "합격자 공지사항" }),
     ).toHaveLength(1)
@@ -283,7 +286,17 @@ describe("내 지원서 (비로그인)", () => {
     })
   })
 
-  it("로그인 안내를 닫으면 진행 중인 공고로 보낸다", async () => {
+  it("로그인 안내를 닫으면 이전 화면으로 돌아간다", async () => {
+    const router = await renderAt("/recruiting/guide")
+
+    fireEvent.click(await screen.findByRole("link", { name: "내 지원서" }))
+    fireEvent.click(await screen.findByRole("button", { name: "닫기" }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/recruiting/guide")
+    })
+  })
+
+  it("주소로 바로 들어와 로그인 안내를 닫으면 진행 중인 공고로 보낸다", async () => {
     const router = await renderAt("/recruiting/applications")
 
     fireEvent.click(await screen.findByRole("button", { name: "닫기" }))

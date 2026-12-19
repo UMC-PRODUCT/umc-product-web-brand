@@ -28,10 +28,12 @@ export function ApplicationListItem({ application }: ApplicationListItemProps) {
             합격자 공지사항
           </Button>
         )}
-        {result === "document-passed" && interview && (
+        {result === "document-passed" && (
+          // 시안 주석: 면접 일정이 확정되어 전달되면 활성화한다
           <Button
             aria-haspopup="dialog"
             color="white"
+            disabled={!interview}
             onClick={() => setIsInterviewOpen(true)}
             size="xs"
           >
