@@ -44,6 +44,10 @@ const EMPTY_VALUES: GenerationFormValues = {
   startTime: "",
   endDate: "",
   endTime: "",
+  recruitingStartDate: "",
+  recruitingStartTime: "",
+  recruitingEndDate: "",
+  recruitingEndTime: "",
 }
 
 function NewGenerationPage() {

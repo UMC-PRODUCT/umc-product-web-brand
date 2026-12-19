@@ -22,6 +22,19 @@ const VALUES: GenerationFormValues = {
   startTime: "00:00",
   endDate: "2026-08-31",
   endTime: "23:59",
+  recruitingStartDate: "2026-02-09",
+  recruitingStartTime: "09:00",
+  recruitingEndDate: "2026-02-23",
+  recruitingEndTime: "23:59",
+}
+
+// 공식 리크루팅 기간이 없는 기존 기수
+const VALUES_WITHOUT_RECRUITING: GenerationFormValues = {
+  ...VALUES,
+  recruitingStartDate: "",
+  recruitingStartTime: "",
+  recruitingEndDate: "",
+  recruitingEndTime: "",
 }
 
 // axios 오류 모양(isAxiosError, response.status, response.data.message)만 흉내 낸다
@@ -40,7 +53,9 @@ const PARTS = [
 function renderForm(
   props: {
     canEdit?: boolean
+    canEditRecruitingStart?: boolean
     canEditParts?: boolean
+    initialValues?: GenerationFormValues
     canDelete?: boolean
     initialParts?: { partId: string; name: string }[]
     onSave?: () => Promise<void>
@@ -326,6 +341,10 @@ const EMPTY: GenerationFormValues = {
   startTime: "",
   endDate: "",
   endTime: "",
+  recruitingStartDate: "",
+  recruitingStartTime: "",
+  recruitingEndDate: "",
+  recruitingEndTime: "",
 }
 
 function renderCreateForm(
@@ -346,12 +365,32 @@ function renderCreateForm(
   return { onCreate, onCancel }
 }
 
+const fillValidRecruiting = () => {
+  type("리크루팅 시작 날짜", "20260810")
+  type("리크루팅 시작 시간", "0900")
+  type("리크루팅 종료 날짜", "20260824")
+  type("리크루팅 종료 시간", "2359")
+}
+
 const fillValidInfo = () => {
   type("기수", "12")
   type("시작 날짜", "20260901")
   type("시작 시간", "0000")
   type("종료 날짜", "20270228")
   type("종료 시간", "2359")
+  fillValidRecruiting()
+}
+
+const CREATED_VALUES = {
+  generation: "12",
+  startDate: "2026-09-01",
+  startTime: "00:00",
+  endDate: "2027-02-28",
+  endTime: "23:59",
+  recruitingStartDate: "2026-08-10",
+  recruitingStartTime: "09:00",
+  recruitingEndDate: "2026-08-24",
+  recruitingEndTime: "23:59",
 }
 
 const fillValidParts = () => {
@@ -407,15 +446,7 @@ describe("GenerationInfoForm 새 기수 생성", () => {
 
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith({
-        generation: "12",
-        startDate: "2026-09-01",
-        startTime: "00:00",
-        endDate: "2027-02-28",
-        endTime: "23:59",
-        recruitingStartDate: "",
-        recruitingStartTime: "",
-        recruitingEndDate: "",
-        recruitingEndTime: "",
+        ...CREATED_VALUES,
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
@@ -555,15 +586,7 @@ describe("GenerationInfoForm 활동 파트", () => {
 
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith({
-        generation: "12",
-        startDate: "2026-09-01",
-        startTime: "00:00",
-        endDate: "2027-02-28",
-        endTime: "23:59",
-        recruitingStartDate: "",
-        recruitingStartTime: "",
-        recruitingEndDate: "",
-        recruitingEndTime: "",
+        ...CREATED_VALUES,
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
@@ -784,60 +807,267 @@ describe("GenerationInfoForm 공식 리크루팅 기간", () => {
     )
   })
 
-  it("비어 있어도 생성 모달이 열리고 오류로 표시하지 않는다", async () => {
-    renderCreateForm()
+  it("생성은 비어 있으면 모달 대신 필수 토스트를 띄우고 네 칸을 오류로 표시한다", async () => {
+    const { onCreate } = renderCreateForm()
 
-    fillValid()
+    fillValidInfo()
+    for (const name of FIELDS) type(name, "")
     fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
 
-    expect(await screen.findByText("새 기수를 생성하시겠어요?")).toBeVisible()
+    expect(
+      await screen.findByText(GENERATION_ERROR.required, {
+        selector: ".umc-toast__message",
+      }),
+    ).toBeVisible()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     for (const name of FIELDS) {
-      expect(
-        screen.getByRole("textbox", { name, hidden: true }),
-      ).not.toHaveAttribute("aria-invalid", "true")
+      expect(input(name)).toHaveAttribute("aria-invalid", "true")
     }
+    expect(onCreate).not.toHaveBeenCalled()
   })
 
   it("채운 값을 생성 요청 값에 넣는다", async () => {
     const { onCreate } = renderCreateForm()
 
     fillValid()
-    type("리크루팅 시작 날짜", "20260810")
-    type("리크루팅 시작 시간", "0900")
-    type("리크루팅 종료 날짜", "20260824")
-    type("리크루팅 종료 시간", "2359")
     fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
     fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
 
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith({
-        generation: "12",
-        startDate: "2026-09-01",
-        startTime: "00:00",
-        endDate: "2027-02-28",
-        endTime: "23:59",
-        recruitingStartDate: "2026-08-10",
-        recruitingStartTime: "09:00",
-        recruitingEndDate: "2026-08-24",
-        recruitingEndTime: "23:59",
+        ...CREATED_VALUES,
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
   })
 
-  it("관리 화면에서 이 기간만 고치면 저장할 값이 없어 저장이 꺼져 있다", () => {
-    renderForm()
+  it("형식이 틀리면 안내 문구 자리에 오류를 보여 주고 칸을 오류로 표시한다", () => {
+    renderCreateForm()
 
-    type("리크루팅 시작 날짜", "20260201")
+    fillValid()
+    type("리크루팅 시작 날짜", "20269999")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
 
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+    const group = screen.getByRole("group", { name: "공식 리크루팅 기간" })
+    expect(group).toHaveAccessibleDescription(GENERATION_ERROR.date)
+    expect(
+      screen.queryByText("공식 리크루팅 기간 최대 25일까지 설정할 수 있어요."),
+    ).not.toBeInTheDocument()
+    expect(input("리크루팅 시작 날짜")).toHaveAttribute("aria-invalid", "true")
+    expect(input("리크루팅 시작 날짜")).toHaveAccessibleDescription(
+      GENERATION_ERROR.date,
+    )
+    expect(input("리크루팅 종료 날짜")).not.toHaveAttribute("aria-invalid")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  it("기수 정보를 고칠 수 없으면 비활성이다", () => {
-    renderForm({ canEdit: false })
+  it("25일을 넘으면 네 칸을 모두 오류로 표시하고, 고치기 시작하면 안내 문구로 돌아온다", () => {
+    renderCreateForm()
 
+    fillValid()
+    // 2026-08-10 ~ 2026-09-04는 포함 26일이다
+    type("리크루팅 종료 날짜", "20260904")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(
+      screen.getByRole("group", { name: "공식 리크루팅 기간" }),
+    ).toHaveAccessibleDescription(GENERATION_ERROR.recruitingTooLong)
     for (const name of FIELDS) {
-      expect(input(name)).toBeDisabled()
+      expect(input(name)).toHaveAttribute("aria-invalid", "true")
+      expect(input(name)).toHaveAccessibleDescription(
+        GENERATION_ERROR.recruitingTooLong,
+      )
     }
+
+    type("리크루팅 종료 날짜", "2026082")
+    expect(screen.queryByText(GENERATION_ERROR.recruitingTooLong)).toBeNull()
+    expect(
+      screen.getByText("공식 리크루팅 기간 최대 25일까지 설정할 수 있어요."),
+    ).toBeVisible()
+  })
+
+  it("종료가 시작보다 앞이면 기간 오류 문구를 같은 자리에 보여 준다", () => {
+    renderCreateForm()
+
+    fillValid()
+    type("리크루팅 종료 날짜", "20260801")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(
+      screen.getByRole("group", { name: "공식 리크루팅 기간" }),
+    ).toHaveAccessibleDescription(GENERATION_ERROR.period)
+    // 활동 기간에는 오류를 두지 않는다
+    expect(input("시작 날짜")).not.toHaveAttribute("aria-invalid")
+  })
+
+  it("활동 시작이 리크루팅 종료와 같은 분이면 활동 기간 네 칸을 오류로 표시한다", () => {
+    renderCreateForm()
+
+    fillValid()
+    type("시작 날짜", "20260824")
+    type("시작 시간", "2359")
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+
+    expect(
+      screen.getByText(GENERATION_ERROR.activityBeforeRecruitingEnd),
+    ).toBeVisible()
+    for (const name of ["시작 날짜", "시작 시간", "종료 날짜", "종료 시간"]) {
+      expect(input(name)).toHaveAttribute("aria-invalid", "true")
+    }
+    expect(input("리크루팅 종료 날짜")).not.toHaveAttribute("aria-invalid")
+
+    // 리크루팅 칸을 고치면 두 기간에 걸친 이 오류도 사라진다
+    type("리크루팅 종료 시간", "2358")
+    expect(
+      screen.queryByText(GENERATION_ERROR.activityBeforeRecruitingEnd),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["RECRUITING-0600", "활동 파트 이름을 확인해주세요."],
+    ["ORGANIZATION-0107", "공식 리크루팅 기간을 확인해 주세요."],
+    ["ORGANIZATION-0110", "아직 새 기수를 생성할 수 없어요."],
+  ])("%s 오류면 서버 문구를 토스트로 보여 준다", async (code, message) => {
+    renderCreateForm(
+      vi.fn(async () => {
+        throw Object.assign(new Error("Request failed with status 400"), {
+          isAxiosError: true,
+          response: { status: 400, data: { code, message } },
+        })
+      }),
+    )
+
+    fillValid()
+    fireEvent.click(screen.getByRole("button", { name: "기수 생성" }))
+    fireEvent.click(await screen.findByRole("button", { name: "생성하기" }))
+
+    expect(
+      await screen.findByText(message, { selector: ".umc-toast__message" }),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(GENERATION_CREATE_FAILED_MESSAGE),
+    ).not.toBeInTheDocument()
+  })
+
+  it("관리 화면에서 기간을 고치면 저장이 켜지고 저장 값에 담긴다", async () => {
+    const { onSave } = renderForm()
+
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
+    type("리크루팅 종료 날짜", "20260224")
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled()
+    fireEvent.click(screen.getByRole("button", { name: "저장" }))
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        info: { ...VALUES, recruitingEndDate: "2026-02-24" },
+      }),
+    )
+    // 초기화하면 서버 값으로 돌아간다
+    type("리크루팅 종료 날짜", "20260225")
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }))
+    expect(input("리크루팅 종료 날짜")).toHaveValue("2026-02-24")
+  })
+
+  describe("기간이 없는 기존 기수", () => {
+    const renderWithoutRecruiting = () =>
+      renderForm({ initialValues: VALUES_WITHOUT_RECRUITING })
+
+    it("네 칸을 비워 둔 채 다른 값만 고쳐 저장할 수 있다", async () => {
+      const { onSave } = renderWithoutRecruiting()
+
+      type("기수", "12")
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+      fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+      await waitFor(() =>
+        expect(onSave).toHaveBeenCalledWith({
+          info: { ...VALUES_WITHOUT_RECRUITING, generation: "12" },
+        }),
+      )
+      for (const name of FIELDS) {
+        expect(input(name)).not.toHaveAttribute("aria-invalid")
+      }
+    })
+
+    it("하나만 채우면 저장하지 않고 빈 칸을 필수 오류로 알린다", async () => {
+      const { onSave } = renderWithoutRecruiting()
+
+      type("리크루팅 시작 날짜", "20260209")
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      expect(input("리크루팅 시작 날짜")).not.toHaveAttribute("aria-invalid")
+      for (const name of FIELDS.slice(1)) {
+        expect(input(name)).toHaveAttribute("aria-invalid", "true")
+      }
+      expect(
+        await screen.findByText(GENERATION_ERROR.required, {
+          selector: ".umc-toast__message",
+        }),
+      ).toBeVisible()
+      expect(onSave).not.toHaveBeenCalled()
+    })
+
+    it("네 칸을 모두 채우면 저장 값에 담는다", async () => {
+      const { onSave } = renderWithoutRecruiting()
+
+      type("리크루팅 시작 날짜", "20260209")
+      type("리크루팅 시작 시간", "0900")
+      type("리크루팅 종료 날짜", "20260223")
+      type("리크루팅 종료 시간", "2359")
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+      fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith({ info: VALUES }))
+    })
+  })
+
+  describe("리크루팅이 시작된 뒤", () => {
+    it("시작 날짜·시간만 잠그고 종료 칸과 활동 기간은 고칠 수 있다", () => {
+      renderForm({ canEditRecruitingStart: false })
+
+      expect(input("리크루팅 시작 날짜")).toBeDisabled()
+      expect(input("리크루팅 시작 시간")).toBeDisabled()
+      expect(input("리크루팅 시작 날짜")).toHaveValue("2026-02-09")
+      expect(input("리크루팅 종료 날짜")).toBeEnabled()
+      expect(input("리크루팅 종료 시간")).toBeEnabled()
+      expect(input("시작 날짜")).toBeEnabled()
+      expect(input("기수")).toBeEnabled()
+    })
+
+    it("저장 값에서 시작 날짜·시간을 빼고 바뀐 종료는 담는다", async () => {
+      const { onSave } = renderForm({ canEditRecruitingStart: false })
+
+      type("리크루팅 종료 날짜", "20260224")
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+      fireEvent.click(await screen.findByRole("button", { name: "저장하기" }))
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+      const info = onSave.mock.calls[0]?.[0].info
+      expect(info).toMatchObject({ recruitingEndDate: "2026-02-24" })
+      expect(info).not.toHaveProperty("recruitingStartDate")
+      expect(info).not.toHaveProperty("recruitingStartTime")
+    })
+
+    it("검사에 실패하면 잠긴 칸이 아니라 고칠 수 있는 오류 칸으로 포커스가 간다", async () => {
+      renderForm({ canEditRecruitingStart: false })
+
+      // 25일을 넘으면 잠긴 시작 칸까지 네 칸이 모두 오류가 되지만, 맨 앞 칸은 포커스를 받을 수 없다
+      type("리크루팅 종료 날짜", "20260310")
+      fireEvent.click(screen.getByRole("button", { name: "저장" }))
+
+      expect(input("리크루팅 시작 날짜")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      )
+      await waitFor(() => expect(input("리크루팅 종료 날짜")).toHaveFocus())
+    })
+
+    it("기수 정보를 고칠 수 없으면 모든 칸이 비활성이다", () => {
+      renderForm({ canEdit: false, canEditRecruitingStart: true })
+
+      for (const name of FIELDS) expect(input(name)).toBeDisabled()
+    })
   })
 })

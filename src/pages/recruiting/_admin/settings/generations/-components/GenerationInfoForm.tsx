@@ -43,6 +43,7 @@ import {
   hasErrors,
   hasRequiredError,
   isSameForm,
+  RECRUITING_FIELDS,
   TIME_MASK,
   validateGenerationForm,
 } from "./generationForm"
@@ -86,6 +87,8 @@ interface GenerationEditFormProps extends GenerationInfoFormBaseProps {
   // 기수 정보를 고칠 수 있는지. 파트도 못 고치면 초기화·저장 버튼을 두지 않는다
   // (Figma HQ_ADMIN 읽기 전용 시안)
   canEdit: boolean
+  // 공식 리크루팅 시작 날짜·시간을 고칠 수 있는지. 리크루팅이 시작된 뒤에는 false다. 생략하면 canEdit을 따른다
+  canEditRecruitingStart?: boolean
   // 활동 파트 이름을 고칠 수 있는지. 운영 중인 기수는 정보를 못 고쳐도 true다. 생략하면 canEdit을 따른다
   canEditParts?: boolean
   // 기수 삭제 버튼. 서버가 수정과 삭제 가능 여부를 따로 준다. 생략하면 canEdit을 따른다
@@ -113,17 +116,38 @@ const MASKS = {
   startTime: TIME_MASK,
   endDate: DATE_MASK,
   endTime: TIME_MASK,
+  recruitingStartDate: DATE_MASK,
+  recruitingStartTime: TIME_MASK,
+  recruitingEndDate: DATE_MASK,
+  recruitingEndTime: TIME_MASK,
 } as const
 
-type PeriodField = keyof typeof MASKS
-type PeriodValues = Record<PeriodField, string>
+// 활동 기간과 공식 리크루팅 기간이 같은 입력 묶음(PeriodInputs)을 쓰도록 칸 이름을 맞춘다
+type PeriodField = "startDate" | "startTime" | "endDate" | "endTime"
+type MaskedField = keyof typeof MASKS
 
-const EMPTY_PERIOD: PeriodValues = {
-  startDate: "",
-  startTime: "",
-  endDate: "",
-  endTime: "",
+const RECRUITING_FIELD_OF: Record<PeriodField, GenerationFormField> = {
+  startDate: "recruitingStartDate",
+  startTime: "recruitingStartTime",
+  endDate: "recruitingEndDate",
+  endTime: "recruitingEndTime",
 }
+
+const RECRUITING_START_FIELDS: readonly GenerationFormField[] = [
+  "recruitingStartDate",
+  "recruitingStartTime",
+]
+
+// 생성 실패 토스트에 서버 문구를 그대로 보여 줄 오류. 무엇을 고칠지 서버 문구가 알려 준다.
+// 그 밖에는 시안 문구를 쓴다
+const SERVER_MESSAGE_CREATE_ERRORS: ReadonlySet<string> = new Set([
+  // 활동 파트 이름이 비었거나 겹침
+  "RECRUITING-0600",
+  // 공식 리크루팅 기간 규칙 위반
+  "ORGANIZATION-0107",
+  // 현재 기수 종료 50일 전보다 이른 생성
+  "ORGANIZATION-0110",
+])
 
 // Figma (중앙) 설정-기수 관리, 설정-기수 설정 / 2. 새 기수 버튼 클릭시: 01 기수 정보 카드와 아래 버튼 줄
 export function GenerationInfoForm(props: GenerationInfoFormProps) {
@@ -132,6 +156,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const lastGeneration = props.mode === "create" ? props.lastGeneration : ""
   const canEditInfo = isCreate || props.canEdit
   const canEditParts = isCreate || (props.canEditParts ?? props.canEdit)
+  // 리크루팅이 시작된 뒤에는 시작 날짜·시간만 잠그고 종료는 고칠 수 있다
+  const canEditRecruitingStart =
+    isCreate || (props.canEditRecruitingStart ?? props.canEdit)
   const canDelete = !isCreate && (props.canDelete ?? props.canEdit)
   const toast = useToast()
   const formRef = useRef<HTMLFormElement>(null)
@@ -148,9 +175,6 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   }
   const [savedValues, setSavedValues] = useState(initialValues)
   const [values, setValues] = useState(initialValues)
-  // 서버 API에 공식 리크루팅 기간이 아직 없어 화면에서만 입력받는다.
-  // 비어 있어도 생성·저장할 수 있게 검사, 변경 여부, 요청 값에 넣지 않는다
-  const [recruitingPeriod, setRecruitingPeriod] = useState(EMPTY_PERIOD)
   const [initialPartRows] = useState<GenerationPart[]>(() =>
     props.mode === "create"
       ? createInitialGenerationParts(INITIAL_CREATE_PART_COUNT)
@@ -183,6 +207,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   })
 
   const infoReadOnly = !canEditInfo
+  // 공식 리크루팅 기간이 없는 기수는 비운 채로 저장할 수 있다. 하나라도 채우면 네 칸 모두 필요하다
+  const allowEmptyRecruiting =
+    !isCreate && RECRUITING_FIELDS.every((field) => savedValues[field] === "")
   // 관리 화면은 파트를 더할 수 없어 파트가 없으면 고칠 것도 없다
   const hasEditableParts = canEditParts && parts.length > 0
   const canSave = !isCreate && (canEditInfo || hasEditableParts)
@@ -195,36 +222,54 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     getCaptionError(errors.startDate) ?? getCaptionError(errors.endDate)
   const timeError =
     getCaptionError(errors.startTime) ?? getCaptionError(errors.endTime)
+  // 공식 리크루팅 기간은 안내 문구 자리를 오류 문구로 바꾼다
+  const recruitingError =
+    errors.recruitingPeriod ??
+    getCaptionError(errors.recruitingStartDate) ??
+    getCaptionError(errors.recruitingEndDate) ??
+    getCaptionError(errors.recruitingStartTime) ??
+    getCaptionError(errors.recruitingEndTime)
   const periodCaptions = [
     { id: ids.dateError, message: dateError },
     { id: ids.timeError, message: timeError },
     { id: ids.periodError, message: errors.period },
   ].filter((caption) => caption.message)
 
-  // 칸마다 자기 오류 문구를 설명으로 잇는다. 빈칸 문구는 토스트가 사라져도 들을 수 있게 숨긴 문구로 잇는다
+  // 칸마다 자기 오류 문구를 설명으로 잇는다. 빈칸 문구는 토스트가 사라져도 들을 수 있게 숨긴 문구로 잇는다.
+  // 공식 리크루팅 기간 칸의 오류는 안내 문구 자리(recruitingPeriodHelp)에 보여 준다
   const describedBy = (field: GenerationFormField) => {
     const error = errors[field]
-    const isPeriodField = field !== "generation"
+    const isRecruitingField = (RECRUITING_FIELDS as readonly string[]).includes(
+      field,
+    )
+    const isActivityField = field !== "generation" && !isRecruitingField
     const errorId =
       error === GENERATION_ERROR.required
         ? ids.requiredError
-        : error && field.endsWith("Date")
-          ? ids.dateError
-          : error && field.endsWith("Time")
-            ? ids.timeError
-            : undefined
+        : error && isRecruitingField
+          ? ids.recruitingPeriodHelp
+          : error && field.endsWith("Date")
+            ? ids.dateError
+            : error && field.endsWith("Time")
+              ? ids.timeError
+              : undefined
     const describers = [
       field === "generation" ? ids.generationHelp : undefined,
       errorId,
-      isPeriodField && errors.period ? ids.periodError : undefined,
+      isActivityField && errors.period ? ids.periodError : undefined,
+      isRecruitingField && errors.recruitingPeriod
+        ? ids.recruitingPeriodHelp
+        : undefined,
     ].filter(Boolean)
-    return describers.length > 0 ? describers.join(" ") : undefined
+    return describers.length > 0
+      ? [...new Set(describers)].join(" ")
+      : undefined
   }
 
   // 날짜·시간 칸에 친 값을 형식에 맞추고 커서 자리를 기억한다
   const maskPeriodInput = (
     event: ChangeEvent<HTMLInputElement>,
-    field: PeriodField,
+    field: MaskedField,
     currentValue: string,
   ): string => {
     const input = event.target
@@ -248,7 +293,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const inputProps = (field: GenerationFormField): InputProps => ({
     "aria-describedby": describedBy(field),
     value: values[field],
-    disabled: infoReadOnly,
+    disabled:
+      infoReadOnly ||
+      (!canEditRecruitingStart && RECRUITING_START_FIELDS.includes(field)),
     invalid: Boolean(errors[field]),
     inputMode: "numeric",
     autoComplete: "off",
@@ -262,17 +309,8 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     },
   })
 
-  const recruitingInputProps = (field: PeriodField): InputProps => ({
-    value: recruitingPeriod[field],
-    disabled: infoReadOnly,
-    invalid: false,
-    inputMode: "numeric",
-    autoComplete: "off",
-    onChange: (event) => {
-      const next = maskPeriodInput(event, field, recruitingPeriod[field])
-      setRecruitingPeriod((current) => ({ ...current, [field]: next }))
-    },
-  })
+  const recruitingInputProps = (field: PeriodField): InputProps =>
+    inputProps(RECRUITING_FIELD_OF[field])
 
   const handleAddPart = () => {
     setParts((current) => appendGenerationPart(current))
@@ -300,7 +338,9 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    const nextErrors = canEditInfo ? validateGenerationForm(values) : {}
+    const nextErrors = canEditInfo
+      ? validateGenerationForm(values, { allowEmptyRecruiting })
+      : {}
     const emptyPartKeys = canEditParts ? getEmptyGenerationPartKeys(parts) : []
     setErrors(nextErrors)
     setInvalidPartKeys(new Set(emptyPartKeys))
@@ -315,9 +355,12 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
         })
       }
       // 다시 그린 뒤 첫 오류 칸으로 옮겨 무엇을 고칠지 알린다
+      // 잠긴 시작 칸은 고칠 수 없고 focus()도 무시되므로 사용할 수 있는 칸만 찾는다
       requestAnimationFrame(() =>
         formRef.current
-          ?.querySelector<HTMLInputElement>("[aria-invalid='true']")
+          ?.querySelector<HTMLInputElement>(
+            "[aria-invalid='true']:not(:disabled)",
+          )
           ?.focus(),
       )
       return
@@ -328,7 +371,12 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
   const save = async () => {
     if (props.mode === "create") return
     const payload: GenerationUpdateInput = {}
-    if (infoDirty) payload.info = values
+    if (infoDirty) {
+      // 리크루팅이 시작된 뒤에는 시작 시각을 같은 값으로라도 보내면 서버가 거절하므로 아예 뺀다
+      const { recruitingStartDate, recruitingStartTime, ...withoutStart } =
+        values
+      payload.info = canEditRecruitingStart ? values : withoutStart
+    }
     const partRenames = canEditParts
       ? getChangedGenerationPartRenames(parts, savedParts)
       : []
@@ -379,21 +427,17 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
     try {
       await props.onCreate({
         ...values,
-        recruitingStartDate: recruitingPeriod.startDate,
-        recruitingStartTime: recruitingPeriod.startTime,
-        recruitingEndDate: recruitingPeriod.endDate,
-        recruitingEndTime: recruitingPeriod.endTime,
         parts: parts.map((part) => part.name.trim()),
       })
     } catch (error) {
-      // 파트 이름 오류는 무엇을 고칠지 서버 문구가 알려 준다. 그 밖에는 시안 문구를 쓴다
-      const partNameError =
-        getServerErrorCode(error) === "RECRUITING-0600"
+      const code = getServerErrorCode(error)
+      const serverMessage =
+        code && SERVER_MESSAGE_CREATE_ERRORS.has(code)
           ? getServerErrorMessage(error)
           : undefined
       // Figma 5-1. Toast - 기수 생성 불가: Type=Error, 채운 경고 아이콘
       toast.show({
-        message: partNameError ?? GENERATION_CREATE_FAILED_MESSAGE,
+        message: serverMessage ?? GENERATION_CREATE_FAILED_MESSAGE,
         color: "error",
         icon: <WarningIcon weight="fill" />,
         width: GENERATION_TOAST_WIDTH,
@@ -405,7 +449,6 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
 
   const reset = () => {
     setValues(savedValues)
-    setRecruitingPeriod(EMPTY_PERIOD)
     setParts(savedParts)
     setErrors({})
     setInvalidPartKeys(new Set())
@@ -465,9 +508,14 @@ export function GenerationInfoForm(props: GenerationInfoFormProps) {
               <div className="flex flex-col gap-(--umc-spacing-gap-8)">
                 <PeriodInputs
                   getInputProps={recruitingInputProps}
+                  // 시안은 오류일 때 시작과 종료 네 칸을 모두 오류로 표시한다
+                  invalidPeriod={Boolean(errors.recruitingPeriod)}
                   labelPrefix="리크루팅 "
                 />
-                <FieldCaption id={ids.recruitingPeriodHelp}>
+                <FieldCaption
+                  error={recruitingError}
+                  id={ids.recruitingPeriodHelp}
+                >
                   공식 리크루팅 기간 최대 25일까지 설정할 수 있어요.
                 </FieldCaption>
               </div>

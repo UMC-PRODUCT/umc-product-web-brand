@@ -267,6 +267,10 @@ describe("새 기수 생성 요청", () => {
     type("시작 시간", "0000")
     type("종료 날짜", "20270228")
     type("종료 시간", "2359")
+    type("리크루팅 시작 날짜", "20260810")
+    type("리크루팅 시작 시간", "0900")
+    type("리크루팅 종료 날짜", "20260824")
+    type("리크루팅 종료 시간", "2359")
     type("파트 01 이름", "PM")
     type("파트 02 이름", "Design")
     type("파트 03 이름", " Web ")
@@ -281,10 +285,10 @@ describe("새 기수 생성 요청", () => {
         startTime: "00:00",
         endDate: "2027-02-28",
         endTime: "23:59",
-        recruitingStartDate: "",
-        recruitingStartTime: "",
-        recruitingEndDate: "",
-        recruitingEndTime: "",
+        recruitingStartDate: "2026-08-10",
+        recruitingStartTime: "09:00",
+        recruitingEndDate: "2026-08-24",
+        recruitingEndTime: "23:59",
         parts: ["PM", "Design", "Web", "Android"],
       }),
     )
@@ -528,6 +532,41 @@ describe("기수 관리 화면 수정", () => {
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled()
   })
 
+  it("공식 리크루팅이 시작된 기수는 시작 칸을 잠그고 종료만 바꿔 저장한다", async () => {
+    const detail = toDetail(ELEVENTH, {
+      recruitingStartDate: "2099-02-09",
+      recruitingStartTime: "09:00",
+      recruitingEndDate: "2099-02-23",
+      recruitingEndTime: "23:59",
+      canEditRecruitingStart: false,
+    })
+    vi.mocked(generationApi.detail).mockResolvedValue(detail)
+    vi.mocked(generationApi.update).mockResolvedValue(ELEVENTH)
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    expect(
+      await screen.findByRole("textbox", { name: "리크루팅 시작 날짜" }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole("textbox", { name: "리크루팅 시작 시간" }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole("textbox", { name: "리크루팅 시작 날짜" }),
+    ).toHaveValue("2099-02-09")
+
+    change("리크루팅 종료 날짜", "20990224")
+    await save()
+
+    await waitFor(() => expect(generationApi.update).toHaveBeenCalledOnce())
+    const info = vi.mocked(generationApi.update).mock.calls[0]?.[2].info
+    expect(info).toMatchObject({
+      recruitingEndDate: "2099-02-24",
+      recruitingEndTime: "23:59",
+    })
+    expect(info).not.toHaveProperty("recruitingStartDate")
+    expect(info).not.toHaveProperty("recruitingStartTime")
+  })
+
   it("기수 번호와 파트 이름을 함께 저장해 상세·목록이 다시 조회돼도 바꾼 파트가 남는다", async () => {
     let saved: Generation = ELEVENTH
     let parts = [{ partId: "1", name: "PM" }]
@@ -559,6 +598,10 @@ describe("기수 관리 화면 수정", () => {
           startTime: "00:00",
           endDate: "2099-08-31",
           endTime: "23:59",
+          recruitingStartDate: "",
+          recruitingStartTime: "",
+          recruitingEndDate: "",
+          recruitingEndTime: "",
         },
         parts: {
           renamed: [{ partId: "1", name: "Server" }],

@@ -61,7 +61,7 @@ function getDescription(canEdit: boolean, canDelete: boolean): string {
   return DESCRIPTION.read
 }
 
-// 상세 응답에서 폼이 쓰는 다섯 칸만 넘긴다
+// 상세 응답에서 폼이 쓰는 아홉 칸만 넘긴다
 function toFormValues(detail: GenerationDetail): GenerationFormValues {
   return {
     generation: detail.generation,
@@ -69,6 +69,10 @@ function toFormValues(detail: GenerationDetail): GenerationFormValues {
     startTime: detail.startTime,
     endDate: detail.endDate,
     endTime: detail.endTime,
+    recruitingStartDate: detail.recruitingStartDate,
+    recruitingStartTime: detail.recruitingStartTime,
+    recruitingEndDate: detail.recruitingEndDate,
+    recruitingEndTime: detail.recruitingEndTime,
   }
 }
 
@@ -101,6 +105,9 @@ function GenerationPage() {
   const hasEditRole = getSettingsAccess(viewer, "generations") === "edit"
   const isEnded = detail ? isGenerationEnded(detail) : false
   const canEdit = detail ? hasEditRole && !isEnded && detail.canEdit : false
+  const canEditRecruitingStart = detail
+    ? hasEditRole && !isEnded && detail.canEditRecruitingStart
+    : false
   const canEditParts = detail
     ? hasEditRole && !isEnded && detail.canEditParts
     : false
@@ -231,9 +238,11 @@ function GenerationPage() {
           canDelete={canDelete}
           canEdit={canEdit}
           canEditParts={canEditParts}
+          canEditRecruitingStart={canEditRecruitingStart}
           initialParts={detail.parts}
           initialValues={toFormValues(detail)}
-          key={generationId}
+          // 서버가 고칠 수 없다고 알려 준 칸에 저장되지 않을 값이 남지 않도록, 잠금 상태가 바뀌면 서버 값으로 다시 그린다
+          key={`${generationId}-${canEdit}-${canEditRecruitingStart}-${canEditParts}`}
           onDelete={removeGeneration}
           onSave={saveGeneration}
         />
