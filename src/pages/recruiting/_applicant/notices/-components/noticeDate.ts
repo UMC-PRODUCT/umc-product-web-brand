@@ -9,7 +9,7 @@ const KST_FORMATTER = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 })
 
-interface KstDateParts {
+export interface KstDateParts {
   year: string
   month: string
   day: string
@@ -18,7 +18,7 @@ interface KstDateParts {
   minute: string
 }
 
-function getKstDateParts(iso: string): KstDateParts | null {
+export function getKstDateParts(iso: string): KstDateParts | null {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return null
 
