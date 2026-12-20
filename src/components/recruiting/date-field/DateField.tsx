@@ -34,6 +34,8 @@ interface DateFieldProps {
   disabled?: boolean
   invalid?: boolean
   required?: boolean
+  // 입력 안내 글자. 기본은 YYYY-MM-DD
+  placeholder?: string
   // 브라우저 자동 완성 힌트. 생년월일이면 "bday"
   autoComplete?: string
   "aria-label"?: string
@@ -51,6 +53,7 @@ export function DateField({
   disabled = false,
   invalid = false,
   required,
+  placeholder = DATE_PLACEHOLDER,
   autoComplete,
   className,
   "aria-label": ariaLabel,
@@ -154,7 +157,7 @@ export function DateField({
               invalid={showInvalid}
               onBlur={() => setTouched(true)}
               onChange={handleChange}
-              placeholder={DATE_PLACEHOLDER}
+              placeholder={placeholder}
               readOnly={readOnly}
               required={required}
               size="md"

@@ -129,7 +129,8 @@ function QuestionInput({
           onChange={(event) =>
             onAnswerChange?.({ ...answer, text: event.target.value })
           }
-          placeholder={SHORT_TEXT_PLACEHOLDER}
+          // 읽기 전용은 답이 비어도 작성 안내를 보여 주지 않는다
+          placeholder={readOnly ? undefined : SHORT_TEXT_PLACEHOLDER}
           readOnly={readOnly}
           required={question.required}
           value={answer?.text ?? ""}
@@ -138,9 +139,10 @@ function QuestionInput({
     case "LONG_TEXT":
       return (
         <FormTextAnswer
-          // 최대 글자 수가 있으면 입력 칸 안의 "0/500"이 글자 수를 보여 준다. 없으면 "N자"만 보여 준다
+          // 작성 중에 최대 글자 수가 있으면 입력 칸 안의 "0/500"이 글자 수를 보여 준다. 없으면 "N자"만 보여 준다.
+          // 읽기 전용은 디자인 시스템이 "0/500"을 그리지 않고, 제출한 답에는 최대 글자 수도 없어 항상 실제 글자 수를 "N자"로 보여 준다
           caption={
-            readOnly || question.maxLength !== undefined
+            !readOnly && question.maxLength !== undefined
               ? undefined
               : `${(answer?.text ?? "").length}자`
           }
@@ -149,7 +151,7 @@ function QuestionInput({
           onChange={(event) =>
             onAnswerChange?.({ ...answer, text: event.target.value })
           }
-          placeholder={SHORT_TEXT_PLACEHOLDER}
+          placeholder={readOnly ? undefined : SHORT_TEXT_PLACEHOLDER}
           value={answer?.text ?? ""}
         />
       )
@@ -187,7 +189,7 @@ function QuestionInput({
             onAnswerChange?.({ ...answer, optionIds: value ? [value] : [] })
           }
           options={options}
-          placeholder={SELECT_PLACEHOLDER}
+          placeholder={readOnly ? "" : SELECT_PLACEHOLDER}
           value={selectedIds[0] ?? null}
         />
       )
@@ -251,6 +253,7 @@ function DateQuestionInput({
         })
       }
       onValueChange={(text) => onAnswerChange?.({ ...answer, text })}
+      placeholder={readOnly ? "" : undefined}
       readOnly={readOnly}
       required={question.required}
       value={answer?.text ?? ""}
@@ -270,6 +273,27 @@ function AttachmentInput({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const isPortfolio = question.type === "PORTFOLIO"
   const file = answer?.files?.[0]
+  const files = answer?.files ?? []
+
+  // 제출한 답 보기: 파일을 모두 보여 주고 주소가 있으면 이름을 눌러 새 탭으로 연다.
+  // 포트폴리오는 파일이 없으면 아래에서 링크(또는 글)를 보여 준다
+  if (readOnly && (!isPortfolio || files.length > 0)) {
+    // 포트폴리오에 파일과 링크(글)가 함께 있으면 파일 아래에 링크도 한 줄로 보여 준다
+    const extraText = isPortfolio ? (answer?.text ?? "") : ""
+    return (
+      <div className="flex flex-col gap-(--umc-spacing-gap-8)">
+        <ReadOnlyAttachments files={files} />
+        {extraText.trim() !== "" && (
+          <PortfolioField
+            answer={{ text: extraText }}
+            readOnly
+            uploadError={null}
+            uploadProps={{ placeholder: "" }}
+          />
+        )}
+      </div>
+    )
+  }
 
   const handleFileSelect = async (selected: File) => {
     if (!onUploadFile) return
@@ -309,7 +333,11 @@ function AttachmentInput({
         onAnswerChange={handleAnswerChange}
         readOnly={readOnly}
         uploadError={errorMessage}
-        uploadProps={{ ...uploadProps, placeholder: PORTFOLIO_PLACEHOLDER }}
+        uploadProps={{
+          ...uploadProps,
+          // 읽기 전용은 답이 비어도 작성 안내를 보여 주지 않는다
+          placeholder: readOnly ? "" : PORTFOLIO_PLACEHOLDER,
+        }}
       />
     )
   }
@@ -330,5 +358,27 @@ function AttachmentInput({
       readOnly={readOnly}
       value=""
     />
+  )
+}
+
+// 읽기 전용 첨부. 파일마다 한 줄이고 삭제 버튼은 없다. 파일이 없으면 안내 글자 없는 빈 칸이다
+function ReadOnlyAttachments({
+  files,
+}: {
+  files: readonly UploadedApplicationFile[]
+}) {
+  if (files.length === 0) {
+    return <FormAttachmentField placeholder="" readOnly value="" />
+  }
+  return (
+    <div className="flex flex-col gap-(--umc-spacing-gap-8)">
+      {files.map((file) => (
+        <FormAttachmentField
+          attachment={{ label: file.name, href: file.url }}
+          key={file.fileId}
+          readOnly
+        />
+      ))}
+    </div>
   )
 }

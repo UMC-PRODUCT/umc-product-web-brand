@@ -23,6 +23,7 @@ import {
   FILE_UPLOAD_FAILED_MESSAGE,
   FUTURE_DATE_TOAST_MESSAGE,
 } from "./ApplicationQuestionField"
+import { PORTFOLIO_INVALID_MESSAGE } from "./PortfolioField"
 import { focusQuestion } from "./questionFocus"
 
 function makeQuestion(
@@ -148,7 +149,7 @@ describe("ApplicationQuestionField", () => {
     expect(screen.getByRole("textbox")).not.toHaveAttribute("maxlength")
   })
 
-  it("읽기 전용 장문은 최대 글자 수가 있어도 글자 수를 숨긴다", () => {
+  it("읽기 전용 장문은 최대 글자 수가 있어도 실제 글자 수를 N자로 한 번만 보여 준다", () => {
     render(
       <Harness
         initial={{ text: "저장된 답" }}
@@ -157,8 +158,8 @@ describe("ApplicationQuestionField", () => {
       />,
     )
 
+    expect(screen.getAllByText("5자")).toHaveLength(1)
     expect(screen.queryByText("5/500")).not.toBeInTheDocument()
-    expect(screen.queryByText("5자")).not.toBeInTheDocument()
   })
 
   it("단일 선택은 고른 선택지 id 하나를 올린다", () => {
@@ -204,7 +205,7 @@ describe("ApplicationQuestionField", () => {
     expect(screen.getByRole("textbox")).toHaveValue("저장된 답")
   })
 
-  it("읽기 전용 장문은 입력할 수 없고 글자 수를 숨긴다", () => {
+  it("읽기 전용 장문은 입력할 수 없고 글자 수를 보여 준다", () => {
     render(
       <Harness
         initial={{ text: "저장된 답" }}
@@ -214,7 +215,170 @@ describe("ApplicationQuestionField", () => {
     )
 
     expect(screen.getByRole("textbox")).toHaveAttribute("readonly")
-    expect(screen.queryByText("5자")).not.toBeInTheDocument()
+    expect(screen.getByText("5자")).toBeInTheDocument()
+  })
+
+  it("읽기 전용이고 답이 비었으면 작성 안내 글자를 보여 주지 않는다", () => {
+    const { container } = render(
+      <Harness question={makeQuestion("SHORT_TEXT")} readOnly />,
+    )
+
+    expect(screen.getByRole("textbox")).not.toHaveAttribute("placeholder")
+    expect(screen.queryByPlaceholderText("작성하세요")).toBeNull()
+    expect(container).not.toHaveTextContent("선택하세요")
+  })
+
+  it.each([
+    ["LONG_TEXT", "작성하세요"],
+    ["DATE", "YYYY-MM-DD"],
+    ["FILE", "파일을 첨부하세요"],
+    ["PORTFOLIO", "링크를 입력하거나 파일을 첨부하세요"],
+  ] as const)("읽기 전용 빈 %s는 안내 글자 없이 빈 칸이다", (type, hint) => {
+    const { container } = render(
+      <Harness question={makeQuestion(type)} readOnly />,
+    )
+
+    expect(screen.queryByPlaceholderText(new RegExp(hint))).toBeNull()
+    expect(
+      container.querySelector('input[placeholder]:not([placeholder=""])'),
+    ).toBeNull()
+    expect(
+      container.querySelector('textarea[placeholder]:not([placeholder=""])'),
+    ).toBeNull()
+  })
+
+  it("읽기 전용 빈 드롭다운은 선택 안내 글자를 보여 주지 않는다", () => {
+    const { container } = render(
+      <Harness question={makeQuestion("DROPDOWN")} readOnly />,
+    )
+
+    expect(container).not.toHaveTextContent("선택하세요")
+    expect(screen.getByRole("combobox")).toBeDisabled()
+  })
+
+  it("작성 중 빈 칸은 안내 글자를 그대로 보여 준다", () => {
+    const { rerender } = render(
+      <Harness question={makeQuestion("LONG_TEXT")} />,
+    )
+
+    expect(screen.getByPlaceholderText("작성하세요")).toBeInTheDocument()
+    rerender(<Harness question={makeQuestion("DROPDOWN")} />)
+    expect(screen.getByText("선택하세요")).toBeInTheDocument()
+  })
+
+  it.each(["FILE", "PORTFOLIO"] as const)(
+    "읽기 전용 %s는 파일을 모두 보여 주고 주소가 있으면 새 탭 링크로 연다",
+    (type) => {
+      const onChange = vi.fn()
+      render(
+        <Harness
+          initial={{
+            files: [
+              { fileId: "f1", name: "첫째.pdf", url: "https://example.com/1" },
+              { fileId: "f2", name: "둘째.pdf" },
+              { fileId: "f3", name: "삭제된 파일이에요." },
+            ],
+          }}
+          onChange={onChange}
+          question={makeQuestion(type)}
+          readOnly
+        />,
+      )
+
+      const link = screen.getByRole("link", { name: "첫째.pdf" })
+      expect(link).toHaveAttribute("href", "https://example.com/1")
+      expect(link).toHaveAttribute("target", "_blank")
+      expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"))
+      // 주소가 없는 파일(지워진 파일 포함)은 이름만 보인다
+      expect(screen.getByText("둘째.pdf").closest("a")).toBeNull()
+      expect(screen.getByText("삭제된 파일이에요.").closest("a")).toBeNull()
+      expect(screen.queryByRole("button")).toBeNull()
+      expect(onChange).not.toHaveBeenCalled()
+    },
+  )
+
+  it("읽기 전용 포트폴리오는 파일이 없으면 링크를 보여 준다", () => {
+    render(
+      <Harness
+        initial={{ text: "https://example.com/portfolio" }}
+        question={makeQuestion("PORTFOLIO")}
+        readOnly
+      />,
+    )
+
+    expect(
+      screen.getByRole("link", { name: "https://example.com/portfolio" }),
+    ).toHaveAttribute("href", "https://example.com/portfolio")
+  })
+
+  it("읽기 전용 포트폴리오는 파일과 링크가 함께 있으면 파일 아래에 링크도 보여 준다", () => {
+    render(
+      <Harness
+        initial={{
+          text: "https://example.com/portfolio",
+          files: [
+            { fileId: "f1", name: "첫째.pdf", url: "https://example.com/1" },
+          ],
+        }}
+        question={makeQuestion("PORTFOLIO")}
+        readOnly
+      />,
+    )
+
+    const file = screen.getByRole("link", { name: "첫째.pdf" })
+    const link = screen.getByRole("link", {
+      name: "https://example.com/portfolio",
+    })
+    expect(link).toHaveAttribute("href", "https://example.com/portfolio")
+    expect(
+      file.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it("읽기 전용 포트폴리오는 파일과 링크 아닌 글이 함께 있으면 글도 그대로 보여 준다", () => {
+    render(
+      <Harness
+        initial={{
+          text: "예전에 적은 글",
+          files: [{ fileId: "f1", name: "첫째.pdf" }],
+        }}
+        question={makeQuestion("PORTFOLIO")}
+        readOnly
+      />,
+    )
+
+    expect(screen.getByText("첫째.pdf")).toBeInTheDocument()
+    expect(screen.getByRole("textbox")).toHaveValue("예전에 적은 글")
+    expect(screen.queryByText(PORTFOLIO_INVALID_MESSAGE)).toBeNull()
+  })
+
+  it("읽기 전용 포트폴리오는 파일만 있고 글이 비어 있으면 입력 칸을 더하지 않는다", () => {
+    render(
+      <Harness
+        initial={{ text: "", files: [{ fileId: "f1", name: "첫째.pdf" }] }}
+        question={makeQuestion("PORTFOLIO")}
+        readOnly
+      />,
+    )
+
+    expect(screen.getByText("첫째.pdf")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).toBeNull()
+  })
+
+  it("읽기 전용 포트폴리오는 링크로 읽히지 않는 글을 그대로 보여 주고 오류 문구를 띄우지 않는다", () => {
+    render(
+      <Harness
+        initial={{ text: "예전에 적은 글" }}
+        question={makeQuestion("PORTFOLIO")}
+        readOnly
+      />,
+    )
+
+    const input = screen.getByRole("textbox")
+    expect(input).toHaveValue("예전에 적은 글")
+    fireEvent.keyDown(input, { key: "Enter" })
+    fireEvent.blur(input)
+    expect(screen.queryByText(PORTFOLIO_INVALID_MESSAGE)).toBeNull()
   })
 
   it.each([
