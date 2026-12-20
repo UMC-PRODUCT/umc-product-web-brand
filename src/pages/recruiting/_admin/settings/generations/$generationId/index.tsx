@@ -200,6 +200,8 @@ function GenerationPage() {
         icon: <WarningIcon weight="fill" />,
         width: GENERATION_TOAST_WIDTH,
       })
+      // 그사이 리크루팅이 시작되는 등 지울 수 없게 됐으면 삭제 버튼이 남지 않게 상세를 다시 받는다
+      if (getErrorStatus(deleteError) === 409) await refreshGenerations()
     }
   }
 

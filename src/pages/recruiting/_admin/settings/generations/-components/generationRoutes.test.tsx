@@ -999,4 +999,28 @@ describe("기수 관리 화면 삭제", () => {
     expect(router.state.location.pathname).toBe(`${LIST_PATH}/11`)
     expect(screen.getByRole("textbox", { name: "기수" })).toHaveValue("11")
   })
+
+  it("그사이 리크루팅이 시작돼 삭제가 409로 거절되면 상세를 다시 받아 삭제 버튼을 없앤다", async () => {
+    const message = "리크루팅이 시작된 기수는 삭제할 수 없어요."
+    vi.mocked(generationApi.remove).mockRejectedValue(
+      serverError(409, message, "ORGANIZATION-0111"),
+    )
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    const deleteButton = await screen.findByRole("button", {
+      name: "기수 삭제",
+    })
+    vi.mocked(generationApi.detail).mockResolvedValue(
+      toDetail(ELEVENTH, { canDelete: false, canEditRecruitingStart: false }),
+    )
+
+    fireEvent.click(deleteButton)
+    fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
+
+    expect(await toastText(message)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "기수 삭제" }),
+      ).not.toBeInTheDocument(),
+    )
+  })
 })
