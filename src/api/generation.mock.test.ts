@@ -455,6 +455,8 @@ describe("generation.mock", () => {
     })
 
     it("기수가 모두 없어지면 만들 수 있다", () => {
+      // 모든 예시 기수의 활동이 끝나기 전이라 지울 수 있는 때
+      vi.setSystemTime(new Date("2021-01-01T00:00:00+09:00"))
       for (const { id } of mock.listMockGenerations())
         mock.removeMockGeneration(id)
 
@@ -567,6 +569,31 @@ describe("generation.mock", () => {
 
       expect(partNames(id)).toEqual(["PM", "Design"])
     })
+  })
+
+  it("확인 모달을 연 사이 리크루팅이 시작된 기수는 409로 거절하고 지우지 않는다", () => {
+    const { id } = mock.createMockGeneration(createInput("12"))
+    expect(mock.getMockGenerationDetail(id).canDelete).toBe(true)
+    vi.setSystemTime(new Date("2027-02-08T09:00:00+09:00"))
+
+    expect(() => mock.removeMockGeneration(id)).toThrow(
+      expect.objectContaining({ status: 409, code: "ORGANIZATION-0111" }),
+    )
+    expect(mock.getMockGenerationDetail(id).generation).toBe("12")
+  })
+
+  it("리크루팅이 시작된 뒤의 파트 삭제는 화면이 알아볼 수 있는 서버 코드로 거절한다", () => {
+    const { id } = mock.createMockGeneration(
+      createInput("12", { parts: ["PM", "Design"] }),
+    )
+    const partId = mock.getMockGenerationDetail(id).parts[0]?.partId ?? ""
+    vi.setSystemTime(new Date("2027-02-08T09:00:00+09:00"))
+
+    expect(() =>
+      mock.updateMockGeneration(id, {
+        parts: { renamed: [], added: [], deletedIds: [partId] },
+      }),
+    ).toThrow(expect.objectContaining({ status: 409, code: "RECRUITING-0602" }))
   })
 
   it("삭제한 기수는 목록과 상세에서 사라진다", () => {

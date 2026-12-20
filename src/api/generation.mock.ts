@@ -156,7 +156,18 @@ function getMockAccess(
 }
 
 export class GenerationCreateError extends Error {}
-export class GenerationUpdateError extends Error {}
+// status와 code가 있으면 errors.ts가 서버 오류와 같은 방식으로 읽는다.
+// 화면이 code로 폼을 되돌릴지 정하므로 잠금 때문에 거절할 때는 서버와 같은 값을 넣는다
+export class GenerationUpdateError extends Error {
+  readonly status?: number
+  readonly code?: string
+
+  constructor(message: string, server?: { status: number; code: string }) {
+    super(message)
+    this.status = server?.status
+    this.code = server?.code
+  }
+}
 // 서버 404 ORGANIZATION-0020(기수 없음)에 해당한다
 export class GenerationNotFoundError extends Error {}
 
@@ -252,19 +263,28 @@ function applySamplePartChanges(
   access: ReturnType<typeof getMockAccess>,
 ): GenerationActivityPart[] {
   if (!access.canEditParts)
-    throw new GenerationUpdateError("활동 파트를 수정할 수 없어요.")
+    throw new GenerationUpdateError("활동 파트를 수정할 수 없어요.", {
+      status: 409,
+      code: "ORGANIZATION-0109",
+    })
   const stored = samplePartsByGisuId.get(id) ?? []
   const storedIds = new Set(stored.map((part) => part.partId))
   if (
     renamed.some((part) => !storedIds.has(part.partId)) ||
     deletedIds.some((partId) => !storedIds.has(partId))
   )
-    throw new GenerationUpdateError("없는 활동 파트예요.")
+    throw new GenerationUpdateError("없는 활동 파트예요.", {
+      status: 404,
+      code: "RECRUITING-0601",
+    })
   // 같은 파트를 이름 변경과 삭제에 함께 담을 수 없다 (RECRUITING-0603)
   if (renamed.some((part) => deletedIds.includes(part.partId)))
     throw new GenerationUpdateError("같은 활동 파트를 고치면서 지울 수 없어요.")
   if (deletedIds.length > 0 && !access.canDeleteParts)
-    throw new GenerationUpdateError("활동 파트를 지울 수 없어요.")
+    throw new GenerationUpdateError("활동 파트를 지울 수 없어요.", {
+      status: 409,
+      code: "RECRUITING-0602",
+    })
   const nameById = new Map(
     renamed.map((part) => [part.partId, part.name.trim()]),
   )
@@ -294,7 +314,11 @@ export function updateMockGeneration(
   let recruiting = savedRecruiting
   if (info) {
     if (!access.canEdit)
-      throw new GenerationUpdateError("기수 정보를 수정할 수 없어요.")
+      throw new GenerationUpdateError("기수 정보를 수정할 수 없어요.", {
+        status: 409,
+        // 설정이 아직 열려 있으면(파트는 고칠 수 있으면) 운영 중이라서, 아니면 종료돼서 막힌 것이다
+        code: access.canEditParts ? "ORGANIZATION-0101" : "ORGANIZATION-0109",
+      })
     if (hasGeneration(info.generation, id))
       throw new GenerationUpdateError("이미 있는 기수예요.")
     const hasStart = isRecruitingSet(
@@ -310,6 +334,7 @@ export function updateMockGeneration(
     if (hasStart && !access.canEditRecruitingStart)
       throw new GenerationUpdateError(
         "공식 리크루팅 시작 일시는 수정할 수 없어요.",
+        { status: 409, code: "ORGANIZATION-0108" },
       )
     const {
       recruitingStartDate,
@@ -345,6 +370,20 @@ export function updateMockGeneration(
 }
 
 export function removeMockGeneration(id: string): void {
+  const found = sampleGenerations.find((item) => item.id === id)
+  if (!found) throw new GenerationNotFoundError("기수를 찾을 수 없어요.")
+  const recruiting = recruitingPeriodByGisuId.get(id) ?? NO_RECRUITING_PERIOD
+  // 확인 모달을 연 사이 리크루팅이 시작될 수 있어 지우는 시점의 권한으로 다시 검사한다
+  if (!getMockAccess(found, recruiting, Date.now()).canDelete)
+    throw new GenerationUpdateError("기수를 삭제할 수 없어요.", {
+      status: 409,
+      code: isRecruitingSet(
+        recruiting.recruitingStartDate,
+        recruiting.recruitingStartTime,
+      )
+        ? "ORGANIZATION-0111"
+        : "ORGANIZATION-0106",
+    })
   sampleGenerations = sampleGenerations.filter((item) => item.id !== id)
   samplePartsByGisuId.delete(id)
   recruitingPeriodByGisuId.delete(id)
