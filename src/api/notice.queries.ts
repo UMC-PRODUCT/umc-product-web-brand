@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 
 import {
+  getApplyStatus,
   getClosedNotices,
   getNotice,
   getOpenNotice,
@@ -16,6 +17,8 @@ export const noticeKeys = {
   closed: () => [...noticeKeys.all, "closed"] as const,
   detail: (noticeId: string) =>
     [...noticeKeys.all, "detail", noticeId] as const,
+  applyStatus: (noticeId: string) =>
+    [...noticeKeys.all, "apply-status", noticeId] as const,
 }
 
 export const publicNoticesQuery = (status: NoticeStatus, page: number) =>
@@ -42,4 +45,13 @@ export const noticeDetailQuery = (noticeId: string) =>
   queryOptions({
     queryKey: noticeKeys.detail(noticeId),
     queryFn: () => getNotice(noticeId),
+  })
+
+// 지원하기 화면에 들어올 때마다 서버 상태를 다시 확인한다
+export const applyStatusQuery = (noticeId: string) =>
+  queryOptions({
+    queryKey: noticeKeys.applyStatus(noticeId),
+    queryFn: () => getApplyStatus(noticeId),
+    staleTime: 0,
+    gcTime: 0,
   })

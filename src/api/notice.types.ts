@@ -23,6 +23,9 @@ export interface NoticeSummary {
 }
 
 export interface NoticeDetail extends NoticeSummary {
+  // 서버 공고 본문 응답(GET /api/v2/recruiting/notices/{noticeId})의 schoolName(nullable)에 해당한다.
+  // 지원서 헤더에서만 쓴다
+  schoolName?: string
   createdAt: string
   sections: NoticeSection[]
   documentResultPublishedAt: string

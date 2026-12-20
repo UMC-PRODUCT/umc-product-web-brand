@@ -295,6 +295,7 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   it("로그인 상태에서 지원 가능이면 지원서 작성 화면으로 이동한다", async () => {
     mockedGetOpenNotice.mockResolvedValue(makeNotice({ noticeId: "notice-42" }))
     mockedGetApplyStatus.mockResolvedValue("available")
+    mockedGetNotice.mockResolvedValue(makeNotice({ noticeId: "notice-42" }))
 
     const router = await renderAt("/recruiting/notices/open")
 

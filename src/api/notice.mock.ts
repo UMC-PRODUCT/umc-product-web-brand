@@ -51,6 +51,7 @@ function makeDetail(noticeId: string, title: string): NoticeDetail {
   return {
     noticeId,
     title,
+    schoolName: "한양대학교 ERICA",
     schoolLogoImageUrl: hanyangEricaLogo,
     parts: DEFAULT_PARTS,
     createdAt: "2026-10-10T09:00:00+09:00",
