@@ -11,6 +11,7 @@ describe("normalizePortfolioLink", () => {
     ["https://example.com:8080/x", "https://example.com:8080/x"],
     ["https://포트폴리오.한국/me", "https://포트폴리오.한국/me"],
     ["https://a.b", "https://a.b"],
+    ["https://portfolio.zip", "https://portfolio.zip"],
   ])("scheme이 있는 주소 %j는 그대로 받는다", (input, expected) => {
     expect(normalizePortfolioLink(input)).toBe(expected)
   })
@@ -32,6 +33,7 @@ describe("normalizePortfolioLink", () => {
     "i.e",
     "192.168.0.1",
     "resume.pdf",
+    "portfolio.zip",
     "내 포트폴리오",
     "포트폴리오",
     "https://exa mple.com",

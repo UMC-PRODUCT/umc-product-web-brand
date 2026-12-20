@@ -36,8 +36,11 @@ function isValidHost(host: string, hasScheme: boolean): boolean {
   const labels = host.split(".")
   if (labels.length < 2 || labels.some((label) => label === "")) return false
   const tld = labels[labels.length - 1] ?? ""
-  const pattern = hasScheme ? EXPLICIT_TLD_PATTERN : SCHEMELESS_TLD_PATTERN
-  return pattern.test(tld) && !FILE_EXTENSIONS.has(tld.toLowerCase())
+  // https://까지 적은 주소는 파일 이름일 수 없다. .zip처럼 실제로 있는 최상위 도메인을 막지 않는다
+  if (hasScheme) return EXPLICIT_TLD_PATTERN.test(tld)
+  return (
+    SCHEMELESS_TLD_PATTERN.test(tld) && !FILE_EXTENSIONS.has(tld.toLowerCase())
+  )
 }
 
 export function normalizePortfolioLink(text: string): string | null {
