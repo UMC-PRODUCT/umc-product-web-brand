@@ -584,15 +584,18 @@ describe("지원서 제출 완료 화면", () => {
     })
   })
 
-  it("알 수 없는 파트 값은 무시한다", async () => {
-    setUp()
+  it.each(["UNKNOWN", "__proto__", "constructor"])(
+    "알 수 없는 파트 값 %s는 무시한다",
+    async (part) => {
+      setUp()
 
-    await renderAt(`${APPLY_PATH}/complete?part=UNKNOWN`)
+      await renderAt(`${APPLY_PATH}/complete?part=${part}`)
 
-    expect(
-      await screen.findByText("지원서가 정상적으로 제출되었어요."),
-    ).toBeInTheDocument()
-  })
+      expect(
+        await screen.findByText("지원서가 정상적으로 제출되었어요."),
+      ).toBeInTheDocument()
+    },
+  )
 })
 
 describe("작성 중 페이지 이탈", () => {

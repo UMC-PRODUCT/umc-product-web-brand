@@ -30,5 +30,5 @@ export function getPartTagPart(
 }
 
 export function isChallengerTrack(value: unknown): value is ChallengerTrack {
-  return typeof value === "string" && value in TRACK_LABELS
+  return typeof value === "string" && Object.hasOwn(TRACK_LABELS, value)
 }
