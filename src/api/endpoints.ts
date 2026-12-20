@@ -21,6 +21,8 @@ export const ENDPOINTS = {
   gisu: {
     list: gisuPath,
     create: gisuPath,
+    // 새 기수를 만들 수 있는 시점인지 (GET, challengerRoleId 쿼리)
+    creationEligibility: `${gisuPath}/creation-eligibility`,
     detail: (gisuId: string) => `${gisuPath}/${gisuId}`,
     update: (gisuId: string) => `${gisuPath}/${gisuId}`,
     remove: (gisuId: string) => `${gisuPath}/${gisuId}`,

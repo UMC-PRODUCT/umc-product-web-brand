@@ -2,6 +2,7 @@ import { skipToken } from "@tanstack/react-query"
 import { describe, expect, it } from "vitest"
 
 import {
+  generationCreationEligibilityQuery,
   generationDetailQuery,
   generationKeys,
   generationListQuery,
@@ -194,5 +195,39 @@ describe("generationDetailQuery", () => {
       null,
     ])
     expect(generationDetailQuery("11", null).queryFn).not.toBe(skipToken)
+  })
+})
+
+describe("generationCreationEligibilityQuery", () => {
+  it("직책 ID가 아직 없으면 skipToken으로 요청을 건너뛴다", () => {
+    const options = generationCreationEligibilityQuery(undefined)
+
+    expect(options.queryFn).toBe(skipToken)
+    expect(options.queryKey).toEqual(
+      generationKeys.creationEligibility(undefined),
+    )
+  })
+
+  it("직책 ID가 문자열이거나 null이면 쿼리 키에 포함하고 요청 함수를 둔다", () => {
+    expect(generationCreationEligibilityQuery("101").queryKey).toEqual([
+      "generation",
+      "creation-eligibility",
+      "101",
+    ])
+    expect(generationCreationEligibilityQuery("101").queryFn).not.toBe(
+      skipToken,
+    )
+    expect(generationCreationEligibilityQuery(null).queryKey).toEqual([
+      "generation",
+      "creation-eligibility",
+      null,
+    ])
+    expect(generationCreationEligibilityQuery(null).queryFn).not.toBe(skipToken)
+  })
+
+  it("기수 전체를 무효화하면 함께 갱신되도록 기수 키 아래에 있다", () => {
+    expect(generationKeys.creationEligibility("101").slice(0, 1)).toEqual(
+      generationKeys.all,
+    )
   })
 })

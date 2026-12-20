@@ -1,4 +1,5 @@
 // 기수 관리 폼의 값, 자동 형식, 저장 전 검사
+import { isWithinMaxRecruitingDays } from "@/api/generationPeriod"
 
 export interface GenerationFormValues {
   generation: string
@@ -6,12 +7,18 @@ export interface GenerationFormValues {
   startTime: string
   endDate: string
   endTime: string
+  // 공식 리크루팅 기간. 기간이 없는 기수는 네 칸이 모두 빈 문자열이다
+  recruitingStartDate: string
+  recruitingStartTime: string
+  recruitingEndDate: string
+  recruitingEndTime: string
 }
 
 export type GenerationFormField = keyof GenerationFormValues
 
+// period는 활동 기간, recruitingPeriod는 공식 리크루팅 기간 전체에 대한 오류다
 export type GenerationFormErrors = Partial<
-  Record<GenerationFormField | "period", string>
+  Record<GenerationFormField | "period" | "recruitingPeriod", string>
 >
 
 // Figma 기수 관리 error 시안 문구. required는 칸 아래가 아니라 토스트로 알린다
@@ -22,6 +29,11 @@ export const GENERATION_ERROR = {
   date: "올바른 날짜를 입력해 주세요.",
   time: "올바른 시간을 입력해 주세요.",
   period: "종료 일시는 시작 일시보다 늦어야 해요",
+  // Figma 2691:155208 공식 리크루팅 기간 오류
+  recruitingTooLong: "리크루팅 기간은 25일을 초과할 수 없어요.",
+  // Figma 2656:147047 활동 기간 오류. 서버는 리크루팅 종료가 활동 시작보다 앞서야 받는다
+  activityBeforeRecruitingEnd:
+    "활동 시작일은 공식 리크루팅 종료일 이후로 설정해 주세요.",
 } as const
 
 // 숫자만 남겨 2026-03-01 형식으로 맞춘다. 시안은 달력 없이 직접 입력한다
@@ -122,8 +134,22 @@ export function getActivityYear(startDate: string): string {
   return isValidDate(startDate) ? startDate.slice(0, 4) : ""
 }
 
+export const RECRUITING_FIELDS = [
+  "recruitingStartDate",
+  "recruitingStartTime",
+  "recruitingEndDate",
+  "recruitingEndTime",
+] as const satisfies readonly GenerationFormField[]
+
+interface ValidateOptions {
+  // 공식 리크루팅 기간 네 칸이 모두 비어 있어도 통과시킨다.
+  // 기간이 없는 기존 기수를 관리 화면에서 고칠 때만 켠다. 새 기수 생성은 항상 필수다
+  allowEmptyRecruiting?: boolean
+}
+
 export function validateGenerationForm(
   values: GenerationFormValues,
+  { allowEmptyRecruiting = false }: ValidateOptions = {},
 ): GenerationFormErrors {
   const errors: GenerationFormErrors = {}
   const check = (
@@ -144,15 +170,48 @@ export function validateGenerationForm(
   check("endDate", isValidDate, GENERATION_ERROR.date)
   check("endTime", isValidTime, GENERATION_ERROR.time)
 
+  // 같은 형식(YYYY-MM-DD HH:mm)이라 문자열 비교가 곧 시간 비교다
+  const at = (date: string, time: string) => `${date} ${time}`
+
   const periodComplete =
     !errors.startDate && !errors.startTime && !errors.endDate && !errors.endTime
-  // 같은 형식(YYYY-MM-DD HH:mm)이라 문자열 비교가 곧 시간 비교다
-  if (
+  const periodOrdered =
     periodComplete &&
-    `${values.endDate} ${values.endTime}` <=
-      `${values.startDate} ${values.startTime}`
+    at(values.endDate, values.endTime) > at(values.startDate, values.startTime)
+  if (periodComplete && !periodOrdered) errors.period = GENERATION_ERROR.period
+
+  const skipRecruiting =
+    allowEmptyRecruiting &&
+    RECRUITING_FIELDS.every((field) => values[field] === "")
+  if (skipRecruiting) return errors
+
+  check("recruitingStartDate", isValidDate, GENERATION_ERROR.date)
+  check("recruitingStartTime", isValidTime, GENERATION_ERROR.time)
+  check("recruitingEndDate", isValidDate, GENERATION_ERROR.date)
+  check("recruitingEndTime", isValidTime, GENERATION_ERROR.time)
+  const recruitingComplete = RECRUITING_FIELDS.every((field) => !errors[field])
+  if (!recruitingComplete) return errors
+
+  if (
+    at(values.recruitingEndDate, values.recruitingEndTime) <=
+    at(values.recruitingStartDate, values.recruitingStartTime)
   ) {
-    errors.period = GENERATION_ERROR.period
+    errors.recruitingPeriod = GENERATION_ERROR.period
+  } else if (
+    !isWithinMaxRecruitingDays(
+      values.recruitingStartDate,
+      values.recruitingEndDate,
+    )
+  ) {
+    errors.recruitingPeriod = GENERATION_ERROR.recruitingTooLong
+  }
+  // 종료 시각은 분의 마지막 순간(59.999초)으로 나가므로 활동 시작과 같은 분도 서버가 거절한다
+  if (
+    periodOrdered &&
+    at(values.startDate, values.startTime) <=
+      at(values.recruitingEndDate, values.recruitingEndTime)
+  ) {
+    errors.period = GENERATION_ERROR.activityBeforeRecruitingEnd
   }
   return errors
 }
@@ -177,13 +236,20 @@ const PERIOD_FIELDS: readonly GenerationFormField[] = [
   "endTime",
 ]
 
-// 고치기 시작한 칸의 오류를 지운다. 활동 기간 칸이면 기간 오류도 함께 지운다
+// 고치기 시작한 칸의 오류를 지운다. 활동 기간 칸이면 활동 기간 오류를,
+// 공식 리크루팅 기간 칸이면 리크루팅 기간 오류를 함께 지운다.
+// 리크루팅 종료와 활동 시작을 견준 오류는 두 기간에 걸쳐 있어 어느 쪽 칸을 고쳐도 지운다
 export function clearFieldError(
   errors: GenerationFormErrors,
   field: GenerationFormField,
 ): GenerationFormErrors {
   const { [field]: _removed, ...rest } = errors
   if (PERIOD_FIELDS.includes(field)) delete rest.period
+  if ((RECRUITING_FIELDS as readonly string[]).includes(field)) {
+    delete rest.recruitingPeriod
+    if (rest.period === GENERATION_ERROR.activityBeforeRecruitingEnd)
+      delete rest.period
+  }
   return rest
 }
 

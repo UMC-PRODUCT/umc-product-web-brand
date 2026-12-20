@@ -20,8 +20,11 @@ export interface GenerationPartsCardProps {
   invalidPartKeys: ReadonlySet<string>
   requiredErrorId: string
   readOnly: boolean
-  // false면 이름만 고칠 수 있다. 서버에 만든 기수의 파트를 더하거나 지우는 API가 없다
-  canAddRemove?: boolean
+  // 서버에 저장된 파트(partId가 있는 줄)를 지울 수 있는지. false여도 화면에서 새로 더한 줄은 지울 수 있다.
+  // 새 기수 생성은 저장된 줄이 없다
+  canDeleteSaved: boolean
+  // 마지막 한 줄도 지울 수 있는지. 파트가 하나도 없던 기수에 새로 더한 줄을 도로 지울 수 있게 한다
+  allowRemoveLast?: boolean
   onAdd: () => void
   onChange: (key: string, name: string) => void
   onRemove: (key: string) => void
@@ -33,7 +36,8 @@ export function GenerationPartsCard({
   invalidPartKeys,
   requiredErrorId,
   readOnly,
-  canAddRemove = true,
+  canDeleteSaved,
+  allowRemoveLast = false,
   onAdd,
   onChange,
   onRemove,
@@ -96,7 +100,7 @@ export function GenerationPartsCard({
         <Button
           className="shrink-0"
           color="white"
-          disabled={readOnly || !canAddRemove}
+          disabled={readOnly}
           leadingIcon={<AddIcon />}
           onClick={handleAdd}
           ref={addButtonRef}
@@ -154,7 +158,11 @@ export function GenerationPartsCard({
                   <IconButton
                     aria-label={`파트 ${number} 삭제`}
                     color="white"
-                    disabled={readOnly || !canAddRemove || parts.length === 1}
+                    disabled={
+                      readOnly ||
+                      (part.partId !== undefined && !canDeleteSaved) ||
+                      (parts.length === 1 && !allowRemoveLast)
+                    }
                     icon={<TrashIcon />}
                     onClick={() => handleRemove(part.key, index)}
                     size="sm"

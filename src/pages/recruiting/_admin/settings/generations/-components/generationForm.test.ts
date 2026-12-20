@@ -23,6 +23,17 @@ const VALID: GenerationFormValues = {
   startTime: "00:00",
   endDate: "2026-08-31",
   endTime: "23:59",
+  recruitingStartDate: "2026-02-09",
+  recruitingStartTime: "09:00",
+  recruitingEndDate: "2026-02-23",
+  recruitingEndTime: "23:59",
+}
+
+const NO_RECRUITING = {
+  recruitingStartDate: "",
+  recruitingStartTime: "",
+  recruitingEndDate: "",
+  recruitingEndTime: "",
 }
 
 describe("자동 형식", () => {
@@ -120,6 +131,7 @@ describe("validateGenerationForm", () => {
   it("빈칸은 필수 오류, 채운 칸은 형식 오류로 칸마다 알려 준다", () => {
     expect(
       validateGenerationForm({
+        ...VALID,
         generation: "",
         startDate: "2026-02-30",
         startTime: "",
@@ -151,6 +163,126 @@ describe("validateGenerationForm", () => {
   })
 })
 
+describe("validateGenerationForm 공식 리크루팅 기간", () => {
+  const withRecruiting = (
+    start: string,
+    end: string,
+    overrides: Partial<GenerationFormValues> = {},
+  ): GenerationFormValues => ({
+    ...VALID,
+    recruitingStartDate: start,
+    recruitingEndDate: end,
+    recruitingStartTime: "00:00",
+    recruitingEndTime: "23:00",
+    ...overrides,
+  })
+
+  it("생성은 네 칸이 모두 비어 있으면 칸마다 필수 오류다", () => {
+    expect(validateGenerationForm({ ...VALID, ...NO_RECRUITING })).toEqual({
+      recruitingStartDate: GENERATION_ERROR.required,
+      recruitingStartTime: GENERATION_ERROR.required,
+      recruitingEndDate: GENERATION_ERROR.required,
+      recruitingEndTime: GENERATION_ERROR.required,
+    })
+  })
+
+  it("기간이 없는 기존 기수는 네 칸이 비어 있어도 통과한다", () => {
+    expect(
+      validateGenerationForm(
+        { ...VALID, ...NO_RECRUITING },
+        { allowEmptyRecruiting: true },
+      ),
+    ).toEqual({})
+  })
+
+  it("하나라도 채우면 빈칸은 필수 오류이고, 채운 칸은 형식 오류로 알려 준다", () => {
+    expect(
+      validateGenerationForm(
+        { ...VALID, ...NO_RECRUITING, recruitingStartDate: "2026-02-09" },
+        { allowEmptyRecruiting: true },
+      ),
+    ).toEqual({
+      recruitingStartTime: GENERATION_ERROR.required,
+      recruitingEndDate: GENERATION_ERROR.required,
+      recruitingEndTime: GENERATION_ERROR.required,
+    })
+    expect(
+      validateGenerationForm({
+        ...VALID,
+        recruitingStartDate: "2026-02-30",
+        recruitingEndTime: "25:00",
+      }),
+    ).toEqual({
+      recruitingStartDate: GENERATION_ERROR.date,
+      recruitingEndTime: GENERATION_ERROR.time,
+    })
+  })
+
+  it("종료가 시작과 같거나 앞이면 리크루팅 기간 오류다", () => {
+    for (const overrides of [
+      { recruitingEndDate: "2026-02-09", recruitingEndTime: "09:00" },
+      { recruitingEndDate: "2026-02-08" },
+    ]) {
+      expect(validateGenerationForm({ ...VALID, ...overrides })).toEqual({
+        recruitingPeriod: GENERATION_ERROR.period,
+      })
+    }
+  })
+
+  // 한국 날짜로 시작일과 종료일을 포함해 25일까지 된다
+  it.each([
+    ["포함 25일", "2026-02-04", "2026-02-28", true],
+    ["포함 26일", "2026-02-03", "2026-02-28", false],
+    ["윤년 2월 포함 25일", "2028-02-05", "2028-02-29", true],
+    ["윤년 2월 포함 26일", "2028-02-04", "2028-02-29", false],
+    ["연말을 넘는 포함 25일", "2026-12-20", "2027-01-13", true],
+    ["연말을 넘는 포함 26일", "2026-12-20", "2027-01-14", false],
+  ])("%s (%s ~ %s)이면 통과 여부가 %s다", (_label, start, end, ok) => {
+    // 활동은 종료 다음 날에 시작한다
+    const activity = { startDate: "2030-01-01", endDate: "2030-06-30" }
+    const errors = validateGenerationForm(withRecruiting(start, end, activity))
+
+    expect(errors).toEqual(
+      ok ? {} : { recruitingPeriod: GENERATION_ERROR.recruitingTooLong },
+    )
+  })
+
+  it("활동 시작이 리크루팅 종료와 같은 분이거나 앞이면 활동 기간 오류다", () => {
+    // 종료 시각은 59.999초로 나가므로 같은 분도 활동 시작을 넘는다
+    for (const overrides of [
+      { startDate: "2026-02-23", startTime: "23:59", endDate: "2026-08-31" },
+      { startDate: "2026-02-20", startTime: "00:00" },
+    ]) {
+      expect(validateGenerationForm({ ...VALID, ...overrides })).toEqual({
+        period: GENERATION_ERROR.activityBeforeRecruitingEnd,
+      })
+    }
+    expect(
+      validateGenerationForm({
+        ...VALID,
+        startDate: "2026-02-24",
+        startTime: "00:00",
+      }),
+    ).toEqual({})
+  })
+
+  it("활동 종료가 시작보다 앞이면 활동 기간은 기존 문구로 알린다", () => {
+    expect(validateGenerationForm({ ...VALID, endDate: "2026-02-28" })).toEqual(
+      { period: GENERATION_ERROR.period },
+    )
+  })
+
+  it("리크루팅 칸의 형식이 틀리면 활동 시작과 견주지 않는다", () => {
+    expect(
+      validateGenerationForm({
+        ...VALID,
+        startDate: "2026-02-20",
+        recruitingEndTime: "25:00",
+      }),
+    ).toEqual({ recruitingEndTime: GENERATION_ERROR.time })
+  })
+})
+
 it("고치기 시작한 칸의 오류만 지우고, 활동 기간 칸이면 기간 오류도 지운다", () => {
   const errors = {
     generation: GENERATION_ERROR.required,
@@ -167,7 +299,40 @@ it("고치기 시작한 칸의 오류만 지우고, 활동 기간 칸이면 기�
   })
 })
 
+describe("clearFieldError 공식 리크루팅 기간", () => {
+  const errors = {
+    recruitingStartDate: GENERATION_ERROR.date,
+    recruitingPeriod: GENERATION_ERROR.recruitingTooLong,
+    period: GENERATION_ERROR.activityBeforeRecruitingEnd,
+  }
+
+  it("리크루팅 칸을 고치면 리크루팅 기간 오류와 활동 시작 비교 오류를 지운다", () => {
+    expect(clearFieldError(errors, "recruitingEndTime")).toEqual({
+      recruitingStartDate: GENERATION_ERROR.date,
+    })
+  })
+
+  it("활동 칸을 고치면 활동 기간 오류만 지우고 리크루팅 기간 오류는 남긴다", () => {
+    expect(clearFieldError(errors, "startDate")).toEqual({
+      recruitingStartDate: GENERATION_ERROR.date,
+      recruitingPeriod: GENERATION_ERROR.recruitingTooLong,
+    })
+  })
+
+  it("리크루팅 칸을 고쳐도 활동 기간 자체의 오류는 남긴다", () => {
+    expect(
+      clearFieldError(
+        { period: GENERATION_ERROR.period },
+        "recruitingStartDate",
+      ),
+    ).toEqual({ period: GENERATION_ERROR.period })
+  })
+})
+
 it("isSameForm은 모든 칸이 같을 때만 참이다", () => {
   expect(isSameForm(VALID, { ...VALID })).toBe(true)
   expect(isSameForm(VALID, { ...VALID, endTime: "23:58" })).toBe(false)
+  expect(isSameForm(VALID, { ...VALID, recruitingEndTime: "23:58" })).toBe(
+    false,
+  )
 })
