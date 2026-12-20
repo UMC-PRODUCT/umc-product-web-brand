@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { type BreadcrumbItem } from "@umc-product/react"
 
+import { requireApplicantLogin } from "../../../-components/requireApplicantLogin"
 import { NoticePage } from "../../../notices/-components/NoticePage"
 import {
   APPLICATION_MESSAGES,
   NOTICE_DETAIL_TITLE,
 } from "../../-components/applicationMessages"
-import { requireLogin } from "../../-components/requireLogin"
 
 const PAGE_TITLE = "내 지원서 상세"
 
 export const Route = createFileRoute(
   "/recruiting/_applicant/applications/$applicationId/form/",
 )({
-  beforeLoad: requireLogin,
+  beforeLoad: requireApplicantLogin,
   component: SubmittedApplicationPage,
 })
 

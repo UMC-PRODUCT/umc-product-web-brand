@@ -8,8 +8,8 @@ import { NoticeNotFoundError } from "@/api/notice.api"
 import { applyStatusQuery, noticeDetailQuery } from "@/api/notice.queries"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 
+import { requireApplicantLogin } from "../../../-components/requireApplicantLogin"
 import { ApplicationForm } from "../../-components/apply/ApplicationForm"
-import { requireApplicantLogin } from "../../-components/apply/requireApplicantLogin"
 
 const PAGE_DESCRIPTION = "진행 중인 모집 공고를 확인하고 지원할 수 있어요."
 const LOADING_MESSAGE = "지원서 양식을 불러오고 있어요."
@@ -27,7 +27,7 @@ export const Route = createFileRoute(
   "/recruiting/_applicant/notices/$noticeId/apply/",
 )({
   // 지원 가능 여부는 화면에서 확인한다
-  beforeLoad: ({ location }) => requireApplicantLogin(location),
+  beforeLoad: requireApplicantLogin,
   component: NoticeApplyPage,
 })
 

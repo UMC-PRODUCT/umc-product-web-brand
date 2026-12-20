@@ -6,7 +6,7 @@ import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { noticeDetailQuery } from "@/api/notice.queries"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
 
-import { requireApplicantLogin } from "../../../-components/apply/requireApplicantLogin"
+import { requireApplicantLogin } from "../../../../-components/requireApplicantLogin"
 import {
   getPartTagPart,
   getTrackLabel,
@@ -38,7 +38,7 @@ interface CompleteSearch {
 export const Route = createFileRoute(
   "/recruiting/_applicant/notices/$noticeId/apply/complete/",
 )({
-  beforeLoad: ({ location }) => requireApplicantLogin(location),
+  beforeLoad: requireApplicantLogin,
   // 라우터가 검증 결과를 원래 검색값 위에 덮어쓰므로 잘못된 값은 undefined로 덮는다
   validateSearch: (search: Record<string, unknown>): CompleteSearch => ({
     part: isChallengerTrack(search.part) ? search.part : undefined,
