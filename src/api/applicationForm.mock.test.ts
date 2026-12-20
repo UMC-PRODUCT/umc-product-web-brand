@@ -92,4 +92,12 @@ describe("createMockApplicationForm", () => {
     expect(form.interviewSlots.at(22)).toBe("2026-09-06T00:00:00Z")
     expect(form.interviewSlots.at(-1)).toBe("2026-09-06T10:30:00Z")
   })
+
+  it("서버 시각을 밀리초까지 담은 UTC ISO 문자열로 돌려준다", () => {
+    const serverNow = new Date("2026-12-15T14:59:30.123Z")
+
+    expect(createMockApplicationForm("7", serverNow).serverTime).toBe(
+      "2026-12-15T14:59:30.123Z",
+    )
+  })
 })

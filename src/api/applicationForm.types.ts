@@ -62,4 +62,5 @@ export interface RecruitingApplicationFormV2Response {
   noticeId: string
   sections: RecruitingApplicationFormV2Section[]
   interviewSlots: string[]
+  serverTime: string
 }

@@ -157,6 +157,7 @@ function createInterviewSlots(): string[] {
 
 export function createMockApplicationForm(
   noticeId: string,
+  now: Date = new Date(),
 ): RecruitingApplicationFormV2Response {
   return {
     noticeId,
@@ -173,5 +174,6 @@ export function createMockApplicationForm(
       ...createTrackSections(),
     ],
     interviewSlots: createInterviewSlots(),
+    serverTime: now.toISOString(),
   }
 }
