@@ -18,7 +18,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { getApplicationForm, submitApplication } from "@/api/application.api"
 import { createMockApplyForm } from "@/api/application.mock"
 import { createMockApplicationForm } from "@/api/applicationForm.mock"
-import { getApplyStatus, getNotice } from "@/api/notice.api"
+import {
+  getApplyStatus,
+  getNotice,
+  NoticeNotFoundError,
+} from "@/api/notice.api"
 import { MOCK_OPEN_NOTICE } from "@/api/notice.mock"
 import { type ApplyStatus } from "@/api/notice.types"
 import { hasStoredSsoTokenSafely } from "@/auth/sso-client"
@@ -153,6 +157,17 @@ describe("지원하기 화면 진입", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/recruiting/notices/open")
     })
+  })
+
+  it("없는 공고면 찾을 수 없다고 안내한다", async () => {
+    setUp()
+    mockedGetNotice.mockRejectedValue(new NoticeNotFoundError())
+
+    await renderAt(APPLY_PATH)
+
+    expect(
+      await screen.findByText("모집 공고를 찾을 수 없어요."),
+    ).toBeInTheDocument()
   })
 })
 
@@ -490,6 +505,19 @@ describe("지원서 제출 완료 화면", () => {
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/recruiting/notices/open")
+    })
+  })
+
+  it("내 지원서 보기를 누르면 내 지원서 목록으로 간다", async () => {
+    setUp()
+    const router = await renderAt(COMPLETE_PATH)
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "내 지원서 보기" }),
+    )
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/recruiting/applications")
     })
   })
 

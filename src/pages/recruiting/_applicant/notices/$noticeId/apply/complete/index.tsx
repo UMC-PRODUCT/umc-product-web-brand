@@ -130,8 +130,9 @@ function ApplyCompletePage() {
               <Button
                 className="w-[200px]"
                 color="brand"
-                // TODO: 내 지원서 화면 라우트가 생기면 그곳으로 이동한다
-                onClick={() => {}}
+                onClick={() =>
+                  void navigate({ to: "/recruiting/applications" })
+                }
                 size="md"
                 variant="fill"
               >
