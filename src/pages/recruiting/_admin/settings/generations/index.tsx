@@ -40,7 +40,7 @@ function GenerationsPage() {
   // SUPER_ADMIN, HQ_LEAD만 새 기수를 만든다 (permission.ts의 generations 표)
   const canCreate = getSettingsAccess(viewer, "generations") === "edit"
   // 새 기수를 만들 수 있는 시점은 서버가 판단한다. 읽기 권한이면 버튼이 없으므로 요청하지 않는다
-  const { data: eligibility } = useQuery(
+  const { data: eligibility, isError: isEligibilityError } = useQuery(
     generationCreationEligibilityQuery(
       canCreate ? challengerRoleId : undefined,
     ),
@@ -61,7 +61,8 @@ function GenerationsPage() {
             // Figma Button Size=Sm, Color=Brand, Fill, 왼쪽 Icon/Add (14)
             // 서버가 만들 수 있다고 알려 주기 전(로딩·오류 포함)과 생성 시점 전에는 비활성으로 둔다 (Figma 2656:148676)
             <Button
-              disabled={eligibility?.canCreate !== true}
+              // 재조회가 실패하면 이전 응답이 data에 남으므로 오류도 함께 본다
+              disabled={isEligibilityError || eligibility?.canCreate !== true}
               leadingIcon={<AddIcon size={14} weight="fill" />}
               onClick={() =>
                 void navigate({ to: "/recruiting/settings/generations/new" })

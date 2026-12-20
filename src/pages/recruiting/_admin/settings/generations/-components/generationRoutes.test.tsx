@@ -16,6 +16,7 @@ import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { generationApi } from "@/api/generation.api"
+import { generationKeys } from "@/api/generation.queries"
 import { type Generation, type GenerationDetail } from "@/api/generation.types"
 import { memberApi } from "@/api/member.api"
 import { type MyInfo } from "@/api/member.types"
@@ -257,6 +258,26 @@ describe("기수 설정 목록", () => {
 
     await act(async () => reject(serverError(500)))
     expect(screen.getByRole("button", { name: "새 기수" })).toBeDisabled()
+  })
+
+  it("만들 수 있다고 받은 뒤 재조회가 실패하면 비활성으로 바꾼다", async () => {
+    vi.mocked(generationApi.creationEligibility)
+      .mockResolvedValueOnce({ canCreate: true, creatableAt: null })
+      .mockRejectedValue(serverError(500))
+    const router = await renderAt(LIST_PATH, "HQ_LEAD")
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "새 기수" })).toBeEnabled(),
+    )
+
+    await act(async () =>
+      router.options.context.queryClient.invalidateQueries({
+        queryKey: generationKeys.all,
+      }),
+    )
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "새 기수" })).toBeDisabled(),
+    )
   })
 
   it.each([
@@ -814,6 +835,48 @@ describe("기수 관리 화면 수정", () => {
     expect(
       await screen.findByRole("textbox", { name: "파트 02 이름" }),
     ).toHaveValue("Design")
+  })
+
+  it("저장이 거절된 뒤 상세 재조회도 실패하면 다시 시도로 최신 값을 받은 때에 폼을 되돌린다", async () => {
+    const message = "선택한 활동 파트를 해당 기수에서 찾을 수 없어요."
+    vi.mocked(generationApi.detail)
+      .mockResolvedValueOnce(
+        toDetail(ELEVENTH, {
+          parts: [
+            { partId: "1", name: "PM" },
+            { partId: "2", name: "Design" },
+          ],
+        }),
+      )
+      .mockRejectedValueOnce(serverError(500))
+      .mockResolvedValueOnce(toDetail(ELEVENTH))
+    vi.mocked(generationApi.update).mockRejectedValue(
+      serverError(404, message, "RECRUITING-0601"),
+    )
+
+    await renderAt(`${LIST_PATH}/11`, "HQ_LEAD")
+    await screen.findByRole("textbox", { name: "파트 02 이름" })
+    change("파트 02 이름", "디자인")
+    await save()
+
+    expect(await toastText(message)).toBeVisible()
+    // 오래된 캐시로 되돌리지 않는다
+    expect(
+      await screen.findByRole("button", { name: "다시 시도" }),
+    ).toBeVisible()
+    expect(screen.getByRole("textbox", { name: "파트 02 이름" })).toHaveValue(
+      "디자인",
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }))
+
+    // 다른 운영진이 지운 파트가 폼에 남지 않는다
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("textbox", { name: "파트 02 이름" }),
+      ).toBeNull(),
+    )
+    expect(partField()).toHaveValue("PM")
   })
 
   it("이미 있는 기수 번호라 409로 거절되면 고친 값을 그대로 둔다", async () => {

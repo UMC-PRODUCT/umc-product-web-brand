@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { CheckCircleIcon, WarningIcon } from "@umc-product/icons"
 import { Button, useToast } from "@umc-product/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
   getErrorStatus,
@@ -141,6 +141,14 @@ function GenerationPage() {
   // 이미 있는 기수 번호(409 ORGANIZATION-0028)처럼 고쳐서 다시 저장할 수 있는 오류는 입력을 그대로 둔다.
   // 토스트는 서버 문구를 그대로 보여 준다 (폼이 띄운다)
   const [conflictCount, setConflictCount] = useState(0)
+  // 거절된 뒤의 상세 재조회까지 실패하면 캐시가 오래된 값이라 폼을 되돌리지 않고,
+  // "다시 시도"로 최신 값을 받은 때에 되돌린다
+  const [resetOnRefetch, setResetOnRefetch] = useState(false)
+  useEffect(() => {
+    if (!resetOnRefetch || isError) return
+    setResetOnRefetch(false)
+    setConflictCount((count) => count + 1)
+  }, [resetOnRefetch, isError])
 
   // 지운 파트의 커리큘럼은 서버에서 함께 사라지므로 캐시도 비운다.
   // 직책 ID가 기수 화면과 다르게 골라질 수 있어 기수 ID와 partId만 맞춘다
@@ -161,8 +169,13 @@ function GenerationPage() {
     } catch (saveError) {
       const code = getServerErrorCode(saveError)
       if (code && STALE_GENERATION_ERRORS.has(code)) {
+        // invalidateQueries는 재조회가 실패해도 오류를 던지지 않아 결과를 직접 확인한다
         await refreshGenerations()
-        setConflictCount((count) => count + 1)
+        const refreshed = queryClient.getQueryState(
+          generationKeys.detail(generationId, challengerRoleId),
+        )
+        if (refreshed?.status === "error") setResetOnRefetch(true)
+        else setConflictCount((count) => count + 1)
       }
       throw saveError
     }
