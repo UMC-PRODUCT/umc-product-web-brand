@@ -155,12 +155,31 @@ describe("InterviewScheduleSelector 수정 가능", () => {
     expect(cell("10월 24일 토 09:30 ~ 10:00")).toHaveFocus()
 
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowRight" })
-    // 25일 09:30은 면접 칸이 아니라 건너뛰어 갈 곳이 없다
-    expect(cell("10월 24일 토 09:30 ~ 10:00")).toHaveFocus()
+    // 25일 09:30은 면접 칸이 아니라서 25일에서 가장 가까운 09:00으로 간다
+    expect(cell("10월 25일 일 09:00 ~ 09:30")).toHaveFocus()
 
-    fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" })
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowRight" })
     expect(cell("10월 25일 일 09:00 ~ 09:30")).toHaveFocus()
+    fireEvent.keyDown(document.activeElement as Element, { key: "ArrowLeft" })
+    expect(cell("10월 24일 토 09:00 ~ 09:30")).toHaveFocus()
+  })
+
+  it("행과 열이 모두 다른 칸에도 방향키로 닿는다", () => {
+    render(
+      <InterviewScheduleSelector
+        onValueChange={() => {}}
+        slots={[SLOT_0900, "2026-10-25T10:00:00+09:00"]}
+        value={[]}
+      />,
+    )
+
+    const first = cell("10월 24일 토 09:00 ~ 09:30")
+    const second = cell("10월 25일 일 10:00 ~ 10:30")
+    act(() => first.focus())
+    fireEvent.keyDown(first, { key: "ArrowRight" })
+    expect(second).toHaveFocus()
+    fireEvent.keyDown(second, { key: "ArrowLeft" })
+    expect(first).toHaveFocus()
   })
 
   it("Tab이 멈추는 칸은 하나다", () => {

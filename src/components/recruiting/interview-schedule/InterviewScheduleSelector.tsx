@@ -159,19 +159,29 @@ export function InterviewScheduleSelector({
     dayIndex: number,
     direction: Direction,
   ): { rowIndex: number; dayIndex: number } | null => {
-    const rowStep = direction === "up" ? -1 : direction === "down" ? 1 : 0
-    const dayStep = direction === "left" ? -1 : direction === "right" ? 1 : 0
-    let row = rowIndex + rowStep
-    let day = dayIndex + dayStep
-    while (
-      row >= 0 &&
-      row < cells.length &&
-      day >= 0 &&
-      day < grid.days.length
-    ) {
-      if (cells[row]?.[day]) return { rowIndex: row, dayIndex: day }
-      row += rowStep
-      day += dayStep
+    // 위아래는 같은 날짜 안에서 움직인다
+    if (direction === "up" || direction === "down") {
+      const step = direction === "up" ? -1 : 1
+      for (let row = rowIndex + step; cells[row]; row += step) {
+        if (cells[row]?.[dayIndex]) return { rowIndex: row, dayIndex }
+      }
+      return null
+    }
+    // 좌우는 옆 날짜에서 가장 가까운 시간으로 간다. 같은 시간만 찾으면 날짜마다 시간이 다를 때
+    // 키보드로 닿지 못하는 칸이 생긴다
+    const step = direction === "left" ? -1 : 1
+    for (let day = dayIndex + step; grid.days[day]; day += step) {
+      let nearest: number | null = null
+      for (let row = 0; row < cells.length; row += 1) {
+        if (!cells[row]?.[day]) continue
+        if (
+          nearest === null ||
+          Math.abs(row - rowIndex) < Math.abs(nearest - rowIndex)
+        ) {
+          nearest = row
+        }
+      }
+      if (nearest !== null) return { rowIndex: nearest, dayIndex: day }
     }
     return null
   }
