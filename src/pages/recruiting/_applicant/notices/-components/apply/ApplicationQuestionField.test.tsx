@@ -299,6 +299,23 @@ describe("ApplicationQuestionField", () => {
     expect(onUploadFile).not.toHaveBeenCalled()
   })
 
+  it("거절된 파일 안내는 링크를 입력하면 사라진다", async () => {
+    const { container } = render(
+      <Harness onUploadFile={vi.fn()} question={makeQuestion("PORTFOLIO")} />,
+    )
+    fireEvent.change(
+      container.querySelector('input[type="file"]') as HTMLInputElement,
+      { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } },
+    )
+    expect(await screen.findByText(FILE_REJECT_MESSAGE)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "https://example.com/portfolio" },
+    })
+
+    expect(screen.queryByText(FILE_REJECT_MESSAGE)).not.toBeInTheDocument()
+  })
+
   it("업로드가 실패하면 안내한다", async () => {
     const onUploadFile = vi.fn().mockRejectedValue(new Error("fail"))
     const { container } = render(

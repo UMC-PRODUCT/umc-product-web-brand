@@ -15,7 +15,11 @@ import {
 import { ToastProvider } from "@umc-product/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { getApplicationForm, submitApplication } from "@/api/application.api"
+import {
+  getApplicationForm,
+  submitApplication,
+  uploadPortfolioFile,
+} from "@/api/application.api"
 import { createMockApplyForm } from "@/api/application.mock"
 import { createMockApplicationForm } from "@/api/applicationForm.mock"
 import {
@@ -37,6 +41,7 @@ import {
   MISSING_REQUIRED_TOAST_MESSAGE,
   SUBMIT_FAILED_TOAST_MESSAGE,
 } from "./ApplicationForm"
+import { PORTFOLIO_PLACEHOLDER } from "./ApplicationQuestionField"
 import {
   SUBMIT_CONFIRM_LABEL,
   SUBMIT_CONFIRM_TITLE,
@@ -46,6 +51,7 @@ vi.mock("@/api/application.api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/application.api")>()),
   getApplicationForm: vi.fn(),
   submitApplication: vi.fn(),
+  uploadPortfolioFile: vi.fn(),
 }))
 
 vi.mock("@/api/notice.api", () => ({
@@ -76,6 +82,7 @@ vi.mock("@/auth/sso-client", () => ({
 const mockedGetApplyStatus = vi.mocked(getApplyStatus)
 const mockedGetNotice = vi.mocked(getNotice)
 const mockedGetApplicationForm = vi.mocked(getApplicationForm)
+const mockedUploadPortfolioFile = vi.mocked(uploadPortfolioFile)
 const mockedSubmitApplication = vi.mocked(submitApplication)
 const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoTokenSafely)
 
@@ -318,6 +325,62 @@ describe("파트 단계 문항", () => {
       screen.queryByText("디자인 경험 유무 & 다룰 수 있는 툴을 알려주세요."),
     ).not.toBeInTheDocument()
     expect(screen.getByText("한양대학교 ERICA · Web PE")).toBeInTheDocument()
+  })
+})
+
+describe("포트폴리오 업로드 중 단계 이동", () => {
+  // 파일을 고른 뒤 이전 단계에 다녀온다. 업로드는 돌려준 finish를 부를 때 끝난다
+  async function uploadAndComeBack() {
+    setUp()
+    mockedGetApplicationForm.mockImplementation(async (noticeId) =>
+      createMockApplyForm(noticeId),
+    )
+    let finish = () => {}
+    mockedUploadPortfolioFile.mockImplementation(
+      (file) =>
+        new Promise((resolve) => {
+          finish = () => resolve({ fileId: "f1", name: file.name })
+        }),
+    )
+    await renderAt(APPLY_PATH)
+    fireEvent.click(await screen.findByRole("button", { name: "다음 1/4" }))
+    fireEvent.click(await screen.findByRole("radio", { name: "Mobile PE" }))
+    fireEvent.click(screen.getByRole("button", { name: "다음 2/4" }))
+    await screen.findByRole("button", { name: "다음 3/4" })
+
+    fireEvent.change(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      {
+        target: {
+          files: [new File(["x"], "old.pdf", { type: "application/pdf" })],
+        },
+      },
+    )
+    expect(mockedUploadPortfolioFile).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: "이전" }))
+    fireEvent.click(await screen.findByRole("button", { name: "다음 2/4" }))
+    await screen.findByRole("button", { name: "다음 3/4" })
+    return () => act(async () => finish())
+  }
+
+  it("그사이 입력한 링크를 늦게 끝난 업로드가 덮어쓰지 않는다", async () => {
+    const finishUpload = await uploadAndComeBack()
+    const link = "https://example.com/portfolio"
+    const input = screen.getByPlaceholderText(PORTFOLIO_PLACEHOLDER)
+    fireEvent.change(input, { target: { value: link } })
+
+    await finishUpload()
+
+    expect(screen.queryByText("old.pdf")).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue(link)).toBeInTheDocument()
+  })
+
+  it("답을 고치지 않았으면 올린 파일이 담긴다", async () => {
+    const finishUpload = await uploadAndComeBack()
+
+    await finishUpload()
+
+    expect(await screen.findByText("old.pdf")).toBeInTheDocument()
   })
 })
 

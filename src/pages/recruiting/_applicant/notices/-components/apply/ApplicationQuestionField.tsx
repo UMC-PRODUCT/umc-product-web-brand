@@ -49,7 +49,8 @@ interface ApplicationQuestionFieldProps {
   // SCHEDULE 문항에 쓰는 서버 interviewSlots
   interviewSlots?: readonly string[]
   // 파일 업로드. 없으면 첨부 버튼을 눌러도 고른 파일을 올리지 않는다
-  onUploadFile?: (file: File) => Promise<UploadedApplicationFile>
+  // 기다리는 사이 답이 바뀌어 결과를 쓰면 안 되면 null을 돌려준다
+  onUploadFile?: (file: File) => Promise<UploadedApplicationFile | null>
   readOnly?: boolean
   // 필수 문항 미응답 강조
   invalid?: boolean
@@ -275,6 +276,7 @@ function AttachmentInput({
     setIsUploading(true)
     try {
       const uploaded = await onUploadFile(selected)
+      if (uploaded === null) return
       // 링크와 파일은 함께 보내지 않는다
       onAnswerChange?.({ ...answer, text: undefined, files: [uploaded] })
     } catch {
@@ -282,6 +284,12 @@ function AttachmentInput({
     } finally {
       setIsUploading(false)
     }
+  }
+
+  // 링크를 새로 쓰거나 첨부를 지우면 이전 업로드 오류는 더 맞지 않는다
+  const handleAnswerChange = (next: ApplicationAnswerDraft) => {
+    setErrorMessage(null)
+    onAnswerChange?.(next)
   }
 
   const uploadProps = {
@@ -297,7 +305,7 @@ function AttachmentInput({
       <PortfolioField
         answer={answer}
         invalid={invalid}
-        onAnswerChange={onAnswerChange}
+        onAnswerChange={handleAnswerChange}
         readOnly={readOnly}
         uploadError={errorMessage}
         uploadProps={{ ...uploadProps, placeholder: PORTFOLIO_PLACEHOLDER }}
@@ -311,7 +319,7 @@ function AttachmentInput({
       attachment={file ? { label: file.name } : null}
       errorMessage={errorMessage}
       invalid={invalid || errorMessage !== null}
-      onAttachmentRemove={() => onAnswerChange?.({ ...answer, files: [] })}
+      onAttachmentRemove={() => handleAnswerChange({ ...answer, files: [] })}
       // FILE 문항은 링크를 받지 않아 입력 칸에 글자가 들어가지 않게 막는다
       onKeyDown={(event) => {
         if (event.key !== "Tab") event.preventDefault()

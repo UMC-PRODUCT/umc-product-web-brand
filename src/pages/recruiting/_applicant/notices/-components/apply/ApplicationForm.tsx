@@ -93,6 +93,22 @@ export function ApplicationForm({
   const stepIndexRef = useRef(state.stepIndex)
   stepIndexRef.current = state.stepIndex
 
+  // 문항별로 마지막에 시작한 업로드. 업로드 중에 단계를 옮겨도 결과는 답에 담기지만,
+  // 그사이 답을 고쳤거나 다른 파일을 올렸으면 늦게 끝난 업로드가 새 답을 덮어쓰지 않게 버린다
+  const activeUploadsRef = useRef(new Map<string, symbol>())
+  const uploadFile = async (questionId: string, file: File) => {
+    const token = Symbol(questionId)
+    activeUploadsRef.current.set(questionId, token)
+    const isCurrent = () => activeUploadsRef.current.get(questionId) === token
+    try {
+      const uploaded = await uploadPortfolioFile(file)
+      return isCurrent() ? uploaded : null
+    } catch (error) {
+      if (!isCurrent()) return null
+      throw error
+    }
+  }
+
   const goToStep = (stepIndex: number) =>
     dispatch({ type: "go-to-step", stepIndex })
 
@@ -267,14 +283,17 @@ export function ApplicationForm({
                 }
                 key={item.question.questionId}
                 number={item.number}
-                onAnswerChange={(answer) =>
+                onAnswerChange={(answer) => {
+                  activeUploadsRef.current.delete(item.question.questionId)
                   dispatch({
                     type: "set-answer",
                     questionId: item.question.questionId,
                     answer,
                   })
+                }}
+                onUploadFile={(file) =>
+                  uploadFile(item.question.questionId, file)
                 }
-                onUploadFile={uploadPortfolioFile}
                 question={item.question}
               />
             ),
