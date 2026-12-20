@@ -11,6 +11,7 @@ import {
   formatDateInput,
   isFutureDate,
   isPartialDateText,
+  MIN_DATE_YEAR,
   parseDateText,
 } from "./dateValue"
 
@@ -222,6 +223,8 @@ export function DateField({
         >
           <Calendar
             headerLayout="start"
+            // 입력 칸이 오류로 보는 1900년 이전 날짜는 달력에서도 고르지 못하게 한다
+            isDateDisabled={(date) => date.getFullYear() < MIN_DATE_YEAR}
             month={viewMonth}
             onMonthChange={(month) => {
               if (!skipMonthChangeRef.current) setViewMonth(month)

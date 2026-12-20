@@ -226,6 +226,33 @@ describe("DateField", () => {
       expect(within(dialog).getByText("12월")).toBeInTheDocument()
     })
 
+    it("1900년 이전 날은 고를 수 없다", () => {
+      const onChange = vi.fn()
+      render(<Controlled initial="1900-01-10" onChange={onChange} />)
+
+      fireEvent.click(calendarButton())
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: /^1900년 1월 1일/,
+        }),
+      )
+      expect(onChange).toHaveBeenLastCalledWith("1900-01-01")
+
+      fireEvent.click(calendarButton())
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "이전 달",
+        }),
+      )
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: /^1899년 12월 31일/,
+        }),
+      )
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(input()).toHaveValue("1900-01-01")
+    })
+
     it("바깥을 누르면 닫힌다", async () => {
       render(
         <>
