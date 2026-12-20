@@ -299,6 +299,33 @@ describe("ApplicationQuestionField", () => {
     expect(onUploadFile).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { name: "10MB", size: 10 * 1024 * 1024, accepted: true },
+    { name: "10MB 초과", size: 10 * 1024 * 1024 + 1, accepted: false },
+  ])("$name PDF를 올릴 수 있는지: $accepted", async ({ size, accepted }) => {
+    const onUploadFile = vi
+      .fn()
+      .mockResolvedValue({ fileId: "f1", name: "a.pdf" })
+    const { container } = render(
+      <Harness
+        onUploadFile={onUploadFile}
+        question={makeQuestion("PORTFOLIO")}
+      />,
+    )
+    const file = new File(["x"], "a.pdf", { type: "application/pdf" })
+    Object.defineProperty(file, "size", { value: size })
+
+    fireEvent.change(
+      container.querySelector('input[type="file"]') as HTMLInputElement,
+      { target: { files: [file] } },
+    )
+
+    expect(
+      await screen.findByText(accepted ? "a.pdf" : FILE_REJECT_MESSAGE),
+    ).toBeInTheDocument()
+    expect(onUploadFile).toHaveBeenCalledTimes(accepted ? 1 : 0)
+  })
+
   it("거절된 파일 안내는 링크를 입력하면 사라진다", async () => {
     const { container } = render(
       <Harness onUploadFile={vi.fn()} question={makeQuestion("PORTFOLIO")} />,

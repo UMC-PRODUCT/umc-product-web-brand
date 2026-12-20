@@ -25,20 +25,21 @@ import { getQuestionElementId } from "./questionFocus"
 export const SHORT_TEXT_PLACEHOLDER = "작성하세요"
 export const SELECT_PLACEHOLDER = "선택하세요"
 export const FILE_PLACEHOLDER =
-  "파일을 첨부하세요. 파일은 200MB 이하의 PDF 파일만 업로드 할 수 있어요."
+  "파일을 첨부하세요. 파일은 10MB 이하의 PDF 파일만 업로드 할 수 있어요."
 // Figma 2188:298788 포트폴리오 입력 상태
 export const PORTFOLIO_PLACEHOLDER =
-  "링크를 입력하거나 파일을 첨부하세요. 파일은 200MB 이하의 PDF 파일만 업로드 할 수 있어요."
+  "링크를 입력하거나 파일을 첨부하세요. 파일은 10MB 이하의 PDF 파일만 업로드 할 수 있어요."
 // Figma 미래 날짜 선택 토스트
 export const FUTURE_DATE_TOAST_MESSAGE = "미래 날짜는 선택할 수 없어요."
-export const FILE_REJECT_MESSAGE = "200MB 이하의 PDF 파일만 올릴 수 있어요."
+export const FILE_REJECT_MESSAGE = "10MB 이하의 PDF 파일만 올릴 수 있어요."
 // 시안에 없는 문구라 확인이 필요하다
 export const FILE_UPLOAD_FAILED_MESSAGE =
   "파일을 올리지 못했어요. 다시 시도해 주세요."
 
 const PDF_ACCEPT = ["application/pdf"]
-// storage PORTFOLIO 카테고리 제한 200MB
-const FILE_MAX_SIZE = 200 * 1024 * 1024
+// 문항 설명에 적힌 최대 크기와 같다. 시안의 입력 칸 안내는 200MB지만 10MB로 정했다(2026-12-20).
+// storage PORTFOLIO 카테고리는 200MB까지 받는다
+const FILE_MAX_SIZE = 10 * 1024 * 1024
 
 interface ApplicationQuestionFieldProps {
   question: ApplyFormQuestion

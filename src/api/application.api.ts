@@ -27,7 +27,7 @@ export async function submitApplication(
   return submitMockApplication(request)
 }
 
-// 포트폴리오(PORTFOLIO 카테고리, PDF, 200MB) 파일 업로드. v2 storage 업로드 경로를 확인하지 못해 mock이다
+// 포트폴리오(PORTFOLIO 카테고리, PDF, 10MB) 파일 업로드. v2 storage 업로드 경로를 확인하지 못해 mock이다
 export async function uploadPortfolioFile(
   file: File,
 ): Promise<UploadedApplicationFile> {
