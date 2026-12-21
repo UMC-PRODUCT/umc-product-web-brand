@@ -3,13 +3,13 @@ import { type BreadcrumbItem } from "@umc-product/react"
 
 import { useApplicantSession } from "@/components/recruiting/useApplicantSession"
 
+import { requireApplicantLogin } from "../../-components/requireApplicantLogin"
 import { NoticeLoading, NoticePage } from "../../notices/-components/NoticePage"
 import { AppliedNoticeView } from "../-components/AppliedNoticeView"
 import {
   APPLICATION_MESSAGES,
   NOTICE_DETAIL_TITLE,
 } from "../-components/applicationMessages"
-import { requireLogin } from "../-components/requireLogin"
 
 const BREADCRUMBS: BreadcrumbItem[] = [
   { label: APPLICATION_MESSAGES.title, href: "/recruiting/applications" },
@@ -19,7 +19,7 @@ const BREADCRUMBS: BreadcrumbItem[] = [
 export const Route = createFileRoute(
   "/recruiting/_applicant/applications/$applicationId/",
 )({
-  beforeLoad: requireLogin,
+  beforeLoad: requireApplicantLogin,
   component: AppliedNoticePage,
 })
 

@@ -34,6 +34,8 @@ interface DateFieldProps {
   disabled?: boolean
   invalid?: boolean
   required?: boolean
+  // 입력 안내 글자. 기본은 YYYY-MM-DD
+  placeholder?: string
   // 브라우저 자동 완성 힌트. 생년월일이면 "bday"
   autoComplete?: string
   "aria-label"?: string
@@ -51,6 +53,7 @@ export function DateField({
   disabled = false,
   invalid = false,
   required,
+  placeholder = DATE_PLACEHOLDER,
   autoComplete,
   className,
   "aria-label": ariaLabel,
@@ -154,7 +157,7 @@ export function DateField({
               invalid={showInvalid}
               onBlur={() => setTouched(true)}
               onChange={handleChange}
-              placeholder={DATE_PLACEHOLDER}
+              placeholder={placeholder}
               readOnly={readOnly}
               required={required}
               size="md"
@@ -162,27 +165,26 @@ export function DateField({
             />
           </div>
 
-          {!readOnly && (
-            <Popover.Trigger asChild>
-              <IconButton
-                aria-label={CALENDAR_BUTTON_LABEL}
-                className={cn(
-                  // Figma 캘린더 버튼: 26x26, 모서리 8, 아이콘 24px #606262(Icon/Neutral/Strong-600).
-                  // 기본은 배경 없음, hover와 열린 상태는 #e2e3e3(Fill/Neutral/Strong-200)
-                  "text-icon-neutral-strong-600",
-                  "[--umc-icon-button-bg:transparent]",
-                  "[--umc-icon-button-bg-pressed:var(--umc-color-fill-neutral-strong-200)]",
-                  "[--umc-icon-button-inset-shadow-pressed:0_0_#0000]",
-                  "data-[state=open]:[--umc-icon-button-bg:var(--umc-color-fill-neutral-strong-200)]",
-                )}
-                color="neutral"
-                disabled={disabled}
-                icon={<CalendarIcon />}
-                size="md"
-                variant="weak"
-              />
-            </Popover.Trigger>
-          )}
+          {/* 읽기 전용에서도 버튼은 작성 화면과 같게 보이되 비활성이라 팝업이 열리지 않는다 */}
+          <Popover.Trigger asChild>
+            <IconButton
+              aria-label={CALENDAR_BUTTON_LABEL}
+              className={cn(
+                // Figma 캘린더 버튼: 26x26, 모서리 8, 아이콘 24px #606262(Icon/Neutral/Strong-600).
+                // 기본은 배경 없음, hover와 열린 상태는 #e2e3e3(Fill/Neutral/Strong-200)
+                "text-icon-neutral-strong-600",
+                "[--umc-icon-button-bg:transparent]",
+                "[--umc-icon-button-bg-pressed:var(--umc-color-fill-neutral-strong-200)]",
+                "[--umc-icon-button-inset-shadow-pressed:0_0_#0000]",
+                "data-[state=open]:[--umc-icon-button-bg:var(--umc-color-fill-neutral-strong-200)]",
+              )}
+              color="neutral"
+              disabled={disabled || readOnly}
+              icon={<CalendarIcon />}
+              size="md"
+              variant="weak"
+            />
+          </Popover.Trigger>
         </div>
       </Popover.Anchor>
 

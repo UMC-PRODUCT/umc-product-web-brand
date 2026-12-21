@@ -142,7 +142,7 @@ export function PortfolioField({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter") return
+    if (event.key !== "Enter" || readOnly) return
     // 한글 조합 중의 Enter는 글자를 확정하는 키라서 건드리지 않는다. Safari는 keyCode 229로 알려 준다
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
       return
@@ -168,7 +168,7 @@ export function PortfolioField({
   const isPlainText = file === undefined && link === null && text.trim() !== ""
   // 필수 미응답 강조(invalid)로 글이 이미 있는 채로 들어왔을 때도 입력 중이 아니면 안내한다
   const showFormatError =
-    isPlainText && (leftWithPlainText || (invalid && !hasFocus))
+    !readOnly && isPlainText && (leftWithPlainText || (invalid && !hasFocus))
 
   let attachment: { label: string; href?: string } | null = null
   if (file) attachment = { label: file.name }

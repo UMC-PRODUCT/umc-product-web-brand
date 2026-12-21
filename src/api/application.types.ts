@@ -65,6 +65,8 @@ export interface SubmitApplicationResponse {
 export interface UploadedApplicationFile {
   fileId: string
   name: string
+  // 제출한 답변을 볼 때만 있다. 있으면 이름을 눌러 파일을 연다
+  url?: string
 }
 
 // 화면에서 들고 있는 문항별 답. 제출할 때 `ApplicationAnswerRequest`로 바꾼다
