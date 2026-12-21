@@ -7,6 +7,8 @@ import { FIRST_CHOICE_QUESTION_ID } from "./applicationSteps"
 import { getQuestionElementId } from "./questionFocus"
 import { getTrackLabel } from "./trackLabels"
 
+import "./readOnlyAnswer.css"
+
 export const PART_CHOICE_TITLE = "희망 파트"
 
 interface PartChoiceFieldProps {
@@ -32,6 +34,8 @@ export function PartChoiceField({
   return (
     <div
       className="scroll-mt-[120px] outline-none"
+      // 읽기 전용이면 선택지의 focus 변화를 끈다(readOnlyAnswer.css)
+      data-read-only-answer={readOnly ? "" : undefined}
       id={getQuestionElementId(FIRST_CHOICE_QUESTION_ID)}
       tabIndex={-1}
     >

@@ -212,6 +212,32 @@ describe("ApplicationQuestionField", () => {
     expect(screen.getByRole("textbox")).toHaveValue("저장된 답")
   })
 
+  it.each([
+    "SHORT_TEXT",
+    "LONG_TEXT",
+    "RADIO",
+    "CHECKBOX",
+    "DATE",
+    "FILE",
+    "PORTFOLIO",
+  ] as const)(
+    "읽기 전용 %s는 hover·focus를 끄는 표시를 달고, 작성 화면은 달지 않는다",
+    (type) => {
+      const readOnly = render(
+        <Harness question={makeQuestion(type)} readOnly />,
+      )
+      expect(
+        readOnly.container.querySelector("[data-read-only-answer]"),
+      ).not.toBeNull()
+      readOnly.unmount()
+
+      const writable = render(<Harness question={makeQuestion(type)} />)
+      expect(
+        writable.container.querySelector("[data-read-only-answer]"),
+      ).toBeNull()
+    },
+  )
+
   it("읽기 전용 장문은 입력할 수 없고 글자 수를 보여 준다", () => {
     render(
       <Harness

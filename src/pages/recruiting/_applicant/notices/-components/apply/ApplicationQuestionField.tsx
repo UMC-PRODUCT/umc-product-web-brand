@@ -23,6 +23,8 @@ import { cn } from "@/utils/cn"
 import { PortfolioField } from "./PortfolioField"
 import { getQuestionElementId } from "./questionFocus"
 
+import "./readOnlyAnswer.css"
+
 export const SHORT_TEXT_PLACEHOLDER = "작성하세요"
 export const SELECT_PLACEHOLDER = "선택하세요"
 export const FILE_PLACEHOLDER =
@@ -72,6 +74,8 @@ export function ApplicationQuestionField({
   return (
     <div
       className="scroll-mt-[120px] outline-none"
+      // 읽기 전용이면 입력 칸의 hover·focus 변화를 끈다(readOnlyAnswer.css)
+      data-read-only-answer={readOnly ? "" : undefined}
       id={getQuestionElementId(question.questionId)}
       tabIndex={-1}
     >
