@@ -294,6 +294,16 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     mockedGetSubmittedAnswers.mockResolvedValue(
       mockSubmittedAnswers("application-1"),
     )
+    // 희망 파트 선택지는 공고 상세(모집 파트)에서 온다
+    const base = makeApplication()
+    mockedGetMyApplication.mockResolvedValue({
+      ...base,
+      applicationId: "application-1",
+      notice: {
+        ...base.notice,
+        parts: ["pm", "design", "web-pe", "mobile-pe"],
+      },
+    })
   })
 
   it("4단계를 이전·다음으로 오가고 마지막 단계는 닫기 버튼이다", async () => {
@@ -324,7 +334,7 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     ).toBeInTheDocument()
   })
 
-  it("지원한 파트만 희망 파트로 보여 주고, 파트 단계 머리글에는 파트를 함께 적는다", async () => {
+  it("공고가 모집한 파트를 모두 보여 주고 지원한 파트에만 체크하며, 파트 단계 머리글에는 파트를 함께 적는다", async () => {
     await renderAt(FORM_PATH)
     await screen.findByText("이름")
 
@@ -332,17 +342,54 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     expect(screen.getByText("한양대학교 ERICA")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "다음 1/4" }))
 
-    const choices = await screen.findAllByRole("radio")
-    expect(
-      choices.map((radio) => radio.getAttribute("aria-label") ?? ""),
-    ).not.toContain("PM")
-    expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
-    expect(screen.queryByRole("radio", { name: "PM" })).toBeNull()
+    await screen.findByText("희망 파트")
+    // 상세 조회가 끝나면 모집 파트가 모두 나온다
+    expect(await screen.findByRole("radio", { name: "PM" })).toBeInTheDocument()
+    const names = ["PM", "Design", "Web PE", "Mobile PE"]
+    const radios = names.map((name) => screen.getByRole("radio", { name }))
+    radios.slice(1).forEach((radio, index) => {
+      expect(
+        (radios[index] as HTMLElement).compareDocumentPosition(radio) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+    radios.forEach((radio, index) => {
+      if (index === 1) expect(radio).toBeChecked()
+      else expect(radio).not.toBeChecked()
+    })
 
     fireEvent.click(screen.getByRole("button", { name: "다음 2/4" }))
     expect(
       await screen.findByText("한양대학교 ERICA · Design"),
     ).toBeInTheDocument()
+  })
+
+  it("공고 상세 조회가 실패해도 화면은 그대로이고 희망 파트에는 지원한 파트만 나온다", async () => {
+    mockedGetMyApplication.mockRejectedValue(new Error("network"))
+    await renderAt(FORM_PATH)
+    await screen.findByText("이름")
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 1/4" }))
+
+    expect(await screen.findByText("희망 파트")).toBeInTheDocument()
+    expect(screen.getAllByRole("radio")).toHaveLength(1)
+    expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("지원한 파트가 공고의 모집 파트에 없어도 희망 파트에 포함해 체크한다", async () => {
+    const base = makeApplication()
+    mockedGetMyApplication.mockResolvedValue({
+      ...base,
+      notice: { ...base.notice, parts: ["pm"] },
+    })
+    await renderAt(FORM_PATH)
+    await screen.findByText("이름")
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 1/4" }))
+
+    expect(await screen.findByRole("radio", { name: "PM" })).not.toBeChecked()
+    expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
   })
 
   it("제출한 답은 읽기 전용이라 입력해도 바뀌지 않고 첨부 파일은 새 탭 링크다", async () => {

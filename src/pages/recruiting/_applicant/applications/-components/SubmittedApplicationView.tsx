@@ -5,7 +5,11 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
 import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { MyApplicationNotFoundError } from "@/api/myApplication.api"
-import { submittedAnswersQuery } from "@/api/myApplication.queries"
+import {
+  myApplicationQuery,
+  submittedAnswersQuery,
+} from "@/api/myApplication.queries"
+import { getRecruitedTracks } from "@/api/noticePart"
 
 import { ApplicationFormHeader } from "../../notices/-components/apply/ApplicationFormHeader"
 import { ApplicationQuestionField } from "../../notices/-components/apply/ApplicationQuestionField"
@@ -32,6 +36,9 @@ export function SubmittedApplicationView({
 }: SubmittedApplicationViewProps) {
   const navigate = useNavigate()
   const { data, error } = useQuery(submittedAnswersQuery(applicationId))
+  // 희망 파트에 보여 줄 공고의 모집 파트. 상세 조회가 끝나지 않았거나 실패하면 지원한 파트만 보여 주고,
+  // 이 조회가 실패해도 화면 전체를 오류로 만들지 않는다
+  const { data: application } = useQuery(myApplicationQuery(applicationId))
   const converted = useMemo(
     () => (data ? convertSubmittedAnswers(data) : null),
     [data],
@@ -80,6 +87,10 @@ export function SubmittedApplicationView({
     <SubmittedApplicationSteps
       appliedTrack={data.appliedTrack}
       converted={converted}
+      parts={getRecruitedTracks(
+        application?.notice.parts ?? [],
+        data.appliedTrack,
+      )}
       key={applicationId}
       onClose={goToDetail}
       schoolLogoImageUrl={data.schoolLogoImageUrl}
@@ -92,6 +103,8 @@ export function SubmittedApplicationView({
 interface SubmittedApplicationStepsProps {
   converted: SubmittedApplicationData
   appliedTrack: ChallengerTrack
+  // 희망 파트 선택지. 공고가 모집한 파트 전체이고 지원한 파트를 반드시 포함한다
+  parts: ChallengerTrack[]
   title: string
   schoolName: string | null
   schoolLogoImageUrl: string | null
@@ -102,6 +115,7 @@ interface SubmittedApplicationStepsProps {
 function SubmittedApplicationSteps({
   converted,
   appliedTrack,
+  parts,
   title,
   schoolName,
   schoolLogoImageUrl,
@@ -157,8 +171,8 @@ function SubmittedApplicationSteps({
               <PartChoiceField
                 key="part-choice"
                 number={item.number}
-                // 서버가 전체 파트 목록을 주지 않아 지원한 파트만 보여 준다
-                parts={[appliedTrack]}
+                // 서버 응답에는 지원한 파트만 있어 공고의 모집 파트를 모두 보여 주고 지원한 파트에 체크한다
+                parts={parts}
                 readOnly
                 value={appliedTrack}
               />
