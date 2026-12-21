@@ -103,6 +103,7 @@ export const SCHEDULE_MESSAGE = {
   invalidTime: "올바른 시간을 입력해 주세요.",
   outsideDate: "공식 리크루팅 기간 내의 날짜를 입력해 주세요.",
   outsideTime: "공식 리크루팅 기간 내의 시간을 입력해 주세요.",
+  pastDate: "오늘 이후의 날짜를 입력해 주세요.",
   documentDays: "서류 접수 기간을 3~17일 이내로 설정해 주세요.",
   interviewDays: "면접 기간은 2~6일 이내로 설정해 주세요.",
   interviewResult: "면접 종료일 이후 6일 이내로 설정해 주세요.",
@@ -122,6 +123,11 @@ const DAY_END_TIME = "23:59"
 const DATE_TEXT_LENGTH = 10
 const TIME_TEXT_LENGTH = 5
 const DAY_MS = 24 * 60 * 60 * 1000
+
+export interface ScheduleLimits {
+  period: RecruitingPeriod | null
+  today: string
+}
 
 interface SchedulePoint {
   dateField: ScheduleField
@@ -185,7 +191,7 @@ function toDateTime(values: ScheduleValues, point: SchedulePoint): string {
 function checkPoint(
   values: ScheduleValues,
   point: SchedulePoint,
-  period: RecruitingPeriod | null,
+  { period, today }: ScheduleLimits,
 ): ScheduleIssue | null {
   const { date, time } = readPoint(values, point)
   if (date.length === DATE_TEXT_LENGTH && !isValidDate(date)) {
@@ -198,10 +204,14 @@ function checkPoint(
   ) {
     return { message: SCHEDULE_MESSAGE.invalidTime, fields: [point.timeField] }
   }
-  if (!period || !isValidDate(date)) return null
-  if (date < period.startDate || date > period.endDate) {
+  if (!isValidDate(date)) return null
+  if (period && (date < period.startDate || date > period.endDate)) {
     return { message: SCHEDULE_MESSAGE.outsideDate, fields: [point.dateField] }
   }
+  if (date < today) {
+    return { message: SCHEDULE_MESSAGE.pastDate, fields: [point.dateField] }
+  }
+  if (!period) return null
   if (!point.timeField || !isValidTime(time)) return null
   const beforeStart = date === period.startDate && time < period.startTime
   const afterEnd = date === period.endDate && time > period.endTime
@@ -223,11 +233,11 @@ function firstIssue(
 
 function checkDocumentPeriod(
   values: ScheduleValues,
-  period: RecruitingPeriod | null,
+  limits: ScheduleLimits,
 ): ScheduleIssue | null {
   return firstIssue(
-    () => checkPoint(values, POINTS.documentStart, period),
-    () => checkPoint(values, POINTS.documentEnd, period),
+    () => checkPoint(values, POINTS.documentStart, limits),
+    () => checkPoint(values, POINTS.documentEnd, limits),
     () => {
       if (
         !isCompletePoint(values, POINTS.documentStart) ||
@@ -251,10 +261,10 @@ function checkDocumentPeriod(
 
 function checkDocumentResult(
   values: ScheduleValues,
-  period: RecruitingPeriod | null,
+  limits: ScheduleLimits,
 ): ScheduleIssue | null {
   return firstIssue(
-    () => checkPoint(values, POINTS.documentResult, period),
+    () => checkPoint(values, POINTS.documentResult, limits),
     () => {
       if (
         !isCompletePoint(values, POINTS.documentResult) ||
@@ -276,11 +286,11 @@ function checkDocumentResult(
 
 function checkInterviewPeriod(
   values: ScheduleValues,
-  period: RecruitingPeriod | null,
+  limits: ScheduleLimits,
 ): ScheduleIssue | null {
   return firstIssue(
-    () => checkPoint(values, POINTS.interviewStart, period),
-    () => checkPoint(values, POINTS.interviewEnd, period),
+    () => checkPoint(values, POINTS.interviewStart, limits),
+    () => checkPoint(values, POINTS.interviewEnd, limits),
     () => {
       if (
         !isCompletePoint(values, POINTS.interviewStart) ||
@@ -313,10 +323,10 @@ function checkInterviewPeriod(
 
 function checkInterviewResult(
   values: ScheduleValues,
-  period: RecruitingPeriod | null,
+  limits: ScheduleLimits,
 ): ScheduleIssue | null {
   return firstIssue(
-    () => checkPoint(values, POINTS.interviewResult, period),
+    () => checkPoint(values, POINTS.interviewResult, limits),
     () => {
       if (
         !isCompletePoint(values, POINTS.interviewResult) ||
@@ -338,10 +348,7 @@ function checkInterviewResult(
 
 const ROW_CHECKS: Record<
   ScheduleRow,
-  (
-    values: ScheduleValues,
-    period: RecruitingPeriod | null,
-  ) => ScheduleIssue | null
+  (values: ScheduleValues, limits: ScheduleLimits) => ScheduleIssue | null
 > = {
   documentPeriod: checkDocumentPeriod,
   documentResult: checkDocumentResult,
@@ -351,11 +358,11 @@ const ROW_CHECKS: Record<
 
 export function findScheduleIssues(
   values: ScheduleValues,
-  period: RecruitingPeriod | null,
+  limits: ScheduleLimits,
 ): ScheduleIssues {
   const issues: ScheduleIssues = {}
   for (const row of SCHEDULE_ROWS) {
-    const issue = ROW_CHECKS[row](values, period)
+    const issue = ROW_CHECKS[row](values, limits)
     if (issue) issues[row] = issue
   }
   return issues

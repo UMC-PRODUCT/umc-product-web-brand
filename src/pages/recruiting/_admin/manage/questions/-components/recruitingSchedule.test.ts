@@ -22,6 +22,8 @@ const PERIOD: RecruitingPeriod = {
   endTime: "23:59",
 }
 
+const LIMITS = { period: PERIOD, today: "2026-10-01" }
+
 const FILLED: ScheduleValues = {
   documentStartDate: "2026-10-14",
   documentStartTime: "09:00",
@@ -37,23 +39,40 @@ const FILLED: ScheduleValues = {
 
 describe("findScheduleIssues", () => {
   it("시안 예시 일정은 오류가 없다", () => {
-    expect(findScheduleIssues(FILLED, PERIOD)).toEqual({})
+    expect(findScheduleIssues(FILLED, LIMITS)).toEqual({})
   })
 
   it("빈 일정과 입력 중인 칸은 오류로 보지 않는다", () => {
-    expect(findScheduleIssues(EMPTY_SCHEDULE, PERIOD)).toEqual({})
+    expect(findScheduleIssues(EMPTY_SCHEDULE, LIMITS)).toEqual({})
     expect(
       findScheduleIssues(
         { ...EMPTY_SCHEDULE, documentStartDate: "2026-1" },
-        PERIOD,
+        LIMITS,
       ),
+    ).toEqual({})
+  })
+
+  it("직접 입력한 지난 날짜는 날짜 칸 오류다", () => {
+    const limits = { period: PERIOD, today: "2026-10-15" }
+    const issues = findScheduleIssues(FILLED, limits)
+    expect(issues.documentPeriod).toEqual({
+      message: SCHEDULE_MESSAGE.pastDate,
+      fields: ["documentStartDate"],
+    })
+    expect(
+      findScheduleIssues(FILLED, { period: null, today: "2026-10-15" }),
+    ).toMatchObject({
+      documentPeriod: { message: SCHEDULE_MESSAGE.pastDate },
+    })
+    expect(
+      findScheduleIssues(FILLED, { period: PERIOD, today: "2026-10-14" }),
     ).toEqual({})
   })
 
   it("공식 리크루팅 기간 밖 날짜는 날짜 칸 오류다", () => {
     const issues = findScheduleIssues(
       { ...EMPTY_SCHEDULE, documentStartDate: "2026-09-30" },
-      PERIOD,
+      LIMITS,
     )
     expect(issues.documentPeriod).toEqual({
       message: SCHEDULE_MESSAGE.outsideDate,
@@ -68,7 +87,7 @@ describe("findScheduleIssues", () => {
         documentStartDate: "2026-10-03",
         documentStartTime: "07:00",
       },
-      PERIOD,
+      LIMITS,
     )
     expect(issues.documentPeriod).toEqual({
       message: SCHEDULE_MESSAGE.outsideTime,
@@ -80,11 +99,11 @@ describe("findScheduleIssues", () => {
     expect(
       findScheduleIssues(
         { ...FILLED, documentResultDate: "2026-02-30" },
-        PERIOD,
+        LIMITS,
       ).documentResult?.message,
     ).toBe(SCHEDULE_MESSAGE.invalidDate)
     expect(
-      findScheduleIssues({ ...FILLED, documentResultTime: "25:00" }, PERIOD)
+      findScheduleIssues({ ...FILLED, documentResultTime: "25:00" }, LIMITS)
         .documentResult?.message,
     ).toBe(SCHEDULE_MESSAGE.invalidTime)
   })
@@ -96,14 +115,14 @@ describe("findScheduleIssues", () => {
         documentStartDate: "2026-10-03",
         documentEndDate: "2026-10-04",
       },
-      PERIOD,
+      LIMITS,
     )
     expect(tooShort.documentPeriod?.message).toBe(SCHEDULE_MESSAGE.documentDays)
     expect(tooShort.documentPeriod?.fields).toHaveLength(4)
 
     const threeDays = findScheduleIssues(
       { ...FILLED, documentStartDate: "2026-10-18" },
-      PERIOD,
+      LIMITS,
     )
     expect(threeDays.documentPeriod).toBeUndefined()
   })
@@ -115,7 +134,7 @@ describe("findScheduleIssues", () => {
         documentResultDate: "2026-10-20",
         documentResultTime: "12:00",
       },
-      PERIOD,
+      LIMITS,
     )
     expect(issues.documentResult?.message).toBe(SCHEDULE_MESSAGE.overlap)
   })
@@ -127,7 +146,7 @@ describe("findScheduleIssues", () => {
         interviewStartDate: "2026-10-22",
         interviewEndDate: "2026-10-24",
       },
-      PERIOD,
+      LIMITS,
     )
     expect(issues.interviewPeriod).toEqual({
       message: SCHEDULE_MESSAGE.overlap,
@@ -138,7 +157,7 @@ describe("findScheduleIssues", () => {
   it("면접 기간은 2~6일이다", () => {
     const oneDay = findScheduleIssues(
       { ...FILLED, interviewEndDate: "2026-10-24" },
-      PERIOD,
+      LIMITS,
     )
     expect(oneDay.interviewPeriod?.message).toBe(SCHEDULE_MESSAGE.interviewDays)
 
@@ -148,7 +167,7 @@ describe("findScheduleIssues", () => {
         interviewEndDate: "2026-10-29",
         interviewResultDate: "2026-10-30",
       },
-      PERIOD,
+      LIMITS,
     )
     expect(sixDays.interviewPeriod).toBeUndefined()
   })
@@ -156,7 +175,7 @@ describe("findScheduleIssues", () => {
   it("면접 결과 발표는 면접 종료 다음 날부터 6일 안이다", () => {
     const sameDay = findScheduleIssues(
       { ...FILLED, interviewResultDate: "2026-10-28" },
-      PERIOD,
+      LIMITS,
     )
     expect(sameDay.interviewResult).toEqual({
       message: SCHEDULE_MESSAGE.interviewResult,
@@ -167,7 +186,7 @@ describe("findScheduleIssues", () => {
   it("공식 리크루팅 기간이 없으면 기간 밖 검사를 하지 않는다", () => {
     const issues = findScheduleIssues(
       { ...EMPTY_SCHEDULE, documentStartDate: "2026-01-01" },
-      null,
+      { period: null, today: "2025-12-01" },
     )
     expect(issues).toEqual({})
   })

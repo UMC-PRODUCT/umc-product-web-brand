@@ -53,7 +53,8 @@ export function useScheduleForm(period: RecruitingPeriod | null) {
   const [activeDateField, setActiveDateField] =
     useState<ScheduleDateField | null>(null)
 
-  const issues = findScheduleIssues(values, period)
+  const today = formatDate(new Date())
+  const issues = findScheduleIssues(values, { period, today })
   const visibleIssues: ScheduleIssues = Object.fromEntries(
     Object.entries(issues).filter(([, issue]) =>
       issue.fields.every((field) => !editingFields.has(field)),
