@@ -149,8 +149,8 @@ describe("ApplicationQuestionField", () => {
     expect(screen.getByRole("textbox")).not.toHaveAttribute("maxlength")
   })
 
-  it("읽기 전용 장문은 최대 글자 수가 있어도 실제 글자 수를 N자로 한 번만 보여 준다", () => {
-    render(
+  it("읽기 전용 장문은 최대 글자 수가 있으면 작성 화면과 같은 위치에 N/max를 한 번만 보여 준다", () => {
+    const { container } = render(
       <Harness
         initial={{ text: "저장된 답" }}
         question={makeQuestion("LONG_TEXT", { maxLength: 500 })}
@@ -158,8 +158,15 @@ describe("ApplicationQuestionField", () => {
       />,
     )
 
-    expect(screen.getAllByText("5자")).toHaveLength(1)
-    expect(screen.queryByText("5/500")).not.toBeInTheDocument()
+    expect(screen.getAllByText("5/500")).toHaveLength(1)
+    expect(screen.queryByText("5자")).not.toBeInTheDocument()
+    const box = container.querySelector(".umc-text-area")
+    expect(box?.querySelector(".umc-text-area__counter")).toHaveTextContent(
+      "5/500",
+    )
+    // 카운터는 입력 칸 뒤에 와서 작성 화면과 같은 자리다
+    expect(box?.lastElementChild).toHaveClass("umc-text-area__counter")
+    expect(screen.getByRole("textbox")).toHaveAttribute("readonly")
   })
 
   it("단일 선택은 고른 선택지 id 하나를 올린다", () => {
@@ -591,7 +598,7 @@ describe("ApplicationQuestionField 날짜 문항", () => {
     expect(dateInput()).toHaveValue("2027-01-01")
   })
 
-  it("읽기 전용이면 캘린더 버튼이 없다", () => {
+  it("읽기 전용이면 캘린더 버튼은 보이지만 비활성이라 팝업이 열리지 않는다", () => {
     render(
       <Harness
         initial={{ text: "2004-12-20" }}
@@ -601,9 +608,10 @@ describe("ApplicationQuestionField 날짜 문항", () => {
     )
 
     expect(dateInput()).toHaveAttribute("readonly")
-    expect(
-      screen.queryByRole("button", { name: "캘린더 열기" }),
-    ).not.toBeInTheDocument()
+    const button = screen.getByRole("button", { name: "캘린더 열기" })
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(screen.queryByRole("dialog", { name: "날짜 선택" })).toBeNull()
   })
 
   it("필수 미응답 강조를 입력 칸에 보여 준다", () => {

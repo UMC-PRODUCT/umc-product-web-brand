@@ -8,7 +8,8 @@ import {
   TextFieldBox,
   useToast,
 } from "@umc-product/react"
-import { useState } from "react"
+import { useCallback, useState } from "react"
+import { createPortal } from "react-dom"
 
 import {
   type ApplicationAnswerDraft,
@@ -138,21 +139,12 @@ function QuestionInput({
       )
     case "LONG_TEXT":
       return (
-        <FormTextAnswer
-          // 작성 중에 최대 글자 수가 있으면 입력 칸 안의 "0/500"이 글자 수를 보여 준다. 없으면 "N자"만 보여 준다.
-          // 읽기 전용은 디자인 시스템이 "0/500"을 그리지 않고, 제출한 답에는 최대 글자 수도 없어 항상 실제 글자 수를 "N자"로 보여 준다
-          caption={
-            !readOnly && question.maxLength !== undefined
-              ? undefined
-              : `${(answer?.text ?? "").length}자`
-          }
+        <LongTextInput
+          answer={answer}
           invalid={invalid}
-          maxLength={question.maxLength}
-          onChange={(event) =>
-            onAnswerChange?.({ ...answer, text: event.target.value })
-          }
-          placeholder={readOnly ? undefined : SHORT_TEXT_PLACEHOLDER}
-          value={answer?.text ?? ""}
+          onAnswerChange={onAnswerChange}
+          question={question}
+          readOnly={readOnly}
         />
       )
     case "RADIO":
@@ -226,6 +218,50 @@ function QuestionInput({
         />
       )
   }
+}
+
+// 장문 문항. 작성 중에 최대 글자 수가 있으면 입력 칸 안의 "0/500"이 글자 수를 보여 주고, 없으면 "N자"만 보여 준다.
+// 디자인 시스템 TextArea는 읽기 전용이면 "0/500"을 그리지 않는다. 제출한 답도 작성 화면과 같은 모양이어야 해서
+// 최대 글자 수가 있으면 같은 클래스의 카운터를 입력 칸 안에 직접 더한다. 최대 글자 수가 없으면(실제 서버 응답) "N자"로 둔다
+function LongTextInput({
+  question,
+  answer,
+  onAnswerChange,
+  readOnly = false,
+  invalid = false,
+}: QuestionInputProps) {
+  const text = answer?.text ?? ""
+  const { maxLength } = question
+  const showReadOnlyCounter = readOnly && maxLength !== undefined
+  // 디자인 시스템이 그린 입력 칸(.umc-text-area). 카운터를 이 안에 넣는다
+  const [box, setBox] = useState<Element | null>(null)
+  const textareaRef = useCallback((element: HTMLTextAreaElement | null) => {
+    setBox(element?.closest(".umc-text-area") ?? null)
+  }, [])
+
+  return (
+    <>
+      <FormTextAnswer
+        caption={maxLength === undefined ? `${text.length}자` : undefined}
+        invalid={invalid}
+        maxLength={maxLength}
+        onChange={(event) =>
+          onAnswerChange?.({ ...answer, text: event.target.value })
+        }
+        placeholder={readOnly ? undefined : SHORT_TEXT_PLACEHOLDER}
+        ref={showReadOnlyCounter ? textareaRef : undefined}
+        value={text}
+      />
+      {showReadOnlyCounter &&
+        box &&
+        createPortal(
+          <span className="umc-text-area__counter">
+            {text.length}/{maxLength}
+          </span>,
+          box,
+        )}
+    </>
+  )
 }
 
 // 날짜 문항. 토스트가 ToastProvider를 필요로 해서 날짜 문항일 때만 이 컴포넌트에서 useToast를 쓴다

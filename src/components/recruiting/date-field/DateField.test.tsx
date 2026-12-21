@@ -298,12 +298,12 @@ describe("DateField", () => {
       ).toHaveAttribute("data-selected")
     })
 
-    it("읽기 전용이면 캘린더 버튼이 없고 고칠 수 없다", () => {
+    it("읽기 전용이면 캘린더 버튼은 비활성으로 보이고 팝업이 열리지 않으며 고칠 수 없다", () => {
       render(<Controlled initial="2004-12-20" readOnly />)
 
-      expect(
-        screen.queryByRole("button", { name: CALENDAR_BUTTON_LABEL }),
-      ).not.toBeInTheDocument()
+      expect(calendarButton()).toBeDisabled()
+      fireEvent.click(calendarButton())
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
       expect(input()).toHaveAttribute("readonly")
       expect(input()).toHaveValue("2004-12-20")
     })
