@@ -160,6 +160,8 @@ describe("모집 문항 설정 기본 정보", () => {
     expect(
       screen.getByRole("navigation", { name: "모집 문항 설정 단계" }),
     ).toBeInTheDocument()
+    expect(input("서류 모집 시작 날짜")).toBeRequired()
+    expect(input("서류 모집 시작 시간")).toBeRequired()
   })
 
   it("공식 리크루팅 기간 밖 날짜를 다 쓰면 칸 아래에 오류를 보여 준다", async () => {

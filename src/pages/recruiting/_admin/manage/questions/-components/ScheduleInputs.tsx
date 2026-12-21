@@ -83,6 +83,7 @@ function ScheduleTextInput({
     <BoxInput
       aria-describedby={describedBy}
       aria-label={label}
+      aria-required="true"
       autoComplete="off"
       fieldClassName={fieldClassName}
       inputMode="numeric"
