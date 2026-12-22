@@ -14,6 +14,8 @@ interface AdminSidebarLayoutProps {
   label: string
   // 브레드크럼에서 현재 메뉴 앞에 붙는 부분 (예: 설정 > 기수 설정 > 11기)
   breadcrumbPrefix: BreadcrumbItem[]
+  // 주소와 다른 메뉴를 선택해야 할 때만 넘긴다. 브레드크럼은 그대로 주소를 따른다
+  menuPath?: string
 }
 
 // Figma: Web/Side Navigation(216px) + Contents Area. 본문 여백은 화면마다 달라 각 화면이 정한다
@@ -23,6 +25,7 @@ export function AdminSidebarLayout({
   items,
   label,
   breadcrumbPrefix,
+  menuPath,
 }: AdminSidebarLayoutProps) {
   const pathname = useLocation({ select: (location) => location.pathname })
   const breadcrumbs = [
@@ -40,7 +43,7 @@ export function AdminSidebarLayout({
           <SideNavigation
             aria-label={label}
             className="border-r-0"
-            currentPath={pathname}
+            currentPath={menuPath ?? pathname}
             items={items}
             title={title}
           />
