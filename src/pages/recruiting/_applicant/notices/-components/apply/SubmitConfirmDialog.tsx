@@ -3,7 +3,7 @@ import { Dialog, PartTag } from "@umc-product/react"
 import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { type NoticeDetail } from "@/api/notice.types"
 
-import { NoticeSchedule } from "../NoticeSchedule"
+import { NoticeScheduleList } from "../NoticeSchedule"
 import { getPartTagPart, getTrackLabel } from "./trackLabels"
 
 export const SUBMIT_CONFIRM_TITLE = "지원서를 제출하시겠어요?"
@@ -47,9 +47,11 @@ export function SubmitConfirmDialog({
       open={open}
       title={SUBMIT_CONFIRM_TITLE}
     >
-      <div className="flex flex-col gap-(--umc-spacing-gap-16)">
+      {/* Figma 2188:312613 카드: 바탕 Fill/Neutral/Weaker-50, 모서리 16, 여백 20 24 32 24에서 안쪽 테두리 1px을 뺐다 */}
+      <div className="flex flex-col gap-(--umc-spacing-gap-32) rounded-(--umc-radius-16) border border-neutral-weaker-100 bg-fill-neutral-weaker-50 px-[23px] pt-[19px] pb-[31px]">
         <div className="flex flex-wrap items-center gap-(--umc-spacing-gap-8)">
-          <p className="text-neutral-default-900 text-title-3-medium">
+          {/* Figma Title/3-Semibold. 같은 텍스트 스타일 유틸이 없어 임의 값으로 쓴다 */}
+          <p className="font-semibold text-[18px] text-neutral-strong-800 leading-[1.4]">
             {notice.title}
           </p>
           {firstChoice && part ? (
@@ -60,7 +62,10 @@ export function SubmitConfirmDialog({
             </span>
           ) : null}
         </div>
-        <NoticeSchedule notice={notice} />
+        <NoticeScheduleList
+          labelClassName="text-brand-default-600"
+          notice={notice}
+        />
       </div>
     </Dialog>
   )

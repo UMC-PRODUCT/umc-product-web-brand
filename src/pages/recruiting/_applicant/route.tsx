@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useLocation } from "@tanstack/react-router"
 
 import { Footer } from "@/components/footer/Footer"
 import { AdminSidebarLayout } from "@/components/recruiting/AdminSidebarLayout"
@@ -7,6 +7,7 @@ import { formatGenerationTitle } from "@/components/recruiting/adminNavigation"
 import {
   APPLICANT_GENERATION,
   APPLICANT_NAVIGATION,
+  getApplicantMenuPath,
 } from "@/components/recruiting/applicantNavigation"
 
 // 지원자 화면은 로그인 없이 진입하므로 가드는 두지 않고,
@@ -23,6 +24,10 @@ export const Route = createFileRoute("/recruiting/_applicant")({
 // Figma 지원자 화면: Web/Header/Desktop → 본문(사이드바 + Contents Area) → Footer.
 // 바탕은 Semantic/Fill/Neutral/Weaker-50
 function ApplicantLayout() {
+  const menuPath = useLocation({
+    select: (location) => getApplicantMenuPath(location.pathname),
+  })
+
   return (
     <div className="flex min-h-dvh flex-col bg-fill-neutral-weaker-50">
       <ApplicantHeader />
@@ -32,6 +37,7 @@ function ApplicantLayout() {
           breadcrumbPrefix={[]}
           items={APPLICANT_NAVIGATION}
           label="지원자 메뉴"
+          menuPath={menuPath}
           title={formatGenerationTitle(APPLICANT_GENERATION)}
         />
       </div>

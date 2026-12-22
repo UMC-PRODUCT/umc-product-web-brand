@@ -85,6 +85,7 @@ const INTERVIEW = {
   startAt: "2026-10-24T14:00:00+09:00",
   endAt: "2026-10-24T14:30:00+09:00",
   meetingUrl: "https://meet.google.com/12345",
+  meetingDescription: "시작 10분 전까지 접속해 주세요.",
   contact: {
     name: "한양대학교 ERICA UMC 카카오톡 채널",
     url: "https://pf.kakao.com/",
@@ -211,7 +212,7 @@ describe("내 지원서 (로그인)", () => {
     ).toHaveLength(1)
   })
 
-  it("면접 일정 확인하기를 누르면 일시, 참여 링크, 문의 채널을 보여 준다", async () => {
+  it("면접 일정 확인하기를 누르면 일시, 참여 방법, 문의 채널을 보여 준다", async () => {
     mockedGetMyApplications.mockResolvedValue([
       makeApplication({ result: "document-passed", interview: INTERVIEW }),
     ])
@@ -224,6 +225,8 @@ describe("내 지원서 (로그인)", () => {
     const dialog = await screen.findByRole("dialog", { name: "면접 일정 안내" })
     expect(dialog).toHaveTextContent("2026년 10월 24일 토요일")
     expect(dialog).toHaveTextContent("14:00 ~ 14:30")
+    expect(dialog).toHaveTextContent("면접 참여 방법")
+    expect(dialog).toHaveTextContent(INTERVIEW.meetingDescription)
     expect(
       within(dialog).getByRole("link", { name: INTERVIEW.meetingUrl }),
     ).toHaveAttribute("href", INTERVIEW.meetingUrl)
@@ -364,6 +367,17 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     ).toBeInTheDocument()
   })
 
+  it("머리글에 제출 시각과 결과를 보여 준다", async () => {
+    await renderAt(FORM_PATH)
+    await screen.findByText("이름")
+
+    expect(screen.getByText("제출됨")).toBeInTheDocument()
+    expect(screen.getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toHaveAttribute(
+      "datetime",
+    )
+    expect(await screen.findByText("합격")).toBeInTheDocument()
+  })
+
   it("공고 상세 조회가 실패해도 화면은 그대로이고 희망 파트에는 지원한 파트만 나온다", async () => {
     mockedGetMyApplication.mockRejectedValue(new Error("network"))
     await renderAt(FORM_PATH)
@@ -375,6 +389,9 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1)
     expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
     expect(screen.queryByRole("alert")).toBeNull()
+    // 결과는 공고 상세에서 오므로 제출 시각만 남는다
+    expect(screen.getByText("제출됨")).toBeInTheDocument()
+    expect(screen.queryByText("합격")).toBeNull()
   })
 
   it("지원한 파트가 공고의 모집 파트에 없어도 희망 파트에 포함해 체크한다", async () => {

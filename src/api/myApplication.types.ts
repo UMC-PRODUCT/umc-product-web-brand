@@ -24,6 +24,8 @@ export interface InterviewGuide {
   startAt: string
   endAt: string
   meetingUrl: string
+  // 링크 아래에 붙는 참여 방법 설명. 서버 필드를 확인하지 못한 임시 값이고, 없으면 null이다
+  meetingDescription: string | null
   // 학교 문의 채널. 등록하지 않은 학교는 null이다
   contact: { name: string; url: string } | null
 }

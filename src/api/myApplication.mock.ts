@@ -53,6 +53,8 @@ export function getMockMyApplications(
         startAt: "2026-10-24T14:00:00+09:00",
         endAt: "2026-10-24T14:30:00+09:00",
         meetingUrl: "https://meet.google.com/12345",
+        meetingDescription:
+          "면접 시작 10분 전까지 링크로 접속해 주세요. 카메라와 마이크가 잘 작동하는지 미리 확인해 주세요.",
         contact: {
           name: "한양대학교 ERICA UMC 카카오톡 채널",
           url: "https://pf.kakao.com/",

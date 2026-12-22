@@ -1,4 +1,7 @@
 import { FormHeader } from "@umc-product/react"
+import { type ReactNode } from "react"
+
+import "./application-form.css"
 
 interface ApplicationFormHeaderProps {
   title: string
@@ -7,6 +10,8 @@ interface ApplicationFormHeaderProps {
   schoolName?: string
   // 파트 단계에서만 붙는 파트 이름 (예: PM)
   partLabel?: string
+  // 시트 오른쪽 위에 붙는 정보 (예: 제출 시각과 결과)
+  caption?: ReactNode
 }
 
 // 공고 제목은 학교 이름으로 시작한다(예: "한양대학교 ERICA UMC 11기 정규 모집").
@@ -26,11 +31,14 @@ export function ApplicationFormHeader({
   schoolLogoUrl,
   schoolName,
   partLabel,
+  caption,
 }: ApplicationFormHeaderProps) {
   const subtitle = [schoolName, partLabel].filter(Boolean).join(" · ")
 
   return (
     <FormHeader
+      caption={caption}
+      className="application-form-header"
       subtitle={subtitle || undefined}
       thumbnail={schoolLogoUrl ? <img alt="" src={schoolLogoUrl} /> : undefined}
       title={stripSchoolName(title, schoolName)}

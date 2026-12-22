@@ -16,6 +16,13 @@ export function formatTimestamp(iso: string): { date: string; time: string } {
   }
 }
 
+// Figma 2210:341440 지원서 머리글의 제출 시각 형식: "YYYY-MM-DD HH:mm" (KST)
+export function formatSubmittedAt(iso: string): string {
+  const parts = getKstDateParts(iso)
+  if (!parts) return ""
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
+}
+
 // Figma 2586:146925 면접 일시 형식: "YYYY년 MM월 DD일 월요일" + "HH:mm ~ HH:mm" (KST)
 export function formatInterviewDateTime(
   startIso: string,
