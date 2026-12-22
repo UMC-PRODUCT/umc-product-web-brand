@@ -85,6 +85,7 @@ const INTERVIEW = {
   startAt: "2026-10-24T14:00:00+09:00",
   endAt: "2026-10-24T14:30:00+09:00",
   meetingUrl: "https://meet.google.com/12345",
+  meetingDescription: "시작 10분 전까지 접속해 주세요.",
   contact: {
     name: "한양대학교 ERICA UMC 카카오톡 채널",
     url: "https://pf.kakao.com/",
@@ -211,7 +212,7 @@ describe("내 지원서 (로그인)", () => {
     ).toHaveLength(1)
   })
 
-  it("면접 일정 확인하기를 누르면 일시, 참여 링크, 문의 채널을 보여 준다", async () => {
+  it("면접 일정 확인하기를 누르면 일시, 참여 방법, 문의 채널을 보여 준다", async () => {
     mockedGetMyApplications.mockResolvedValue([
       makeApplication({ result: "document-passed", interview: INTERVIEW }),
     ])
@@ -224,6 +225,8 @@ describe("내 지원서 (로그인)", () => {
     const dialog = await screen.findByRole("dialog", { name: "면접 일정 안내" })
     expect(dialog).toHaveTextContent("2026년 10월 24일 토요일")
     expect(dialog).toHaveTextContent("14:00 ~ 14:30")
+    expect(dialog).toHaveTextContent("면접 참여 방법")
+    expect(dialog).toHaveTextContent(INTERVIEW.meetingDescription)
     expect(
       within(dialog).getByRole("link", { name: INTERVIEW.meetingUrl }),
     ).toHaveAttribute("href", INTERVIEW.meetingUrl)
