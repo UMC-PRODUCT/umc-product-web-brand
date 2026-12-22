@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { useBlocker, useNavigate } from "@tanstack/react-router"
 import { WarningIcon, WarningTriangleIcon } from "@umc-product/icons"
-import { Button, Dialog, FormSheet, useToast } from "@umc-product/react"
+import { Button, Dialog, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 
 import { submitApplication, uploadPortfolioFile } from "@/api/application.api"
@@ -10,6 +10,7 @@ import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { type NoticeDetail } from "@/api/notice.types"
 
 import { ApplicationFormHeader } from "./ApplicationFormHeader"
+import { ApplicationFormSheet } from "./ApplicationFormSheet"
 import { ApplicationQuestionField } from "./ApplicationQuestionField"
 import {
   buildSubmitRequest,
@@ -238,7 +239,7 @@ export function ApplicationForm({
 
   return (
     <div className="flex flex-col gap-(--umc-spacing-gap-16)">
-      <FormSheet
+      <ApplicationFormSheet
         header={
           <ApplicationFormHeader
             partLabel={
@@ -252,54 +253,50 @@ export function ApplicationForm({
           />
         }
       >
-        {/* Figma 2188:295688 Form/Question Editor 높이 157 = 문항 87 + 위 여백 32 + 아래 여백 38.
-            시트 본문(위 8, 아래 32)과 합쳐 문항 사이 간격 70, 첫 문항 위 32, 마지막 문항 아래 70이 되게 맞춘다 */}
-        <div className="flex flex-col gap-[70px] pt-(--umc-spacing-padding-24) pb-[38px]">
-          {step.items.map((item) =>
-            item.kind === "part-choice" ? (
-              <PartChoiceField
-                invalid={
-                  flagged.has(FIRST_CHOICE_QUESTION_ID) &&
-                  state.firstChoice === null
-                }
-                key="part-choice"
-                number={item.number}
-                onValueChange={(firstChoice) =>
-                  dispatch({ type: "set-first-choice", firstChoice })
-                }
-                parts={plan.parts}
-                value={state.firstChoice}
-              />
-            ) : (
-              <ApplicationQuestionField
-                answer={state.answers[item.question.questionId]}
-                interviewSlots={form.interviewSlots}
-                invalid={
-                  flagged.has(item.question.questionId) &&
-                  !isQuestionAnswered(
-                    item.question,
-                    state.answers[item.question.questionId],
-                  )
-                }
-                key={item.question.questionId}
-                number={item.number}
-                onAnswerChange={(answer) => {
-                  activeUploadsRef.current.delete(item.question.questionId)
-                  dispatch({
-                    type: "set-answer",
-                    questionId: item.question.questionId,
-                    answer,
-                  })
-                }}
-                onUploadFile={(file) =>
-                  uploadFile(item.question.questionId, file)
-                }
-                question={item.question}
-              />
-            ),
-          )}
-        </div>
-      </FormSheet>
+        {step.items.map((item) =>
+          item.kind === "part-choice" ? (
+            <PartChoiceField
+              invalid={
+                flagged.has(FIRST_CHOICE_QUESTION_ID) &&
+                state.firstChoice === null
+              }
+              key="part-choice"
+              number={item.number}
+              onValueChange={(firstChoice) =>
+                dispatch({ type: "set-first-choice", firstChoice })
+              }
+              parts={plan.parts}
+              value={state.firstChoice}
+            />
+          ) : (
+            <ApplicationQuestionField
+              answer={state.answers[item.question.questionId]}
+              interviewSlots={form.interviewSlots}
+              invalid={
+                flagged.has(item.question.questionId) &&
+                !isQuestionAnswered(
+                  item.question,
+                  state.answers[item.question.questionId],
+                )
+              }
+              key={item.question.questionId}
+              number={item.number}
+              onAnswerChange={(answer) => {
+                activeUploadsRef.current.delete(item.question.questionId)
+                dispatch({
+                  type: "set-answer",
+                  questionId: item.question.questionId,
+                  answer,
+                })
+              }}
+              onUploadFile={(file) =>
+                uploadFile(item.question.questionId, file)
+              }
+              question={item.question}
+            />
+          ),
+        )}
+      </ApplicationFormSheet>
 
       <div className="flex items-center justify-between px-(--umc-spacing-padding-12)">
         <Button

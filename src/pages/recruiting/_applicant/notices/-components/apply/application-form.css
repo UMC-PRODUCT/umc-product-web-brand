@@ -1,0 +1,29 @@
+/*
+ * 지원서 시트의 디자인 시스템 컴포넌트(FormHeader, FormSheet)를 시안의 인스턴스 값에 맞춘다.
+ * Tailwind 임의 변형은 클래스 이름의 "__"를 공백으로 바꿔 .umc-*__* 를 고를 수 없어 CSS로 쓴다
+ */
+
+/* Figma I2188:311964;5103:70036: 학교 로고는 원형 */
+.application-form-header .umc-form-header__thumbnail {
+  border-radius: var(--umc-radius-full);
+}
+
+/* 로고가 있으면 흰 바탕. 없으면 디자인 시스템의 회색 바탕을 그대로 둔다 */
+.application-form-header .umc-form-header__thumbnail:has(img) {
+  background-color: var(--umc-color-fill-neutral-default);
+}
+
+/* Figma I2188:311964;5103:70038: Text/Brand/Strong-800 */
+.application-form-header .umc-form-header__title {
+  color: var(--umc-color-text-brand-strong-800);
+}
+
+/* Figma 2188:311966: 안쪽 테두리 1px Teal-200. Figma 값은 #c7ebe6이고 코드 토큰 값(#b3e5e1)을 따른다 */
+.application-form-sheet .umc-form-sheet__body {
+  border: 1px solid var(--umc-color-teal-200);
+}
+
+/* 좌우 여백 32에서 테두리 1px을 뺐다 */
+.application-form-sheet .umc-form-sheet__content {
+  padding-inline: 31px;
+}

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Button, FormSheet } from "@umc-product/react"
+import { Button } from "@umc-product/react"
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
 import { type ChallengerTrack } from "@/api/applicationForm.types"
@@ -12,6 +12,7 @@ import {
 import { getRecruitedTracks } from "@/api/noticePart"
 
 import { ApplicationFormHeader } from "../../notices/-components/apply/ApplicationFormHeader"
+import { ApplicationFormSheet } from "../../notices/-components/apply/ApplicationFormSheet"
 import { ApplicationQuestionField } from "../../notices/-components/apply/ApplicationQuestionField"
 import { PartChoiceField } from "../../notices/-components/apply/PartChoiceField"
 import { getTrackLabel } from "../../notices/-components/apply/trackLabels"
@@ -153,7 +154,7 @@ function SubmittedApplicationSteps({
 
   return (
     <div className="flex flex-col gap-(--umc-spacing-gap-16)">
-      <FormSheet
+      <ApplicationFormSheet
         header={
           <ApplicationFormHeader
             partLabel={step.track ? getTrackLabel(step.track) : undefined}
@@ -163,32 +164,28 @@ function SubmittedApplicationSteps({
           />
         }
       >
-        {/* Figma 2188:295688 Form/Question Editor 높이 157 = 문항 87 + 위 여백 32 + 아래 여백 38.
-            시트 본문(위 8, 아래 32)과 합쳐 문항 사이 간격 70, 첫 문항 위 32, 마지막 문항 아래 70이 되게 맞춘다 (지원하기와 같다) */}
-        <div className="flex flex-col gap-[70px] pt-(--umc-spacing-padding-24) pb-[38px]">
-          {step.items.map((item) =>
-            item.kind === "part-choice" ? (
-              <PartChoiceField
-                key="part-choice"
-                number={item.number}
-                // 서버 응답에는 지원한 파트만 있어 공고의 모집 파트를 모두 보여 주고 지원한 파트에 체크한다
-                parts={parts}
-                readOnly
-                value={appliedTrack}
-              />
-            ) : (
-              <ApplicationQuestionField
-                answer={answers[item.question.questionId]}
-                interviewSlots={interviewSlots}
-                key={item.question.questionId}
-                number={item.number}
-                question={item.question}
-                readOnly
-              />
-            ),
-          )}
-        </div>
-      </FormSheet>
+        {step.items.map((item) =>
+          item.kind === "part-choice" ? (
+            <PartChoiceField
+              key="part-choice"
+              number={item.number}
+              // 서버 응답에는 지원한 파트만 있어 공고의 모집 파트를 모두 보여 주고 지원한 파트에 체크한다
+              parts={parts}
+              readOnly
+              value={appliedTrack}
+            />
+          ) : (
+            <ApplicationQuestionField
+              answer={answers[item.question.questionId]}
+              interviewSlots={interviewSlots}
+              key={item.question.questionId}
+              number={item.number}
+              question={item.question}
+              readOnly
+            />
+          ),
+        )}
+      </ApplicationFormSheet>
 
       <ButtonRow>
         <Button

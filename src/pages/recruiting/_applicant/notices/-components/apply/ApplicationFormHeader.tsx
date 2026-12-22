@@ -1,5 +1,7 @@
 import { FormHeader } from "@umc-product/react"
 
+import "./application-form.css"
+
 interface ApplicationFormHeaderProps {
   title: string
   schoolLogoUrl?: string
@@ -31,6 +33,7 @@ export function ApplicationFormHeader({
 
   return (
     <FormHeader
+      className="application-form-header"
       subtitle={subtitle || undefined}
       thumbnail={schoolLogoUrl ? <img alt="" src={schoolLogoUrl} /> : undefined}
       title={stripSchoolName(title, schoolName)}
