@@ -32,14 +32,19 @@ export function AdminSidebarLayout({
 
   return (
     <div className="flex flex-1">
-      {/* 디자인 시스템 SideNavigation은 width 100%라 폭은 감싸는 쪽이 정한다. Figma Web/Side Navigation 216px */}
-      <div className="w-[216px] shrink-0">
-        <SideNavigation
-          aria-label={label}
-          currentPath={pathname}
-          items={items}
-          title={title}
-        />
+      {/* 디자인 시스템 SideNavigation은 width 100%라 폭은 감싸는 쪽이 정한다. Figma Web/Side Navigation 216px.
+          메뉴가 고정되어도 구분선은 본문 끝까지 이어지도록 테두리는 바깥 칸에 둔다 */}
+      <div className="w-[216px] shrink-0 border-neutral-weak-200 border-r">
+        {/* 스크롤해도 메뉴가 헤더 아래에 남는다. 화면이 낮아 다 보이지 않으면 메뉴 안에서 스크롤한다 */}
+        <div className="sticky top-(--umc-layout-header-height) max-h-[calc(100dvh-var(--umc-layout-header-height))] overflow-y-auto">
+          <SideNavigation
+            aria-label={label}
+            className="border-r-0"
+            currentPath={pathname}
+            items={items}
+            title={title}
+          />
+        </div>
       </div>
       <main className="min-w-0 flex-1">
         <AdminBreadcrumbsProvider value={breadcrumbs}>

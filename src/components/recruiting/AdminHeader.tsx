@@ -35,6 +35,8 @@ export function AdminHeader({ viewer }: AdminHeaderProps) {
           {me && <AdminProfileMenu me={me} viewer={viewer} />}
         </>
       }
+      // 스크롤해도 헤더가 남는다. 본문보다 위, 날짜 선택 팝오버(z-50)와 디자인 시스템 모달(1100)보다 아래에 둔다
+      className="sticky top-0 z-40"
       currentPath={pathname}
       // Figma Web/Header/Home Link: "UMC RECRUITING 11TH". 로고를 눌렀을 때 갈 곳은 미정.
       // 현재 기수가 없으면 NaN이 되고, 디자인 시스템이 기수 줄을 빼고 "UMC RECRUITING"만 그린다

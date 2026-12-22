@@ -70,6 +70,8 @@ export function ApplicantHeader() {
           )}
         </>
       }
+      // 스크롤해도 헤더가 남는다. 본문보다 위, 날짜 선택 팝오버(z-50)와 디자인 시스템 모달(1100)보다 아래에 둔다
+      className="sticky top-0 z-40"
       currentPath={pathname}
       // Figma Web/Header/Home Link: "UMC RECRUITING 11TH". 로그인 없이도 보이므로 사이드바와 같은 기수를 쓴다
       logo={
