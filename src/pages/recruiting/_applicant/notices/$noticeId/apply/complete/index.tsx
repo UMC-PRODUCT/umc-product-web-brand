@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { type BreadcrumbItem, Button, PartTag } from "@umc-product/react"
+import {
+  type BreadcrumbItem,
+  Button,
+  PartTag,
+  SectionHeader,
+} from "@umc-product/react"
 
 import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { noticeDetailQuery } from "@/api/notice.queries"
@@ -84,10 +89,17 @@ function ApplyCompletePage() {
         ) : (
           <div className="flex flex-col gap-(--umc-spacing-gap-16)">
             <article className="flex flex-col gap-(--umc-spacing-gap-32) rounded-(--umc-radius-14) border border-neutral-weaker-100 bg-fill-neutral-default pt-[33px] pr-[31px] pb-[41px] pl-[31px]">
-              <header className="flex flex-wrap items-center gap-(--umc-spacing-gap-12)">
-                <h2 className="text-brand-strong-800 text-title-2-medium">
-                  {notice.title}
-                </h2>
+              <header className="flex flex-wrap items-center gap-(--umc-spacing-gap-8)">
+                {/* Figma 2586:148221 인스턴스 값: 제목 22px, 색 Brand/Strong-800, 투명도 80% (공고 상세 카드와 같다) */}
+                <SectionHeader
+                  level={2}
+                  size="lg"
+                  title={
+                    <span className="text-brand-strong-800 text-title-1-semibold opacity-80">
+                      {notice.title}
+                    </span>
+                  }
+                />
                 {part && partTag ? (
                   <PartTag part={partTag} size="sm" variant="filled" />
                 ) : null}
