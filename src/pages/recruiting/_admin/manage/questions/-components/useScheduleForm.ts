@@ -44,6 +44,10 @@ function withItem<T>(set: ReadonlySet<T>, item: T): ReadonlySet<T> {
   return new Set(set).add(item)
 }
 
+function readToday(): string {
+  return formatDate(new Date())
+}
+
 const NO_FIELDS: ReadonlySet<ScheduleField> = new Set()
 
 export function useScheduleForm(period: RecruitingPeriod | null) {
@@ -53,7 +57,7 @@ export function useScheduleForm(period: RecruitingPeriod | null) {
   const [activeDateField, setActiveDateField] =
     useState<ScheduleDateField | null>(null)
 
-  const today = formatDate(new Date())
+  const [today, setToday] = useState(readToday)
   const issues = findScheduleIssues(values, { period, today })
   const visibleIssues: ScheduleIssues = Object.fromEntries(
     Object.entries(issues).filter(([, issue]) =>
@@ -67,6 +71,7 @@ export function useScheduleForm(period: RecruitingPeriod | null) {
 
   const setField = (field: ScheduleField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
+    setToday(readToday())
     setMissingFields((current) => without(current, field))
     setEditingFields((current) =>
       isFilledText(field, value)
@@ -97,7 +102,13 @@ export function useScheduleForm(period: RecruitingPeriod | null) {
       setMissingFields(new Set(missing))
       return { ok: false, message: SCHEDULE_MESSAGE.missing }
     }
-    if (Object.keys(issues).length > 0) return { ok: false }
+    const currentToday = readToday()
+    setToday(currentToday)
+    const currentIssues = findScheduleIssues(values, {
+      period,
+      today: currentToday,
+    })
+    if (Object.keys(currentIssues).length > 0) return { ok: false }
     if (exceedsTotalDays(values)) {
       return { ok: false, message: SCHEDULE_MESSAGE.totalDays }
     }

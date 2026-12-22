@@ -224,6 +224,22 @@ describe("모집 문항 설정 기본 정보", () => {
     ).toBeInTheDocument()
   })
 
+  it("입력 뒤 날짜가 지나 서류 시작일이 지난 날짜가 되면 넘어가지 않는다", async () => {
+    await renderPage()
+
+    for (const [name, value] of FILLED_INPUTS) typeInto(name, value)
+    vi.setSystemTime(new Date(2026, 9, 15, 0, 1))
+
+    fireEvent.click(screen.getByRole("button", { name: "모집 문항" }))
+
+    expect(
+      await screen.findByText("오늘 이후의 날짜를 입력해 주세요."),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText("이 단계는 다음 작업에서 준비할게요."),
+    ).not.toBeInTheDocument()
+  })
+
   it("캘린더로 고른 날짜는 비어 있는 날짜 칸에 차례로 들어간다", async () => {
     await renderPage()
 
