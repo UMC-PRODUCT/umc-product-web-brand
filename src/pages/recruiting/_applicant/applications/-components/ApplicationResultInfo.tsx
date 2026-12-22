@@ -5,7 +5,7 @@ import { type ApplicationResult } from "@/api/myApplication.types"
 import { formatTimestamp } from "./applicationDate"
 
 // Figma Recruiting/Result Tag
-const RESULT_TAG: Record<
+export const RESULT_TAG: Record<
   ApplicationResult,
   { label: string; color: StatusTagColor }
 > = {

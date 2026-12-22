@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   formatInterviewDateTime,
+  formatSubmittedAt,
   formatTimestamp,
   getRecruitmentState,
 } from "./applicationDate"
@@ -13,6 +14,11 @@ describe("applicationDate", () => {
       time: "02:48",
     })
     expect(formatTimestamp("")).toEqual({ date: "", time: "" })
+  })
+
+  it("제출 시각을 KST 기준 YYYY-MM-DD HH:mm으로 바꾼다", () => {
+    expect(formatSubmittedAt("2026-07-03T17:48:00Z")).toBe("2026-07-04 02:48")
+    expect(formatSubmittedAt("")).toBe("")
   })
 
   it("면접 일시를 KST 기준 날짜, 요일, 시작과 끝 시각으로 바꾼다", () => {

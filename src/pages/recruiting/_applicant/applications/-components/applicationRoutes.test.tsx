@@ -367,6 +367,17 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     ).toBeInTheDocument()
   })
 
+  it("머리글에 제출 시각과 결과를 보여 준다", async () => {
+    await renderAt(FORM_PATH)
+    await screen.findByText("이름")
+
+    expect(screen.getByText("제출됨")).toBeInTheDocument()
+    expect(screen.getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toHaveAttribute(
+      "datetime",
+    )
+    expect(await screen.findByText("합격")).toBeInTheDocument()
+  })
+
   it("공고 상세 조회가 실패해도 화면은 그대로이고 희망 파트에는 지원한 파트만 나온다", async () => {
     mockedGetMyApplication.mockRejectedValue(new Error("network"))
     await renderAt(FORM_PATH)
@@ -378,6 +389,9 @@ describe("내 지원서 상세 (제출한 답변)", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1)
     expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
     expect(screen.queryByRole("alert")).toBeNull()
+    // 결과는 공고 상세에서 오므로 제출 시각만 남는다
+    expect(screen.getByText("제출됨")).toBeInTheDocument()
+    expect(screen.queryByText("합격")).toBeNull()
   })
 
   it("지원한 파트가 공고의 모집 파트에 없어도 희망 파트에 포함해 체크한다", async () => {

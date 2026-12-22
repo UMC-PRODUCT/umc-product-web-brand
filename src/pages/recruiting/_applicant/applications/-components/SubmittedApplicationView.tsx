@@ -21,6 +21,7 @@ import {
   NoticeLoading,
 } from "../../notices/-components/NoticePage"
 import { APPLICATION_MESSAGES } from "./applicationMessages"
+import { SubmittedCaption } from "./SubmittedCaption"
 import {
   convertSubmittedAnswers,
   type SubmittedApplicationData,
@@ -94,6 +95,14 @@ export function SubmittedApplicationView({
       )}
       key={applicationId}
       onClose={goToDetail}
+      caption={
+        (data.submittedAt || application) && (
+          <SubmittedCaption
+            result={application?.result}
+            submittedAt={data.submittedAt}
+          />
+        )
+      }
       schoolLogoImageUrl={data.schoolLogoImageUrl}
       schoolName={data.schoolName}
       title={data.noticeTitle}
@@ -109,6 +118,8 @@ interface SubmittedApplicationStepsProps {
   title: string
   schoolName: string | null
   schoolLogoImageUrl: string | null
+  // 머리글 오른쪽의 제출 시각과 결과
+  caption: ReactNode
   // 첫 단계의 이전과 마지막 단계의 닫기
   onClose: () => void
 }
@@ -120,6 +131,7 @@ function SubmittedApplicationSteps({
   title,
   schoolName,
   schoolLogoImageUrl,
+  caption,
   onClose,
 }: SubmittedApplicationStepsProps) {
   const { steps, answers, interviewSlots } = converted
@@ -157,6 +169,7 @@ function SubmittedApplicationSteps({
       <ApplicationFormSheet
         header={
           <ApplicationFormHeader
+            caption={caption}
             partLabel={step.track ? getTrackLabel(step.track) : undefined}
             schoolLogoUrl={schoolLogoImageUrl ?? undefined}
             schoolName={schoolName ?? undefined}
