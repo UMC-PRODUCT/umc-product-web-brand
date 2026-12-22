@@ -318,12 +318,14 @@ export function ApplicationForm({
         </Button>
       </div>
 
+      {/* 인스턴스 값(Figma 2188:313895): 계속 작성하기 버튼 바탕이 디자인 시스템 기본(Error/Medium-100)과 달리 Error/Weak-75(red-75)다 */}
       <Dialog
         cancelLabel={LEAVE_DIALOG_LEAVE_LABEL}
+        className="[&_.umc-button[data-color=red]]:[--umc-button-bg:var(--umc-color-red-75)]"
         color="error"
         confirmLabel={LEAVE_DIALOG_STAY_LABEL}
         description={LEAVE_DIALOG_DESCRIPTION}
-        icon={<WarningTriangleIcon />}
+        icon={<WarningTriangleIcon weight="fill" />}
         onCancel={() => {
           isLeavingRef.current = true
           blocker.proceed?.()
