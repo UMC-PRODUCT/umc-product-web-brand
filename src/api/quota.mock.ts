@@ -64,6 +64,23 @@ function unsetSchool(
   }
 }
 
+function splitCount(count: number, schoolCount: number, schoolIndex: number) {
+  const evenShare = Math.floor(count / schoolCount)
+  const getsLeftover = schoolIndex < count % schoolCount
+  return evenShare + (getsLeftover ? 1 : 0)
+}
+
+function splitApplicants(
+  applicants: MockCounts,
+  schoolCount: number,
+  schoolIndex: number,
+): TrackCounts {
+  const [plan, design, webPe, mobilePe] = applicants.map((count) =>
+    splitCount(count, schoolCount, schoolIndex),
+  )
+  return trackCounts([plan ?? 0, design ?? 0, webPe ?? 0, mobilePe ?? 0])
+}
+
 function chapter(
   chapterId: string,
   chapterName: string,
@@ -74,7 +91,10 @@ function chapter(
     chapterId,
     chapterName,
     chapterApplicantCount: trackCounts(applicants),
-    schools,
+    schools: schools.map((school, index) => ({
+      ...school,
+      applicantCount: splitApplicants(applicants, schools.length, index),
+    })),
   }
 }
 
@@ -138,6 +158,7 @@ function withSavedQuota(school: SchoolQuotaResponse): SchoolQuotaResponse {
       mobilePe,
     ]),
     lastModifiedAt: saved.savedAt,
+    applicantCount: school.applicantCount,
   }
 }
 

@@ -2,14 +2,13 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { WarningIcon } from "@umc-product/icons"
 import { Button, SegmentedControl, useToast } from "@umc-product/react"
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { z } from "zod"
 
 import { getServerErrorMessage } from "@/api/errors"
 import { myInfoQuery } from "@/api/member.queries"
 import { formatGenerationTitle } from "@/components/recruiting/adminNavigation"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
-import { withTopicParticle } from "@/utils/topicParticle"
 
 import { headcountOverviewQuery } from "./-api/headcount.queries"
 import { type HeadcountOverview } from "./-api/headcountOverview"
@@ -18,13 +17,7 @@ import { useSaveQuotas } from "./-api/useSaveQuotas"
 import { ApplicantSummaryCard } from "./-components/ApplicantSummaryCard"
 import { AutoAssignDialog } from "./-components/AutoAssignDialog"
 import { ChapterQuotaList } from "./-components/ChapterQuotaList"
-import { formatCount } from "./-components/HeadcountValue"
-import { type QuotaCellKey } from "./-components/headcountTypes"
 import { QuotaActions, QuotaSection } from "./-components/QuotaSection"
-import {
-  getNewlyExceededLimit,
-  type QuotaLimit,
-} from "./-components/quotaCalculation"
 import { SectionCard } from "./-components/SectionCard"
 import { useQuotaDraft } from "./-components/useQuotaDraft"
 
@@ -40,10 +33,6 @@ const PAGE_DESCRIPTION = "지원 현황을 보며 학교별 모집 인원을 확
 const NO_CURRENT_GENERATION_MESSAGE = "현재 기수 정보를 찾지 못했어요."
 const LOADING_MESSAGE = "모집 인원을 불러오고 있어요."
 const LOAD_FAILED_MESSAGE = "모집 인원을 불러오지 못했어요."
-
-function quotaLimitMessage({ partLabel, assignable }: QuotaLimit) {
-  return `현재 ${withTopicParticle(partLabel)} ${formatCount(assignable)}명까지만 배정할 수 있어요.`
-}
 
 const headcountSearchSchema = z.object({
   chapter: z
@@ -170,7 +159,6 @@ function HeadcountEditor({
   const draft = useQuotaDraft(overview)
   const { chapters } = draft
   const [isAutoAssignDialogOpen, setIsAutoAssignDialogOpen] = useState(false)
-  const limitToastIdRef = useRef<string | null>(null)
   const showErrorToast = (error: unknown, fallbackMessage: string) => {
     toast.show({
       message: getServerErrorMessage(error) ?? fallbackMessage,
@@ -232,26 +220,6 @@ function HeadcountEditor({
       resetScroll: false,
     })
 
-  const showLimitToast = (limit: QuotaLimit) => {
-    if (limitToastIdRef.current) toast.close(limitToastIdRef.current)
-    limitToastIdRef.current = toast.show({
-      message: quotaLimitMessage(limit),
-      color: "error",
-      icon: <WarningIcon weight="fill" />,
-    })
-  }
-
-  const changeQuota = (
-    chapterId: string,
-    cell: QuotaCellKey,
-    quota: number,
-  ) => {
-    const chapter = chapters.find((item) => item.chapterId === chapterId)
-    const exceededLimit = chapter && getNewlyExceededLimit(chapter, cell, quota)
-    draft.changeQuota(chapterId, cell, quota)
-    if (exceededLimit) showLimitToast(exceededLimit)
-  }
-
   const applyAutoAssign = () => {
     const chapterId = selectedChapter ? selectedChapter.chapterId : null
     autoAssignQuotas.mutate(chapterId, {
@@ -308,9 +276,8 @@ function HeadcountEditor({
           >
             <ChapterQuotaList
               chapters={view.chapters}
-              isCellInvalid={draft.isCellInvalid}
               isRowEditable={isSchoolEditable}
-              onQuotaChange={changeQuota}
+              onQuotaChange={draft.changeQuota}
             />
           </QuotaSection>
         </div>

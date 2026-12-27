@@ -30,7 +30,6 @@ const QUOTA_PARTS: readonly { track: QuotaTrack; label: string }[] = [
 ]
 
 const SAVED_QUOTA_STATUS: AssignmentStatus = "manual"
-const ASSUME_SCHOOL_HAS_APPLICANTS = true
 const MILLISECOND_FRACTION = /(\.\d{3})\d+/
 
 export function parseInstant(value: string) {
@@ -52,11 +51,18 @@ export function toQuotaByPart(counts: TrackCounts): Record<string, number> {
 }
 
 function toSchoolRow(school: SchoolQuotaResponse): SchoolQuotaRow {
+  const applicantCountByPart = school.applicantCount
+    ? toQuotaByPart(school.applicantCount)
+    : null
+  const isApplicantCountUnknown = applicantCountByPart === null
   return {
     schoolId: school.schoolId,
     schoolName: school.schoolName,
-    hasApplicants: ASSUME_SCHOOL_HAS_APPLICANTS,
+    hasApplicants:
+      isApplicantCountUnknown ||
+      Object.values(applicantCountByPart).some((count) => count > 0),
     quotaByPart: toQuotaByPart(school),
+    applicantCountByPart,
   }
 }
 

@@ -9,6 +9,7 @@ export interface SchoolQuotaRow {
   schoolName: string
   hasApplicants: boolean
   quotaByPart: Readonly<Record<string, number>>
+  applicantCountByPart: Readonly<Record<string, number>> | null
 }
 
 export interface QuotaSummary {

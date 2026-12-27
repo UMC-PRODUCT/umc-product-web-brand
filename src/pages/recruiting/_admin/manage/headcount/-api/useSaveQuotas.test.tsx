@@ -20,6 +20,7 @@ const HA: SchoolQuotaRow = {
   schoolId: "101",
   schoolName: "하국대",
   hasApplicants: true,
+  applicantCountByPart: null,
   quotaByPart: { plan: 0, design: 0, webPe: 0, mobilePe: 0 },
 }
 

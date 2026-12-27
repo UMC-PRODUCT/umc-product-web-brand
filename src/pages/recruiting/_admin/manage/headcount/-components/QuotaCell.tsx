@@ -1,25 +1,20 @@
-import { type ChangeEvent } from "react"
+import { type ChangeEvent, useId } from "react"
 
 import { cn } from "@/utils/cn"
 
-import { HeadcountValue } from "./HeadcountValue"
+import {
+  describeApplicantCount,
+  formatApplicantCount,
+  QuotaRatioValue,
+} from "./HeadcountValue"
 
 const MAX_QUOTA_DIGITS = 4
 const INPUT_WIDTH_PADDING_CH = 0.5
 
-const CELL_TONE = {
-  valid: {
-    number: "text-heading-4-semibold text-teal-500",
-    unit: "text-title-3-medium text-teal-grey-400",
-    editing:
-      "focus-within:bg-teal-50 focus-within:shadow-[inset_0_0_0_1px_var(--color-teal-300)]",
-  },
-  invalid: {
-    number: "text-heading-4-semibold text-red-500",
-    unit: "text-title-3-medium text-red-300",
-    editing: "bg-red-50 shadow-[inset_0_0_0_1px_var(--color-red-300)]",
-  },
-} as const
+const CELL_NUMBER = "text-heading-4-semibold text-teal-500"
+const CELL_UNIT = "text-title-3-medium text-teal-grey-400"
+const CELL_EDITING =
+  "focus-within:bg-teal-50 focus-within:shadow-[inset_0_0_0_1px_var(--color-teal-300)]"
 
 export function parseQuotaInput(raw: string) {
   const digits = raw.replace(/\D/g, "").slice(0, MAX_QUOTA_DIGITS)
@@ -28,54 +23,84 @@ export function parseQuotaInput(raw: string) {
 
 interface QuotaCellProps {
   quota: number
+  applicantCount: number | null
   label: string
-  invalid: boolean
   onQuotaChange?: (quota: number) => void
 }
 
 export function QuotaCell({
   quota,
+  applicantCount,
   label,
-  invalid,
   onQuotaChange,
 }: QuotaCellProps) {
-  const tone = invalid ? CELL_TONE.invalid : CELL_TONE.valid
-
   if (!onQuotaChange) {
     return (
-      <td className={cn("bg-white", invalid && tone.editing)}>
-        <HeadcountValue
-          className="gap-px"
-          count={quota}
-          numberClassName={tone.number}
-          unitClassName={tone.unit}
+      <td className="bg-white">
+        <QuotaRatioValue
+          applicantCount={applicantCount}
+          numberClassName={CELL_NUMBER}
+          quota={quota}
+          unitClassName={CELL_UNIT}
         />
       </td>
     )
   }
 
+  return (
+    <EditableQuotaCell
+      applicantCount={applicantCount}
+      label={label}
+      onQuotaChange={onQuotaChange}
+      quota={quota}
+    />
+  )
+}
+
+interface EditableQuotaCellProps {
+  quota: number
+  applicantCount: number | null
+  label: string
+  onQuotaChange: (quota: number) => void
+}
+
+function EditableQuotaCell({
+  quota,
+  applicantCount,
+  label,
+  onQuotaChange,
+}: EditableQuotaCellProps) {
+  const applicantDescriptionId = useId()
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onQuotaChange(parseQuotaInput(event.target.value))
   }
 
   return (
-    <td className={cn("bg-white", tone.editing)}>
+    <td className={cn("bg-white", CELL_EDITING)}>
       <label className="flex h-full w-full cursor-text items-center justify-center gap-px">
-        <input
-          aria-invalid={invalid || undefined}
-          aria-label={label}
-          className={cn("bg-transparent text-right outline-none", tone.number)}
-          inputMode="numeric"
-          onChange={handleChange}
-          onFocus={(event) => event.currentTarget.select()}
-          style={{
-            width: `${String(quota).length + INPUT_WIDTH_PADDING_CH}ch`,
-          }}
-          type="text"
-          value={String(quota)}
-        />
-        <span aria-hidden="true" className={tone.unit}>
+        <span className={cn("flex items-center", CELL_NUMBER)}>
+          <input
+            aria-describedby={applicantDescriptionId}
+            aria-label={label}
+            className="bg-transparent text-right outline-none"
+            inputMode="numeric"
+            onChange={handleChange}
+            onFocus={(event) => event.currentTarget.select()}
+            style={{
+              width: `${String(quota).length + INPUT_WIDTH_PADDING_CH}ch`,
+            }}
+            type="text"
+            value={String(quota)}
+          />
+          <span aria-hidden="true">
+            {`/${formatApplicantCount(applicantCount)}`}
+          </span>
+        </span>
+        <span aria-hidden="true" className={CELL_UNIT}>
           명
+        </span>
+        <span className="sr-only" id={applicantDescriptionId}>
+          {describeApplicantCount(applicantCount)}
         </span>
       </label>
     </td>

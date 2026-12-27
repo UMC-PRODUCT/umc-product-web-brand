@@ -59,8 +59,7 @@ const SAVED_MESSAGE = "변경한 TO가 저장되었어요."
 const SAVE_FAILED_MESSAGE = "TO를 저장하지 못했어요. 다시 시도해 주세요."
 const AUTO_ASSIGN_STARTED_MESSAGE = "모집 인원 자동 배정이 시작되었어요."
 const AUTO_ASSIGN_DIALOG_TITLE = "자동 배정을 하시겠어요?"
-const PM_LIMIT_MESSAGE = /^현재 PM\S* 10명까지만 배정할 수 있어요\.$/
-const DESIGN_LIMIT_MESSAGE = /^현재 Design\S* 10명까지만 배정할 수 있어요\.$/
+const LIMIT_MESSAGE = /까지만 배정할 수 있어요/
 
 const MY_INFO: MyInfo = {
   id: "1",
@@ -444,29 +443,19 @@ describe("모집 인원 계산 화면 자동 배정", () => {
   )
 })
 
-describe("모집 인원 계산 화면 한도 안내", () => {
-  it("지원자 수를 넘겨 입력하면 한도를 알리고 다른 파트를 또 넘기면 앞의 안내를 닫는다", async () => {
+describe("모집 인원 계산 화면 지원자 수 초과", () => {
+  it("지원자 수를 넘겨 입력해도 안내 없이 저장할 수 있고 불합격을 음수로 보여 준다", async () => {
     givenOverview(makeOverview())
     await renderAt(SEOUL_PATH)
 
     fireEvent.change(await quotaInput("한양대", "PM"), {
       target: { value: "11" },
     })
-    expect(
-      await screen.findByText(PM_LIMIT_MESSAGE, TOAST_MESSAGE),
-    ).toBeInTheDocument()
 
-    fireEvent.change(await quotaInput("한양대", "Design"), {
-      target: { value: "11" },
-    })
-    expect(
-      await screen.findByText(DESIGN_LIMIT_MESSAGE, TOAST_MESSAGE),
-    ).toBeInTheDocument()
-    await waitFor(() =>
-      expect(
-        screen.queryByText(PM_LIMIT_MESSAGE, TOAST_MESSAGE),
-      ).not.toBeInTheDocument(),
-    )
+    const rejectedRow = screen.getByRole("row", { name: /^불합격/ })
+    expect(within(rejectedRow).getByText("-1")).toBeInTheDocument()
+    expect(saveButton()).toBeEnabled()
+    expect(screen.queryByText(LIMIT_MESSAGE)).not.toBeInTheDocument()
   })
 })
 

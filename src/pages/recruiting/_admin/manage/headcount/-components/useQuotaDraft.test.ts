@@ -16,12 +16,14 @@ const OTTER: ChapterQuota = {
       schoolName: "하국대",
       hasApplicants: true,
       quotaByPart: { pm: 5 },
+      applicantCountByPart: null,
     },
     {
       schoolId: "pa",
       schoolName: "파국대",
       hasApplicants: true,
       quotaByPart: { pm: 5 },
+      applicantCountByPart: null,
     },
   ],
 }
@@ -36,12 +38,14 @@ const AXOLOTL: ChapterQuota = {
       schoolName: "카국대",
       hasApplicants: true,
       quotaByPart: { pm: 5 },
+      applicantCountByPart: null,
     },
     {
       schoolId: "ta",
       schoolName: "타국대",
       hasApplicants: true,
       quotaByPart: { pm: 5 },
+      applicantCountByPart: null,
     },
   ],
 }
@@ -102,24 +106,11 @@ describe("useQuotaDraft", () => {
     expect(result.current.canSave).toBe(true)
   })
 
-  it("지원자 수를 넘긴 파트에서 고친 칸만 오류가 되고 저장할 수 없다", () => {
+  it("파트 TO 합이 지원자 수를 넘어도 저장할 수 있다", () => {
     const { result } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 6))
 
-    expect(result.current.isCellInvalid("otter", HA_PM)).toBe(true)
-    expect(result.current.isCellInvalid("otter", PA_PM)).toBe(false)
-    expect(result.current.isCellInvalid("axolotl", KA_PM)).toBe(false)
-    expect(result.current.canSave).toBe(false)
-  })
-
-  it("다른 칸을 줄여 초과가 풀리면 오류도 풀린다", () => {
-    const { result } = renderDraft()
-
-    act(() => result.current.changeQuota("otter", HA_PM, 6))
-    act(() => result.current.changeQuota("otter", PA_PM, 4))
-
-    expect(result.current.isCellInvalid("otter", HA_PM)).toBe(false)
     expect(result.current.canSave).toBe(true)
   })
 
@@ -144,18 +135,16 @@ describe("useQuotaDraft", () => {
     expect(result.current.canSave).toBe(true)
   })
 
-  it("저장하면 고친 칸 기록을 지워 저장 뒤에 고친 칸만 오류로 표시한다", () => {
+  it("저장하면 저장 버튼이 꺼지고 다시 고치면 켜진다", () => {
     const { result } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 6))
-    act(() => result.current.changeQuota("otter", PA_PM, 4))
     act(() => result.current.markSaved(result.current.chapters))
     expect(result.current.canSave).toBe(false)
 
-    act(() => result.current.changeQuota("otter", PA_PM, 5))
+    act(() => result.current.changeQuota("otter", PA_PM, 4))
 
-    expect(result.current.isCellInvalid("otter", PA_PM)).toBe(true)
-    expect(result.current.isCellInvalid("otter", HA_PM)).toBe(false)
+    expect(result.current.canSave).toBe(true)
   })
 })
 
@@ -361,7 +350,7 @@ describe("useQuotaDraft 저장 요청 중에 고친 값", () => {
     expect(result.current.canSave).toBe(true)
   })
 
-  it("저장 요청 중에 고친 칸은 저장 뒤에도 오류 표시 대상으로 남는다", () => {
+  it("저장 요청 중에 고친 칸은 저장 뒤에도 저장할 변경으로 남는다", () => {
     const { result } = renderDraft()
 
     act(() => result.current.changeQuota("otter", HA_PM, 4))
@@ -369,6 +358,6 @@ describe("useQuotaDraft 저장 요청 중에 고친 값", () => {
     act(() => result.current.changeQuota("otter", PA_PM, 7))
     act(() => result.current.markSaved(savedChapters))
 
-    expect(result.current.isCellInvalid("otter", PA_PM)).toBe(true)
+    expect(result.current.canSave).toBe(true)
   })
 })
