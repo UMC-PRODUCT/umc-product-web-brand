@@ -16,7 +16,8 @@ export const RESULT_TAG: Record<
 }
 
 interface ApplicationResultInfoProps {
-  submittedAt: string
+  // 제출 시각이 없는 옛 지원서는 시각을 숨긴다
+  submittedAt: string | null
   result: ApplicationResult
 }
 
@@ -25,17 +26,19 @@ export function ApplicationResultInfo({
   submittedAt,
   result,
 }: ApplicationResultInfoProps) {
-  const { date, time } = formatTimestamp(submittedAt)
+  const submitted = submittedAt === null ? null : formatTimestamp(submittedAt)
   const tag = RESULT_TAG[result]
 
   return (
     <div className="flex shrink-0 items-center gap-(--umc-spacing-gap-12)">
-      <time
-        className="flex gap-(--umc-spacing-gap-4) text-body-2-medium text-neutral-medium-600"
-        dateTime={submittedAt}
-      >
-        <span>{date}</span> <span>{time}</span>
-      </time>
+      {submittedAt && submitted && (
+        <time
+          className="flex gap-(--umc-spacing-gap-4) text-body-2-medium text-neutral-medium-600"
+          dateTime={submittedAt}
+        >
+          <span>{submitted.date}</span> <span>{submitted.time}</span>
+        </time>
+      )}
       <StatusTag color={tag.color}>{tag.label}</StatusTag>
     </div>
   )

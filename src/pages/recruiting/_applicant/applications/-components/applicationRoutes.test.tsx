@@ -99,6 +99,7 @@ function makeApplication(
     applicationId: "a-1",
     submittedAt: "2026-07-04T02:48:00+09:00",
     result: "passed",
+    noticeStatus: "closed",
     part: "design",
     interview: null,
     notice: {

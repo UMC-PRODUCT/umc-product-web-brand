@@ -49,6 +49,13 @@ export const ENDPOINTS = {
     // 지원 가능 여부 확인 (?noticeId=)
     eligibility: "/recruiting/applications/eligibility",
   },
+  myApplication: {
+    list: "/recruiting/applications",
+    detail: (applicationId: string) =>
+      `/recruiting/applications/${applicationId}`,
+    answers: (applicationId: string) =>
+      `/recruiting/applications/${applicationId}/answers`,
+  },
   curriculum: {
     part: partCurriculumsPath,
     publish: (gisuId: string, partId: string) =>
