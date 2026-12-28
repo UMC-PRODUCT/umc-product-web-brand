@@ -415,6 +415,27 @@ describe("모집 문항 설정 모집 문항", () => {
     },
   )
 
+  it("문항을 불러오지 못해도 기본 정보 탭으로 돌아간다", async () => {
+    vi.spyOn(questionTemplateApi, "get").mockRejectedValueOnce(new Error())
+    await renderPage()
+    for (const [name, value] of FILLED_INPUTS) typeInto(name, value)
+    click("다음")
+    await screen.findByText("모집 문항을 불러오지 못했어요.")
+
+    click("기본 정보")
+
+    expect(input("서류 모집 시작 날짜")).toHaveValue("2026-10-14")
+  })
+
+  it("빈 문항이 있어도 기본 정보 탭으로 돌아간다", async () => {
+    await openQuestionStep()
+    click("기본 정보 질문 추가")
+
+    click("기본 정보")
+
+    expect(input("서류 모집 시작 날짜")).toHaveValue("2026-10-14")
+  })
+
   it("이전으로 돌아갔다 와도 고친 내용이 남는다", async () => {
     await openQuestionStep()
     typeInto("기본 정보 01번 질문 제목", "성함")

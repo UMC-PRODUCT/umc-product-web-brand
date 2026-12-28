@@ -192,8 +192,13 @@ function QuestionSteps({
 
   const moveTo = (step: number) => {
     if (step === currentStep) return
+    const isGoingBack = step < currentStep
+    if (isGoingBack) {
+      onStepChange(step)
+      return
+    }
     const needsBasicInfo = currentStep === BASIC_INFO_STEP
-    const needsQuestions = currentStep === QUESTION_STEP || step > QUESTION_STEP
+    const needsQuestions = step > QUESTION_STEP
     if (needsBasicInfo && !completeBasicInfo()) return
     if (needsQuestions && !completeQuestions()) return
     onStepChange(step)
