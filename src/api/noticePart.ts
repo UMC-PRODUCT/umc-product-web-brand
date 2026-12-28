@@ -9,6 +9,19 @@ export const NOTICE_PART_TO_TRACK: Record<NoticePart, ChallengerTrack> = {
   "mobile-pe": "MOBILE_PRODUCT_ENGINEER",
 }
 
+// 화면에 없는 파트(Infra+ 등)는 null이다
+export function toNoticePart(track: ChallengerTrack): NoticePart | null {
+  const parts = Object.keys(NOTICE_PART_TO_TRACK) as NoticePart[]
+  return parts.find((part) => NOTICE_PART_TO_TRACK[part] === track) ?? null
+}
+
+// 서버 recruitableTracks를 화면의 parts로 바꾼다. 화면에 없는 파트는 뺀다
+export function toNoticeParts(
+  tracks: readonly ChallengerTrack[],
+): NoticePart[] {
+  return tracks.map(toNoticePart).filter((part) => part !== null)
+}
+
 const TRACK_ORDER = Object.values(NOTICE_PART_TO_TRACK)
 
 // 공고가 모집한 파트를 지원서 순서의 ChallengerTrack 목록으로 바꾼다. 지원한 파트는 목록에 없어도 포함한다

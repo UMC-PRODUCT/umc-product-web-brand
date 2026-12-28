@@ -63,19 +63,12 @@ export function NoticeDetailCard({
       </header>
 
       <div className="flex flex-col gap-(--umc-spacing-gap-40)">
-        {/* Figma 2188:285886 본문: 불릿 항목 사이 빈 줄 하나(16px × 145% = 23px), 제목 Body/1-Semibold + 본문 Body/1-Regular */}
-        <ul className="flex list-disc flex-col gap-[23px] pl-[24px] text-neutral-medium-600">
-          {notice.sections.map((section) => (
-            <li key={section.title}>
-              <p className="text-body-1-semibold">{section.title}</p>
-              {section.lines.map((line) => (
-                <p className="text-body-1-regular" key={line}>
-                  {line}
-                </p>
-              ))}
-            </li>
-          ))}
-        </ul>
+        {/* Figma 2188:285886 본문은 소제목과 내용이 나뉘지만 서버는 문자열 하나로 준다. 형식이 정해질 때까지 줄바꿈만 살린다 */}
+        {notice.announcement && (
+          <p className="whitespace-pre-wrap break-words text-body-1-regular text-neutral-medium-600">
+            {notice.announcement}
+          </p>
+        )}
 
         <NoticeSchedule notice={notice} />
       </div>

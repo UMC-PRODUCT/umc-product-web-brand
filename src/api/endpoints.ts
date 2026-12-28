@@ -33,6 +33,13 @@ export const ENDPOINTS = {
     previews: (gisuId: string) =>
       `/recruiting/admin/gisus/${gisuId}/quota-previews`,
   },
+  notice: {
+    // 비로그인 전체 학교 공고 목록 (?status=OPEN|CLOSED&page=, 페이지는 1부터)
+    public: "/recruiting/notices/public",
+    open: "/recruiting/notices/open",
+    closed: "/recruiting/notices/closed",
+    detail: (noticeId: string) => `/recruiting/notices/${noticeId}`,
+  },
   application: {
     // 지원서 양식 조회 (RecruitingApplicationFormV2Response)
     form: (noticeId: string) =>

@@ -248,7 +248,7 @@ export function ApplicationForm({
                 : undefined
             }
             schoolLogoUrl={notice.schoolLogoImageUrl ?? undefined}
-            schoolName={notice.schoolName}
+            schoolName={notice.schoolName ?? undefined}
             title={notice.title}
           />
         }

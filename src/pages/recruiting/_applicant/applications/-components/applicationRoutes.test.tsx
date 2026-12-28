@@ -104,10 +104,11 @@ function makeApplication(
     notice: {
       noticeId: "n-1",
       title: TITLE,
+      schoolName: "한양대학교 ERICA",
       schoolLogoImageUrl: null,
       parts: ["pm", "design"],
       createdAt: "2026-07-01T09:00:00+09:00",
-      sections: [{ title: "지원 방법", lines: ["지원하면 됩니다."] }],
+      announcement: "지원하면 됩니다.",
       documentStartAt: "2020-07-01T09:00:00+09:00",
       documentEndAt: "2020-07-05T23:59:00+09:00",
       documentResultPublishedAt: "2020-07-07T14:00:00+09:00",
