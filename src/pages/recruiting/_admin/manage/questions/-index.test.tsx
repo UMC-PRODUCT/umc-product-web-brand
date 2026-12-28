@@ -372,6 +372,20 @@ describe("모집 문항 설정 모집 문항", () => {
     expect(await screen.findByText(PENDING_STEP)).toBeInTheDocument()
   })
 
+  it("기본 정보로 돌아가 모집 공고를 눌러도 빈 문항이 있으면 그 칸으로 보낸다", async () => {
+    await openQuestionStep()
+    click("기본 정보 질문 추가")
+    click("이전")
+
+    click("모집 공고")
+
+    expect(
+      await screen.findByText(INCOMPLETE_TOAST, TOAST_MESSAGE),
+    ).toBeInTheDocument()
+    expect(input("기본 정보 10번 질문 제목")).toHaveFocus()
+    expect(screen.queryByText(PENDING_STEP)).not.toBeInTheDocument()
+  })
+
   it("이전으로 돌아갔다 와도 고친 내용이 남는다", async () => {
     await openQuestionStep()
     typeInto("기본 정보 01번 질문 제목", "성함")

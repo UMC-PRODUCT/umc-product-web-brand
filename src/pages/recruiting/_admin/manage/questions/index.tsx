@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { WarningIcon } from "@umc-product/icons"
 import { Button, StepNavigation, useToast } from "@umc-product/react"
 import { useState } from "react"
+import { flushSync } from "react-dom"
 
 import { getServerErrorMessage } from "@/api/errors"
 import {
@@ -178,19 +179,18 @@ function QuestionSteps({
     const incompleteQuestionId = questionForm.findIncompleteQuestionId()
     if (incompleteQuestionId === null) return true
     showErrorToast(INCOMPLETE_QUESTION_MESSAGE)
+    flushSync(() => onStepChange(QUESTION_STEP))
     focusEmptyField(incompleteQuestionId)
     return false
   }
 
-  const completeCurrentStep = (): boolean => {
-    if (currentStep === BASIC_INFO_STEP) return completeBasicInfo()
-    if (currentStep === QUESTION_STEP) return completeQuestions()
-    return true
-  }
-
   const moveTo = (step: number) => {
     if (step === currentStep) return
-    if (completeCurrentStep()) onStepChange(step)
+    const needsBasicInfo = currentStep === BASIC_INFO_STEP
+    const needsQuestions = currentStep === QUESTION_STEP || step > QUESTION_STEP
+    if (needsBasicInfo && !completeBasicInfo()) return
+    if (needsQuestions && !completeQuestions()) return
+    onStepChange(step)
   }
 
   const renderQuestionStep = () => {
