@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
 import {
   createMemoryHistory,
   createRouter,
@@ -17,7 +22,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import {
   getApplicationForm,
-  submitApplication,
+  submitApplicationPreview,
   uploadPortfolioFile,
 } from "@/api/application.api"
 import { createMockApplyForm } from "@/api/application.mock"
@@ -50,14 +55,14 @@ import {
 vi.mock("@/api/application.api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/application.api")>()),
   getApplicationForm: vi.fn(),
-  submitApplication: vi.fn(),
+  submitApplicationPreview: vi.fn(),
   uploadPortfolioFile: vi.fn(),
 }))
 
 vi.mock("@/api/notice.api", () => ({
   NoticeNotFoundError: class extends Error {},
-  getOpenNotice: vi.fn().mockResolvedValue(null),
-  getClosedNotices: vi.fn().mockResolvedValue([]),
+  getOpenNotice: vi.fn().mockResolvedValue({ generation: 11, notice: null }),
+  getClosedNotices: vi.fn().mockResolvedValue({ generation: 11, notices: [] }),
   getApplyStatus: vi.fn(),
   getNotice: vi.fn(),
 }))
@@ -83,7 +88,7 @@ const mockedGetApplyStatus = vi.mocked(getApplyStatus)
 const mockedGetNotice = vi.mocked(getNotice)
 const mockedGetApplicationForm = vi.mocked(getApplicationForm)
 const mockedUploadPortfolioFile = vi.mocked(uploadPortfolioFile)
-const mockedSubmitApplication = vi.mocked(submitApplication)
+const mockedSubmitApplication = vi.mocked(submitApplicationPreview)
 const mockedHasStoredSsoToken = vi.mocked(hasStoredSsoTokenSafely)
 
 const NOTICE = MOCK_OPEN_NOTICE
@@ -175,6 +180,31 @@ describe("지원하기 화면 진입", () => {
     expect(
       await screen.findByText("모집 공고를 찾을 수 없어요."),
     ).toBeInTheDocument()
+  })
+})
+
+describe("작성 중 다시 조회", () => {
+  it("창을 오가거나 네트워크가 다시 붙어도 조회하지 않아 작성한 내용이 남는다", async () => {
+    setUp()
+    await renderAt(APPLY_PATH)
+    fireEvent.click(await screen.findByRole("radio", { name: "Design" }))
+    // 다시 조회하면 마감과 오류로 화면이 바뀌는 상황을 만든다
+    mockedGetApplyStatus.mockResolvedValue("closed")
+    mockedGetNotice.mockRejectedValue(new Error("fail"))
+    mockedGetApplicationForm.mockRejectedValue(new Error("fail"))
+
+    await act(async () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+      onlineManager.setOnline(false)
+      onlineManager.setOnline(true)
+    })
+
+    expect(mockedGetApplyStatus).toHaveBeenCalledTimes(1)
+    expect(mockedGetNotice).toHaveBeenCalledTimes(1)
+    expect(mockedGetApplicationForm).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("radio", { name: "Design" })).toBeChecked()
+    focusManager.setFocused(undefined)
   })
 })
 
@@ -447,7 +477,11 @@ describe("지원서 제출", () => {
 
   it("확인 모달에서 제출하면 고른 파트의 답만 보내고 완료 화면으로 간다", async () => {
     setUp()
-    mockedSubmitApplication.mockResolvedValue({ applicationId: "a1" })
+    mockedSubmitApplication.mockResolvedValue({
+      applicationId: "a1",
+      applicationState: "SUBMITTED",
+      appliedTrack: "DESIGN",
+    })
     const router = await renderAt(APPLY_PATH)
     await fillRequired()
 

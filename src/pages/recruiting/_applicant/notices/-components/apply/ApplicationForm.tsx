@@ -4,7 +4,10 @@ import { WarningIcon, WarningTriangleIcon } from "@umc-product/icons"
 import { Button, Dialog, useToast } from "@umc-product/react"
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 
-import { submitApplication, uploadPortfolioFile } from "@/api/application.api"
+import {
+  submitApplicationPreview,
+  uploadPortfolioFile,
+} from "@/api/application.api"
 import { type ApplyFormResponse } from "@/api/application.types"
 import { type ChallengerTrack } from "@/api/applicationForm.types"
 import { type NoticeDetail } from "@/api/notice.types"
@@ -156,7 +159,8 @@ export function ApplicationForm({
   })
 
   const submitMutation = useMutation({
-    mutationFn: submitApplication,
+    // 실제로 제출하지 않는다. submitApplication으로 바꾸기 전에는 운영에 배포하지 않는다
+    mutationFn: submitApplicationPreview,
     onSuccess: (_response, request) => {
       isSubmittedRef.current = true
       onSubmitted(request.firstChoice)

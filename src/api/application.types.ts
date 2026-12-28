@@ -54,12 +54,31 @@ export interface SubmitApplicationRequest {
   noticeId: string
   firstChoice: ChallengerTrack
   answers: ApplicationAnswerRequest[]
+  // 제출 버튼을 누른 시각. 응답의 serverTime에 그 뒤 지난 시간을 더한 값이다. 서버는 기록만 하고 마감 판정에는 쓰지 않는다
+  clientRequestedAt?: string
 }
 
-// 응답 본문이 확정되지 않아 지원서 id만 둔다
+// 제출한 지원서 (RecruitingApplicationSubmittedV2Response)
 export interface SubmitApplicationResponse {
   applicationId: string
+  applicationState: "SUBMITTED"
+  appliedTrack: ChallengerTrack
 }
+
+// 제출하지 못한 이유
+// already-applied: 이 공고나 같은 기수의 다른 공고에 이미 지원함
+// closed: 모집이 마감됨
+// processing: 앞서 보낸 제출을 처리하는 중
+// busy: 운영진 작업과 겹침. 잠시 뒤 다시 제출할 수 있다
+// unknown: 응답을 받지 못해 제출됐는지 알 수 없음. 다시 보내지 말고 몇 초 뒤 내 지원서 목록에서 확인한다
+// rejected: 그 밖의 거절(필수 문항 누락 등). message는 서버 문장
+export type SubmitFailure =
+  | "already-applied"
+  | "closed"
+  | "processing"
+  | "busy"
+  | "unknown"
+  | "rejected"
 
 // 업로드한 파일. 포트폴리오·파일 문항의 `fileIds`로 보낸다
 export interface UploadedApplicationFile {
