@@ -114,7 +114,7 @@ function SortableItem({ id, children }: SortableItemProps) {
     <li
       className={cn("relative", isDragging && "z-10")}
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       {children({ ...attributes, ...listeners, ref: setActivatorNodeRef })}
     </li>
