@@ -35,6 +35,7 @@ const LOADING_MESSAGE = "공식 리크루팅 기간을 불러오고 있어요."
 const LOAD_FAILED_MESSAGE = "공식 리크루팅 기간을 불러오지 못했어요."
 const TEMPLATE_LOADING_MESSAGE = "모집 문항을 불러오고 있어요."
 const TEMPLATE_LOAD_FAILED_MESSAGE = "모집 문항을 불러오지 못했어요."
+const TEMPLATE_NOT_READY_MESSAGE = "모집 문항을 불러온 뒤에 넘어갈 수 있어요."
 const INCOMPLETE_QUESTION_MESSAGE = "사용 중인 섹션의 항목을 모두 적어주세요."
 const STEP_PENDING_MESSAGE = "이 단계는 다음 작업에서 준비할게요."
 
@@ -176,6 +177,11 @@ function QuestionSteps({
   }
 
   const completeQuestions = (): boolean => {
+    if (!template.data) {
+      showErrorToast(TEMPLATE_NOT_READY_MESSAGE)
+      onStepChange(QUESTION_STEP)
+      return false
+    }
     const incompleteQuestionId = questionForm.findIncompleteQuestionId()
     if (incompleteQuestionId === null) return true
     showErrorToast(INCOMPLETE_QUESTION_MESSAGE)

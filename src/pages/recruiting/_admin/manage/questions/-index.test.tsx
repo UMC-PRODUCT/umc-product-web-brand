@@ -307,6 +307,7 @@ function click(name: string) {
 }
 
 const INCOMPLETE_TOAST = "사용 중인 섹션의 항목을 모두 적어주세요."
+const TEMPLATE_NOT_READY_TOAST = "모집 문항을 불러온 뒤에 넘어갈 수 있어요."
 const PENDING_STEP = "이 단계는 다음 작업에서 준비할게요."
 
 describe("모집 문항 설정 모집 문항", () => {
@@ -385,6 +386,34 @@ describe("모집 문항 설정 모집 문항", () => {
     expect(input("기본 정보 10번 질문 제목")).toHaveFocus()
     expect(screen.queryByText(PENDING_STEP)).not.toBeInTheDocument()
   })
+
+  it.each([
+    {
+      state: "불러오는 중이면",
+      loadTemplate: () => new Promise<never>(() => {}),
+      stepMessage: "모집 문항을 불러오고 있어요.",
+    },
+    {
+      state: "불러오지 못했으면",
+      loadTemplate: () => Promise.reject(new Error()),
+      stepMessage: "모집 문항을 불러오지 못했어요.",
+    },
+  ])(
+    "문항을 $state 모집 공고 대신 모집 문항 단계를 연다",
+    async ({ loadTemplate, stepMessage }) => {
+      vi.spyOn(questionTemplateApi, "get").mockImplementationOnce(loadTemplate)
+      await renderPage()
+      for (const [name, value] of FILLED_INPUTS) typeInto(name, value)
+
+      click("모집 공고")
+
+      expect(
+        await screen.findByText(TEMPLATE_NOT_READY_TOAST, TOAST_MESSAGE),
+      ).toBeInTheDocument()
+      expect(screen.getByText(stepMessage)).toBeInTheDocument()
+      expect(screen.queryByText(PENDING_STEP)).not.toBeInTheDocument()
+    },
+  )
 
   it("이전으로 돌아갔다 와도 고친 내용이 남는다", async () => {
     await openQuestionStep()
