@@ -17,7 +17,7 @@ const PARTS = [
 const GA_ROW: SchoolQuotaRow = {
   schoolId: "ga",
   schoolName: "가국대",
-  hasApplicants: true,
+  isAssignable: true,
   quotaByPart: { pm: 4, design: 30 },
   applicantCountByPart: { pm: 3, design: 20 },
 }
@@ -27,7 +27,7 @@ const ROWS: SchoolQuotaRow[] = [
   {
     schoolId: "na",
     schoolName: "나국대",
-    hasApplicants: false,
+    isAssignable: false,
     quotaByPart: {},
     applicantCountByPart: { pm: 0, design: 0 },
   },
@@ -90,12 +90,31 @@ describe("QuotaTable", () => {
     expect(within(rejectedRow).getByText("-2")).toBeInTheDocument()
   })
 
-  it("지원자가 없는 학교는 셀 대신 안내 문구를 보여 준다", () => {
+  it("지원자와 TO가 모두 없는 학교는 셀 대신 안내 문구를 보여 준다", () => {
     renderTable({ isRowEditable: () => true, onQuotaChange: vi.fn() })
 
     const row = screen.getByRole("row", { name: /^나국대/ })
     expect(within(row).getByText(NO_APPLICANTS_MESSAGE)).toBeInTheDocument()
     expect(within(row).queryByRole("textbox")).not.toBeInTheDocument()
+  })
+
+  it("지원자가 없어도 저장된 TO가 있던 학교는 0명으로 고친 뒤에도 입력칸을 남긴다", () => {
+    renderTable({
+      rows: [
+        {
+          ...GA_ROW,
+          quotaByPart: { pm: 0, design: 0 },
+          applicantCountByPart: { pm: 0, design: 0 },
+        },
+      ],
+      isRowEditable: () => true,
+      onQuotaChange: vi.fn(),
+    })
+
+    expect(
+      screen.getByRole("textbox", { name: "가국대 PM 모집 인원" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(NO_APPLICANTS_MESSAGE)).not.toBeInTheDocument()
   })
 
   it("편집할 수 없는 행에는 입력칸이 없다", () => {

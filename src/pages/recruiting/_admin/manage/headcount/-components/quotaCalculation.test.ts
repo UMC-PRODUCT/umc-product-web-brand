@@ -17,7 +17,7 @@ const PARTS = [
 const GA: SchoolQuotaRow = {
   schoolId: "ga",
   schoolName: "가국대",
-  hasApplicants: true,
+  isAssignable: true,
   quotaByPart: { pm: 4, web: 12 },
   applicantCountByPart: { pm: 6, web: 20 },
 }
@@ -25,7 +25,7 @@ const GA: SchoolQuotaRow = {
 const NA: SchoolQuotaRow = {
   schoolId: "na",
   schoolName: "나국대",
-  hasApplicants: true,
+  isAssignable: true,
   quotaByPart: { pm: 3, web: 10 },
   applicantCountByPart: null,
 }
@@ -33,7 +33,7 @@ const NA: SchoolQuotaRow = {
 const DA_WITHOUT_APPLICANTS: SchoolQuotaRow = {
   schoolId: "da",
   schoolName: "다국대",
-  hasApplicants: false,
+  isAssignable: true,
   quotaByPart: { pm: 5 },
   applicantCountByPart: { pm: 0, web: 0 },
 }
@@ -54,8 +54,8 @@ describe("sumSchoolQuota", () => {
     expect(sumSchoolQuota(GA, PARTS)).toBe(16)
   })
 
-  it("지원자가 없는 학교는 0명이다", () => {
-    expect(sumSchoolQuota(DA_WITHOUT_APPLICANTS, PARTS)).toBe(0)
+  it("지원자가 없어도 저장된 TO를 더한다", () => {
+    expect(sumSchoolQuota(DA_WITHOUT_APPLICANTS, PARTS)).toBe(5)
   })
 
   it("칸 값이 없는 파트는 0명으로 센다", () => {
@@ -76,8 +76,8 @@ describe("sumSchoolApplicants", () => {
 describe("summarizeQuota", () => {
   it("지부 합격 TO는 파트별 학교 TO 합, 불합격은 지원자 수에서 지부 합격 TO를 뺀 값이다", () => {
     expect(summarizeQuota(PARTS, ROWS)).toEqual({
-      passQuota: { quotaByPart: { pm: 7, web: 22 }, total: 29 },
-      rejected: { quotaByPart: { pm: 3, web: 8 }, total: 11 },
+      passQuota: { quotaByPart: { pm: 12, web: 22 }, total: 34 },
+      rejected: { quotaByPart: { pm: -2, web: 8 }, total: 6 },
     })
   })
 

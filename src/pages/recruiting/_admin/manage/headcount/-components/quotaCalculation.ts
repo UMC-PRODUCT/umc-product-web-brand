@@ -12,7 +12,7 @@ export interface ChapterQuotaSummary {
 }
 
 function quotaOf(row: SchoolQuotaRow, partId: string) {
-  return row.hasApplicants ? (row.quotaByPart[partId] ?? 0) : 0
+  return row.quotaByPart[partId] ?? 0
 }
 
 function sumPartQuota(rows: readonly SchoolQuotaRow[], partId: string) {

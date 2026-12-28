@@ -50,18 +50,22 @@ export function toQuotaByPart(counts: TrackCounts): Record<string, number> {
   )
 }
 
+function hasAnyCount(countByPart: Readonly<Record<string, number>>) {
+  return Object.values(countByPart).some((count) => count > 0)
+}
+
 function toSchoolRow(school: SchoolQuotaResponse): SchoolQuotaRow {
   const applicantCountByPart = school.applicantCount
     ? toQuotaByPart(school.applicantCount)
     : null
-  const isApplicantCountUnknown = applicantCountByPart === null
+  const quotaByPart = toQuotaByPart(school)
+  const mayHaveApplicants =
+    applicantCountByPart === null || hasAnyCount(applicantCountByPart)
   return {
     schoolId: school.schoolId,
     schoolName: school.schoolName,
-    hasApplicants:
-      isApplicantCountUnknown ||
-      Object.values(applicantCountByPart).some((count) => count > 0),
-    quotaByPart: toQuotaByPart(school),
+    isAssignable: mayHaveApplicants || hasAnyCount(quotaByPart),
+    quotaByPart,
     applicantCountByPart,
   }
 }

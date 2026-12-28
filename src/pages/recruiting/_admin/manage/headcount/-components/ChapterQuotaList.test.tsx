@@ -11,7 +11,7 @@ const PARTS = [{ partId: "pm", label: "PM", applicantCount: 5 }]
 const HA_ROW: SchoolQuotaRow = {
   schoolId: "ha",
   schoolName: "하국대",
-  hasApplicants: true,
+  isAssignable: true,
   quotaByPart: { pm: 4 },
   applicantCountByPart: { pm: 5 },
 }

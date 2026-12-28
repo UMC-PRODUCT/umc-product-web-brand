@@ -192,7 +192,7 @@ function SchoolRow({ row, parts, editable, onQuotaChange }: SchoolRowProps) {
       >
         {row.schoolName}
       </th>
-      {row.hasApplicants ? (
+      {row.isAssignable ? (
         parts.map((part) => {
           const cell = { schoolId: row.schoolId, partId: part.partId }
           return (

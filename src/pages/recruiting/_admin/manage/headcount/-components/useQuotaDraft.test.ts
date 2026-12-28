@@ -14,14 +14,14 @@ const OTTER: ChapterQuota = {
     {
       schoolId: "ha",
       schoolName: "하국대",
-      hasApplicants: true,
+      isAssignable: true,
       quotaByPart: { pm: 5 },
       applicantCountByPart: null,
     },
     {
       schoolId: "pa",
       schoolName: "파국대",
-      hasApplicants: true,
+      isAssignable: true,
       quotaByPart: { pm: 5 },
       applicantCountByPart: null,
     },
@@ -36,14 +36,14 @@ const AXOLOTL: ChapterQuota = {
     {
       schoolId: "ka",
       schoolName: "카국대",
-      hasApplicants: true,
+      isAssignable: true,
       quotaByPart: { pm: 5 },
       applicantCountByPart: null,
     },
     {
       schoolId: "ta",
       schoolName: "타국대",
-      hasApplicants: true,
+      isAssignable: true,
       quotaByPart: { pm: 5 },
       applicantCountByPart: null,
     },
