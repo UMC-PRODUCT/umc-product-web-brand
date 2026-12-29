@@ -85,6 +85,8 @@ function toSubmitFailure(error: unknown): SubmitFailure {
 }
 
 // 지원서를 실제로 제출한다. 한 기수에 한 번뿐이고 취소할 수 없으므로 실패해도 자동으로 다시 보내지 않는다.
+// 401만 예외로, 공통 클라이언트가 토큰을 갱신한 뒤 한 번 더 보낸다. 서버가 저장하기 전 인증 단계에서
+// 거절한 요청이라 중복으로 제출되지 않는다.
 // 아직 화면에 연결하지 않았다(submitApplicationPreview 참고)
 export async function submitApplication(
   request: SubmitApplicationRequest,
