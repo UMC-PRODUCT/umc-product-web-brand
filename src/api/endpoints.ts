@@ -33,6 +33,13 @@ export const ENDPOINTS = {
     previews: (gisuId: string) =>
       `/recruiting/admin/gisus/${gisuId}/quota-previews`,
   },
+  notice: {
+    // 비로그인 전체 학교 공고 목록 (?status=OPEN|CLOSED&page=, 페이지는 1부터)
+    public: "/recruiting/notices/public",
+    open: "/recruiting/notices/open",
+    closed: "/recruiting/notices/closed",
+    detail: (noticeId: string) => `/recruiting/notices/${noticeId}`,
+  },
   application: {
     // 지원서 양식 조회 (RecruitingApplicationFormV2Response)
     form: (noticeId: string) =>
@@ -41,6 +48,13 @@ export const ENDPOINTS = {
     submit: "/recruiting/applications",
     // 지원 가능 여부 확인 (?noticeId=)
     eligibility: "/recruiting/applications/eligibility",
+  },
+  myApplication: {
+    list: "/recruiting/applications",
+    detail: (applicationId: string) =>
+      `/recruiting/applications/${applicationId}`,
+    answers: (applicationId: string) =>
+      `/recruiting/applications/${applicationId}/answers`,
   },
   curriculum: {
     part: partCurriculumsPath,

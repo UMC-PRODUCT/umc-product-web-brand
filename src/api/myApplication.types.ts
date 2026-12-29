@@ -5,13 +5,17 @@ import {
   type RecruitingApplicationFormV2TrackSection,
 } from "./applicationForm.types"
 import {
+  type NoticeCardResponse,
   type NoticeDetail,
+  type NoticeDetailResponse,
   type NoticePart,
+  type NoticeStatus,
+  type NoticeStatusResponse,
   type NoticeSummary,
 } from "./notice.types"
 
 // 지원자 본인의 지원 내역 타입. 런타임 코드를 두지 않는다.
-// 서버 조회 API의 응답 모양을 확인하지 못해 화면에 필요한 값만 정했다. API를 연결할 때 필드 이름을 맞춘다
+// 화면 값이 앞에, 서버 응답 모양이 뒤에 있다
 
 // pending: 발표 전, document-passed: 서류 합격, passed: 최종 합격, failed: 불합격
 export type ApplicationResult =
@@ -32,18 +36,47 @@ export interface InterviewGuide {
 
 export interface MyApplicationSummary {
   applicationId: string
-  // 시안의 결과 옆 시각. 발표 전에도 값이 있어 제출한 시각으로 본다
-  submittedAt: string
+  // 제출 시각이 없는 옛 지원서만 null
+  submittedAt: string | null
   result: ApplicationResult
+  // 서버가 판단한 모집 상태. 운영진이 일찍 닫은 공고도 closed다
+  noticeStatus: NoticeStatus
   notice: NoticeSummary
-  // 면접 일정이 정해지지 않았으면 null
+  // 면접 일정이 정해지지 않았으면 null. v2 조회 API가 없어 서버에서 받은 지원서는 항상 null이다
   interview: InterviewGuide | null
 }
 
 export interface MyApplicationDetail extends MyApplicationSummary {
-  // 지원한 파트
-  part: NoticePart
+  // 지원한 파트. 화면에 없는 파트(Infra+ 등)는 null
+  part: NoticePart | null
   notice: NoticeDetail
+}
+
+// 서버 RecruitingApplicantResult. 값이 늘어날 수 있고, 모르는 값은 발표 전으로 본다
+export type ApplicationResultResponse =
+  | "PENDING"
+  | "DOCUMENT_PASSED"
+  | "ACCEPTED"
+  | "REJECTED"
+
+// 내 지원서 카드 (RecruitingMyApplicationsV2Response.Application)
+export interface MyApplicationCardResponse {
+  applicationId: string
+  submittedAt: string | null
+  result: ApplicationResultResponse
+  noticeStatus: NoticeStatusResponse
+  notice: NoticeCardResponse
+}
+
+export interface MyApplicationsResponse {
+  applications: MyApplicationCardResponse[]
+}
+
+// 지원한 공고 상세 (RecruitingAppliedNoticeV2Response)
+export interface AppliedNoticeResponse
+  extends Omit<MyApplicationCardResponse, "notice"> {
+  appliedTrack: ChallengerTrack
+  notice: NoticeDetailResponse
 }
 
 // 제출한 답변 조회 응답 타입. 서버 GET /api/v2/recruiting/applications/{applicationId}/answers

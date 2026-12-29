@@ -303,7 +303,7 @@ API 함수는 `result`만 꺼내서 돌려줍니다. 화면은 `success`, `code`
 | `getErrorStatus(error)` | HTTP 상태 코드. 응답이 없으면 `undefined` |
 | `getServerErrorCode(error)` | 서버 `code`. 없으면 `undefined` |
 | `getServerErrorMessage(error)` | 서버 `message`. 비어 있으면 `undefined` |
-| `isRetryableError(error)` | 다시 시도할 만한 오류인지. 401·403이면 `false` |
+| `isRetryableError(error)` | 다시 시도할 만한 오류인지. 4xx면 `false` |
 
 - 토큰 갱신에 실패하면 axios 오류가 아니라 패키지의 `ApiError`(401)가 올라옵니다. 위 함수는 두 오류를 모두 읽습니다.
 - `errors.ts`는 axios와 패키지를 import하지 않고 오류 객체의 모양으로 구분합니다. `src/App.tsx`의 쿼리 재시도 조건이 이 파일을 쓰므로, import하면 랜딩 첫 화면 번들에 axios가 들어가기 때문입니다.
@@ -415,13 +415,17 @@ const { data, isPending, isError } = useGenerationList()
 - 지부를 저장하면 지부 캐시를 저장 결과로 바꾸고 학교 캐시(`schoolKeys.all`, 목록·상세)를 무효화해 학교 화면의 지부명을 갱신합니다.
 - 반대로 학교를 등록·수정·삭제하면 학교 캐시와 함께 그 기수의 지부 배정 캐시(`chapterKeys.list(gisuId)`)를 무효화합니다. 지부 화면은 배정 응답의 학교 이름·목록을 쓰기 때문입니다.
 - 쿼리 키는 화면 폴더마다 `xxxKeys` 객체로 만들고, 저장이 끝나면 같은 키로 `invalidateQueries`를 부릅니다. 여러 화면이 함께 쓰는 쿼리(내 정보, 기수 목록)만 `src/api/<도메인>.queries.ts`에 둡니다.
-- 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 401·403은 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
+- 기본 설정은 `src/App.tsx`의 QueryClient를 따릅니다(`staleTime` 30초, 재시도 1회). 4xx는 다시 보내도 결과가 같아서 재시도하지 않습니다(`isRetryableError`).
 
 ### API 버전
 
 **리크루팅에서 쓰는 API는 모두 v2로 새로 개발됩니다.** 그래서 `baseURL`을 `/api/v2`로 고정하고, 경로 표에는 `/api/v2` 뒤의 경로만 적습니다.
 
-- 기수(`/recruiting/admin/gisus`), 기수별 학교(`/recruiting/admin/gisus/{gisuId}/schools`), 기수별 지부 배정(`/recruiting/admin/gisus/{gisuId}/chapter-assignments`)은 v2에 연결했습니다. v1만 있는 API는 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
+- 기수(`/recruiting/admin/gisus`), 기수별 학교(`/recruiting/admin/gisus/{gisuId}/schools`), 기수별 지부 배정(`/recruiting/admin/gisus/{gisuId}/chapter-assignments`)은 v2에 연결했습니다.
+- 지원자 화면은 모집 공고(`/recruiting/notices`)와 지원·내 지원서(`/recruiting/applications`)를 v2에 연결했습니다. API 함수는 `notice.api.ts`, `application.api.ts`, `myApplication.api.ts`에 있습니다.
+- **지원서 제출은 함수(`submitApplication`)만 있고 화면은 아직 가짜 제출(`submitApplicationPreview`)을 씁니다.** 화면을 실제 제출로 바꾸기 전에는 운영에 배포하지 않습니다. 제출은 한 기수에 한 번뿐이라 자동으로 다시 보내지 않고, `SubmitApplicationError`의 `failure`가 `unknown`이면 몇 초 뒤 내 지원서 목록에서 확인합니다.
+- 포트폴리오 업로드와 면접 일정 조회는 v2가 없습니다. 업로드는 mock이고, 면접 일정은 항상 `null`입니다.
+- v1만 있는 API는 v2가 나오면 연결하고, 그전에는 mock을 씁니다.
 - v1 API는 이 클라이언트로 부르지 않습니다. 꼭 필요해지면 `baseURL`을 요청마다 덮어쓰지 말고 팀과 먼저 정합니다.
 - SSO 요청(`/api/v1/auth/...`)은 패키지가 따로 보내므로 `baseURL`과 관계없습니다. 그래서 Vite 프록시는 `/api/v2`가 아니라 `/api` 전체를 넘깁니다([API 프록시](#api-프록시)).
 - 서버의 [API 호환성 정책](https://github.com/UMC-PRODUCT/umc-product-server/blob/main/docs/guides/API_호환성_정책.md)에 따라 지원이 끝나는 API는 삭제 예정 릴리스가 공지됩니다. 최종 기준은 dev 서버의 Swagger입니다.

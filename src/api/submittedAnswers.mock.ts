@@ -9,7 +9,7 @@ import {
 } from "./myApplication.types"
 import { NOTICE_PART_TO_TRACK } from "./noticePart"
 
-// 제출한 답변 조회 API를 연결하기 전까지 쓰는 mock.
+// VITE_API_MOCK=true일 때 쓰는 제출한 답변 mock.
 // getMockMyApplications()의 지원서와 이어지고, 문항은 지원하기 mock 양식의 공통 섹션과 지원한 파트 섹션이다.
 // 답은 누가 봐도 예시인 값만 쓴다. 실제 개인정보처럼 보이는 값은 넣지 않는다.
 // application-4는 예외 확인용이다: 지워진 선택지, 지워진 파일, 면접 칸에 없는 시각, 비워 둔 선택 문항
@@ -127,7 +127,7 @@ export function getMockSubmittedAnswers(
   const application = getMockMyApplications().find(
     (item) => item.applicationId === applicationId,
   )
-  if (!application) return null
+  if (!application?.part) return null
 
   const appliedTrack = NOTICE_PART_TO_TRACK[application.part]
   const { notice } = application
@@ -157,7 +157,7 @@ export function getMockSubmittedAnswers(
     applicationId,
     noticeId: notice.noticeId,
     noticeTitle: notice.title,
-    schoolName: notice.schoolName ?? null,
+    schoolName: notice.schoolName,
     schoolLogoImageUrl: notice.schoolLogoImageUrl,
     appliedTrack,
     submittedAt: application.submittedAt,

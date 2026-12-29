@@ -5,42 +5,32 @@ import hongikLogo from "@/assets/landing/universities/hongik.webp"
 import {
   type NoticeDetail,
   type NoticePart,
-  type NoticeSection,
   type NoticeStatus,
   type NoticeSummary,
   type PublicNoticePage,
 } from "./notice.types"
 
-// 서버 모집 공고 API를 연결하기 전까지 쓰는 mock 데이터.
+// VITE_API_MOCK=true일 때 쓰는 mock 데이터.
 // 문구와 일정은 Figma 지원자 모집 공고 시안(2188:285879, 1766:279148) 기준이며, 본문 오타("관란" → "관련")만 교정했다
+
+export const MOCK_GENERATION = 11
 
 const DEFAULT_PARTS: NoticePart[] = ["pm", "design", "web-pe", "mobile-pe"]
 
-const DEFAULT_SECTIONS: NoticeSection[] = [
-  {
-    title: "지원 방법",
-    lines: [
-      "프로젝트 목록에서 각 프로젝트 내용 확인 및 기획안 확인 후, 지원하면 됩니다.",
-    ],
-  },
-  {
-    title: "매칭 차수",
-    lines: [
-      "매칭은 총 3회 (1차, 2차, 3차)까지 진행되며, 각 차수에 반드시 지원할 필요는 없습니다.",
-      "이전 차수에서 합격하지 못한 팀에 TO가 남아있다면, 다음 차수에 다시 지원하셔도 무관합니다.",
-      "3차까지 팀이 매칭되지 못한 경우, TO가 남아있는 팀에 랜덤 배정됩니다.",
-      "매칭에 관련 보다 자세한 사항은 중앙운영사무국 Project Guideline을 참고바랍니다.",
-    ],
-  },
-  {
-    title: "유의 사항",
-    lines: [
-      "지원서 제출 후에는 수정 및 철회가 불가하니, 신중히 작성 후 제출바랍니다.",
-      "각 차수에는 한 건의 프로젝트에만 지원 가능합니다.",
-      "중복 지원은 불가하며, 시스템 상의 버그 등으로 중복 지원이 확인되는 경우 먼저 등록한 지원서만 유효합니다.",
-    ],
-  },
-]
+// 서버 announcement처럼 문자열 하나로 둔다
+const DEFAULT_ANNOUNCEMENT = `지원 방법
+프로젝트 목록에서 각 프로젝트 내용 확인 및 기획안 확인 후, 지원하면 됩니다.
+
+매칭 차수
+매칭은 총 3회 (1차, 2차, 3차)까지 진행되며, 각 차수에 반드시 지원할 필요는 없습니다.
+이전 차수에서 합격하지 못한 팀에 TO가 남아있다면, 다음 차수에 다시 지원하셔도 무관합니다.
+3차까지 팀이 매칭되지 못한 경우, TO가 남아있는 팀에 랜덤 배정됩니다.
+매칭에 관련 보다 자세한 사항은 중앙운영사무국 Project Guideline을 참고바랍니다.
+
+유의 사항
+지원서 제출 후에는 수정 및 철회가 불가하니, 신중히 작성 후 제출바랍니다.
+각 차수에는 한 건의 프로젝트에만 지원 가능합니다.
+중복 지원은 불가하며, 시스템 상의 버그 등으로 중복 지원이 확인되는 경우 먼저 등록한 지원서만 유효합니다.`
 
 const DEFAULT_PERIOD = {
   documentStartAt: "2026-10-14T09:00:00+09:00",
@@ -55,7 +45,7 @@ function makeDetail(noticeId: string, title: string): NoticeDetail {
     schoolLogoImageUrl: hanyangEricaLogo,
     parts: DEFAULT_PARTS,
     createdAt: "2026-10-10T09:00:00+09:00",
-    sections: DEFAULT_SECTIONS,
+    announcement: DEFAULT_ANNOUNCEMENT,
     ...DEFAULT_PERIOD,
     documentResultPublishedAt: "2026-10-22T14:00:00+09:00",
     interviewStartAt: "2026-10-24T09:00:00+09:00",
@@ -105,6 +95,7 @@ export function getMockPublicNotices(
     ({ name, logo }, index) => ({
       noticeId: `notice-public-${status}-${index + 1}`,
       title: `${name} UMC 11기 정규 모집`,
+      schoolName: name,
       schoolLogoImageUrl: logo,
       parts: DEFAULT_PARTS,
       ...DEFAULT_PERIOD,
@@ -114,6 +105,7 @@ export function getMockPublicNotices(
   const page = Math.min(Math.max(requestedPage, 1), totalPages)
   const start = (page - 1) * PUBLIC_NOTICE_PAGE_SIZE
   return {
+    generation: MOCK_GENERATION,
     notices: notices.slice(start, start + PUBLIC_NOTICE_PAGE_SIZE),
     page,
     totalPages,

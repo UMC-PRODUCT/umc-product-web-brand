@@ -68,7 +68,10 @@ describe("API 오류 함수", () => {
   it.each([
     [401, false],
     [403, false],
-    [404, true],
+    [400, false],
+    [404, false],
+    [409, false],
+    [429, false],
     [500, true],
   ])("상태 %i의 재시도 여부는 %s다", (status, expected) => {
     expect(isRetryableError(axiosError(status, null))).toBe(expected)

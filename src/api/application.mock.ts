@@ -18,10 +18,14 @@ function wait(ms: number): Promise<void> {
 }
 
 export async function submitMockApplication(
-  _request: SubmitApplicationRequest,
+  request: SubmitApplicationRequest,
 ): Promise<SubmitApplicationResponse> {
   await wait(MOCK_DELAY_MS)
-  return { applicationId: "mock-application-1" }
+  return {
+    applicationId: "mock-application-1",
+    applicationState: "SUBMITTED",
+    appliedTrack: request.firstChoice,
+  }
 }
 
 let mockFileSequence = 0

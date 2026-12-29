@@ -98,6 +98,7 @@ function makePublicPage(
   overrides: Partial<PublicNoticePage> = {},
 ): PublicNoticePage {
   return {
+    generation: 11,
     notices: [
       makeNotice({ noticeId: "p-1", title: "가천대 UMC 11기 정규 모집" }),
       makeNotice({ noticeId: "p-2", title: "중앙대학교 UMC 11기 정규 모집" }),
@@ -114,14 +115,8 @@ function makeNotice(overrides: Partial<NoticeDetail> = {}): NoticeDetail {
     title: "한양대학교 ERICA UMC 11기 정규 모집",
     parts: ["pm", "design", "web-pe", "mobile-pe"],
     createdAt: "2026-10-10T09:00:00+09:00",
-    sections: [
-      {
-        title: "지원 방법",
-        lines: [
-          "프로젝트 목록에서 각 프로젝트 내용 확인 및 기획안 확인 후, 지원하면 됩니다.",
-        ],
-      },
-    ],
+    schoolName: "한양대학교 ERICA",
+    announcement: "지원 방법\n공고를 확인한 뒤 지원하면 됩니다.",
     schoolLogoImageUrl: null,
     documentStartAt: "2026-10-14T09:00:00+09:00",
     documentEndAt: "2026-10-20T23:59:00+09:00",
@@ -227,7 +222,7 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   beforeEach(signIn)
 
   it("공고가 없으면 빈 상태 안내만 보여 주고 지원하기 버튼은 숨긴다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(null)
+    mockedGetOpenNotice.mockResolvedValue({ generation: 11, notice: null })
 
     await renderAt("/recruiting/notices/open")
 
@@ -240,7 +235,10 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   })
 
   it("공고가 있으면 상세 카드와 일정·지원하기 버튼을 보여 준다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
 
     await renderAt("/recruiting/notices/open")
 
@@ -251,13 +249,19 @@ describe("진행 중인 공고 화면 (로그인)", () => {
       }),
     ).toBeInTheDocument()
     expect(screen.getByText("작성 일자 : 2026.10.10")).toBeInTheDocument()
+    expect(
+      screen.getByText(/공고를 확인한 뒤 지원하면 됩니다\./),
+    ).toHaveTextContent("지원 방법 공고를 확인한 뒤 지원하면 됩니다.")
     expect(screen.getByText("2026. 10. 14 (수)")).toBeInTheDocument()
     expect(screen.getByText("2026. 10. 29 (목)")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "지원하기" })).toBeInTheDocument()
   })
 
   it("일정의 각 dt는 바로 위 div를 거쳐 dl 안에 놓인다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
 
     await renderAt("/recruiting/notices/open")
 
@@ -276,7 +280,10 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   })
 
   it("화면을 열어 둔 사이 세션이 끝났으면 API를 부르지 않고 로그인 화면으로 이동한다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
 
     const router = await renderAt("/recruiting/notices/open")
     const applyButton = await screen.findByRole("button", { name: "지원하기" })
@@ -293,7 +300,10 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   })
 
   it("로그인 상태에서 지원 가능이면 지원서 작성 화면으로 이동한다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(makeNotice({ noticeId: "notice-42" }))
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice({ noticeId: "notice-42" }),
+    })
     mockedGetApplyStatus.mockResolvedValue("available")
     mockedGetNotice.mockResolvedValue(makeNotice({ noticeId: "notice-42" }))
 
@@ -321,7 +331,10 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   })
 
   it("이미 지원한 상태이면 안내 다이얼로그를 띄우고 확인하면 내 지원서로 이동한다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
     mockedGetApplyStatus.mockResolvedValue("already-applied")
 
     const router = await renderAt("/recruiting/notices/open")
@@ -343,7 +356,10 @@ describe("진행 중인 공고 화면 (로그인)", () => {
   })
 
   it("마감된 상태이면 오류 토스트를 띄운다", async () => {
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
     mockedGetApplyStatus.mockResolvedValue("closed")
 
     await renderAt("/recruiting/notices/open")
@@ -359,7 +375,10 @@ describe("진행 중인 공고 화면 (로그인)", () => {
 
   it("지원 가능 여부 확인 중에는 버튼에 로딩 상태를 표시한다", async () => {
     let resolveStatus: ((status: ApplyStatus) => void) | undefined
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
     mockedGetApplyStatus.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -392,7 +411,7 @@ describe("마감된 공고 화면 (로그인)", () => {
   beforeEach(signIn)
 
   it("공고가 없으면 빈 상태 안내를 보여 준다", async () => {
-    mockedGetClosedNotices.mockResolvedValue([])
+    mockedGetClosedNotices.mockResolvedValue({ generation: 11, notices: [] })
 
     await renderAt("/recruiting/notices/closed")
 
@@ -403,7 +422,10 @@ describe("마감된 공고 화면 (로그인)", () => {
   })
 
   it("공고가 1건이면 본문과 비활성 지원하기를 보여 주고 이전 버튼은 두지 않는다", async () => {
-    mockedGetClosedNotices.mockResolvedValue([makeNotice()])
+    mockedGetClosedNotices.mockResolvedValue({
+      generation: 11,
+      notices: [makeNotice()],
+    })
     mockedGetNotice.mockResolvedValue(makeNotice())
 
     await renderAt("/recruiting/notices/closed")
@@ -423,10 +445,10 @@ describe("마감된 공고 화면 (로그인)", () => {
       noticeId: "closed-2",
       title: "한양대학교 ERICA UMC 11기 추가 모집 1차",
     })
-    mockedGetClosedNotices.mockResolvedValue([
-      makeNotice({ noticeId: "closed-1" }),
-      second,
-    ])
+    mockedGetClosedNotices.mockResolvedValue({
+      generation: 11,
+      notices: [makeNotice({ noticeId: "closed-1" }), second],
+    })
     mockedGetNotice.mockResolvedValue(second)
 
     const router = await renderAt("/recruiting/notices/closed")
@@ -632,7 +654,10 @@ describe("로그인 확인 중", () => {
           resolveMe = resolve
         }),
     )
-    mockedGetOpenNotice.mockResolvedValue(makeNotice())
+    mockedGetOpenNotice.mockResolvedValue({
+      generation: 11,
+      notice: makeNotice(),
+    })
 
     await renderAt("/recruiting/notices/open")
 

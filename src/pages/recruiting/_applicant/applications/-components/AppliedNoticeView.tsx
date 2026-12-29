@@ -48,7 +48,7 @@ export function AppliedNoticeView({ applicationId }: AppliedNoticeViewProps) {
             </div>
           }
           notice={application.notice}
-          parts={[application.part]}
+          parts={application.part ? [application.part] : []}
         />
       ) : error ? (
         <NoticeLoadError>

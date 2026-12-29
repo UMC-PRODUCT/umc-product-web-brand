@@ -7,9 +7,6 @@ interface ServerErrorBody {
   message?: unknown
 }
 
-// 401·403은 다시 보내도 결과가 같다. 401은 API 클라이언트가 토큰 갱신까지 마친 뒤에 나온다
-const NON_RETRYABLE_STATUSES = new Set([401, 403])
-
 // HTTP 상태 코드. 응답을 받지 못한 오류(네트워크, 타임아웃)는 undefined
 export function getErrorStatus(error: unknown): number | undefined {
   if (isAxiosLikeError(error)) return numberOrUndefined(error.response?.status)
@@ -32,10 +29,11 @@ export function getServerErrorMessage(error: unknown): string | undefined {
   return undefined
 }
 
-// TanStack Query 재시도 여부. 401·403은 다시 보내지 않는다
+// TanStack Query 재시도 여부. 4xx는 다시 보내도 결과가 같다.
+// 401은 API 클라이언트가 토큰 갱신까지 마친 뒤에 나오고, 429는 바로 다시 보내면 한도만 더 쓴다
 export function isRetryableError(error: unknown): boolean {
   const status = getErrorStatus(error)
-  return status === undefined || !NON_RETRYABLE_STATUSES.has(status)
+  return status === undefined || status < 400 || status >= 500
 }
 
 interface AxiosLikeError {
