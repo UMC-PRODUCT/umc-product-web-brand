@@ -31,10 +31,17 @@ import {
 import { toNoticeParts } from "./noticePart"
 import { type ApiResponse } from "./response"
 
+// 서버 오류를 바꿔 던지는 클래스는 status를 남긴다. 없으면 재시도 조건(isRetryableError)이
+// 응답을 받지 못한 오류로 보고 4xx를 한 번 더 요청한다
+
 // 볼 수 없거나 없는 공고. 서버는 사유를 나누지 않고 404로 응답한다
-export class NoticeNotFoundError extends Error {}
+export class NoticeNotFoundError extends Error {
+  readonly status = 404
+}
 // 회원 정보에 학교가 없어 내 학교 공고를 볼 수 없다. message는 서버 문장
-export class MemberSchoolMissingError extends Error {}
+export class MemberSchoolMissingError extends Error {
+  readonly status = 400
+}
 
 const MEMBER_SCHOOL_MISSING_CODE = "MEMBER-0009"
 

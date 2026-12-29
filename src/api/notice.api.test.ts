@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "./client"
+import { isRetryableError } from "./errors"
 import {
   getApplyStatus,
   getClosedNotices,
@@ -118,7 +119,9 @@ describe("모집 공고 API (서버 요청)", () => {
     expect(mockedGet).toHaveBeenCalledWith("/recruiting/notices/7")
 
     mockedGet.mockRejectedValue(serverError(404, "RECRUITING-0002"))
-    await expect(getNotice("8")).rejects.toBeInstanceOf(NoticeNotFoundError)
+    const error = await getNotice("8").catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(NoticeNotFoundError)
+    expect(isRetryableError(error)).toBe(false)
   })
 
   it("학교가 없는 회원이면 서버 문장을 담은 MemberSchoolMissingError를 던진다", async () => {
@@ -133,6 +136,7 @@ describe("모집 공고 API (서버 요청)", () => {
       const error = await request().catch((reason: unknown) => reason)
       expect(error).toBeInstanceOf(MemberSchoolMissingError)
       expect(error).toHaveProperty("message", "학교 없음")
+      expect(isRetryableError(error)).toBe(false)
     }
   })
 

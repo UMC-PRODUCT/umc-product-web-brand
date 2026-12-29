@@ -17,8 +17,11 @@ import { toNoticePart } from "./noticePart"
 import { type ApiResponse } from "./response"
 import { getMockSubmittedAnswers } from "./submittedAnswers.mock"
 
-// 없거나 본인 것이 아닌 지원서. 서버는 둘을 구분하지 않고 404로 응답한다
-export class MyApplicationNotFoundError extends Error {}
+// 없거나 본인 것이 아닌 지원서. 서버는 둘을 구분하지 않고 404로 응답한다.
+// status는 재시도를 막으려고 남긴다(notice.api.ts 참고)
+export class MyApplicationNotFoundError extends Error {
+  readonly status = 404
+}
 
 const NOT_FOUND_MESSAGE = "지원 내역을 찾을 수 없어요."
 

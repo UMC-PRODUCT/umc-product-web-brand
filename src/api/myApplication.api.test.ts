@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "./client"
+import { isRetryableError } from "./errors"
 import {
   getMyApplication,
   getMyApplications,
@@ -107,9 +108,9 @@ describe("내 지원서 API", () => {
     )
 
     for (const request of [getMyApplication, getSubmittedAnswers]) {
-      await expect(request("41")).rejects.toBeInstanceOf(
-        MyApplicationNotFoundError,
-      )
+      const error = await request("41").catch((reason: unknown) => reason)
+      expect(error).toBeInstanceOf(MyApplicationNotFoundError)
+      expect(isRetryableError(error)).toBe(false)
     }
   })
 })

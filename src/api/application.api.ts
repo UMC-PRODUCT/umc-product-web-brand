@@ -21,8 +21,10 @@ import {
 import { toNoticeError } from "./notice.api"
 import { type ApiResponse } from "./response"
 
-// 마감된 공고라 양식을 받을 수 없다
-export class NoticeClosedError extends Error {}
+// 마감된 공고라 양식을 받을 수 없다. status는 재시도를 막으려고 남긴다(notice.api.ts 참고)
+export class NoticeClosedError extends Error {
+  readonly status = 409
+}
 
 export class SubmitApplicationError extends Error {
   readonly failure: SubmitFailure

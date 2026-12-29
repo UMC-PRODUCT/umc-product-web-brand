@@ -9,6 +9,7 @@ import {
 } from "./application.api"
 import { type SubmitApplicationRequest } from "./application.types"
 import { api } from "./client"
+import { isRetryableError } from "./errors"
 import { NoticeNotFoundError } from "./notice.api"
 
 vi.mock("./client", () => ({ api: { get: vi.fn(), post: vi.fn() } }))
@@ -57,9 +58,11 @@ describe("getApplicationForm", () => {
 
   it("마감된 공고와 없는 공고를 구분한다", async () => {
     mockedGet.mockRejectedValueOnce(serverError(409, "RECRUITING-0332"))
-    await expect(getApplicationForm("7")).rejects.toBeInstanceOf(
-      NoticeClosedError,
+    const error = await getApplicationForm("7").catch(
+      (reason: unknown) => reason,
     )
+    expect(error).toBeInstanceOf(NoticeClosedError)
+    expect(isRetryableError(error)).toBe(false)
 
     mockedGet.mockRejectedValueOnce(serverError(404, "RECRUITING-0002"))
     await expect(getApplicationForm("7")).rejects.toBeInstanceOf(
