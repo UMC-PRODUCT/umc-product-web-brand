@@ -1,9 +1,12 @@
 import { TextButton } from "@umc-product/react"
 
+import {
+  DragHandleButton,
+  type DragHandleProps,
+} from "@/components/recruiting/SortableList"
 import { cn } from "@/utils/cn"
 
 import { type Workbook } from "./curriculumTypes"
-import { DragHandleButton, type DragHandleProps } from "./SortableList"
 
 export const WORKBOOK_TITLE_PLACEHOLDER = "워크북 이름을 작성해 주세요"
 export const MISSION_PLACEHOLDER = "미션을 작성해 주세요."

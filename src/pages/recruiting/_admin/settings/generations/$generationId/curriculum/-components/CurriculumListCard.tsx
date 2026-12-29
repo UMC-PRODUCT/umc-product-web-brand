@@ -1,9 +1,12 @@
+import {
+  DragHandleButton,
+  type DragHandleProps,
+} from "@/components/recruiting/SortableList"
 import { cn } from "@/utils/cn"
 
 import { CURRICULUM_CARD } from "./CurriculumCard"
 import { CurriculumMeta, formatOrder } from "./CurriculumMeta"
 import { type Curriculum } from "./curriculumTypes"
-import { DragHandleButton, type DragHandleProps } from "./SortableList"
 
 export const CURRICULUM_TITLE_PLACEHOLDER = "커리큘럼 이름을 입력해 주세요."
 

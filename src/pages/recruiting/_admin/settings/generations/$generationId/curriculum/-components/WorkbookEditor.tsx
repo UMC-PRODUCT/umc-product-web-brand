@@ -8,12 +8,12 @@ import { useEffect, useRef } from "react"
 
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
 import { RecruitingPageHeader } from "@/components/recruiting/RecruitingPageHeader"
+import { SortableList } from "@/components/recruiting/SortableList"
 
 import { AddItemButton } from "./AddItemButton"
 import { CurriculumTimestamp } from "./CurriculumTimestamp"
 import { createEmptyWorkbook, removeById, updateById } from "./curriculumDraft"
 import { type Curriculum } from "./curriculumTypes"
-import { SortableList } from "./SortableList"
 import { WorkbookEditItem } from "./WorkbookEditItem"
 
 export const CURRICULUM_NAME_PLACEHOLDER = "커리큘럼 이름을 작성해주세요"

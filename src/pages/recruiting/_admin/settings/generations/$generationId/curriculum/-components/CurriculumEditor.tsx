@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { curriculumApi } from "@/api/curriculum.api"
 import { type ActivityPartCurriculumResponse } from "@/api/curriculum.types"
 import { getErrorStatus, getServerErrorMessage } from "@/api/errors"
+import { SortableList } from "@/components/recruiting/SortableList"
 
 import { curriculumKeys } from "../-api/curriculum.queries"
 import {
@@ -28,7 +29,6 @@ import {
 } from "./curriculumDraft"
 import { type Curriculum, hasBlankTitle } from "./curriculumTypes"
 import { PublishDialog } from "./PublishDialog"
-import { SortableList } from "./SortableList"
 import { WorkbookEditor } from "./WorkbookEditor"
 
 const CONFLICT_STATUS = 409
