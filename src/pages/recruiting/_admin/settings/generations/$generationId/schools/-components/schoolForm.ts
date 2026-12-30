@@ -121,6 +121,35 @@ export function mergeSchoolFormValues(
   return merged
 }
 
+// 서버의 로고 URL은 조회할 때마다 서명 쿼리가 바뀌므로 파일 경로만 비교한다
+function isSameLogoUrl(a: string | null, b: string | null): boolean {
+  return a?.split("?")[0] === b?.split("?")[0]
+}
+
+// 사용자가 고친 칸 중 서버 값도 다르게 바뀐 칸을 돌려준다. 그대로 저장하면 다른 사람의 수정을 덮어쓰므로 화면이 알린다
+export function getOverlappingSchoolFormFields(
+  previousBase: SchoolFormValues,
+  nextBase: SchoolFormValues,
+  current: SchoolFormValues,
+): SchoolFormField[] {
+  const overlapping: SchoolFormField[] = TEXT_FIELDS.filter(
+    (field) =>
+      current[field] !== previousBase[field] &&
+      nextBase[field] !== previousBase[field] &&
+      current[field] !== nextBase[field],
+  )
+  const logoEdited =
+    current.logoFile !== null || current.logoUrl !== previousBase.logoUrl
+  if (
+    logoEdited &&
+    !isSameLogoUrl(nextBase.logoUrl, previousBase.logoUrl) &&
+    !isSameLogoUrl(nextBase.logoUrl, current.logoUrl)
+  ) {
+    overlapping.push("logoUrl")
+  }
+  return overlapping
+}
+
 // 병합 전후 값을 비교해 바뀐 칸을 돌려준다. 재조회 값이 채운 칸의 저장 오류를 지울 때 쓴다
 export function getChangedSchoolFormFields(
   before: SchoolFormValues,

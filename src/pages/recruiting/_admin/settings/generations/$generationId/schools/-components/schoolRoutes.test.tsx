@@ -68,8 +68,16 @@ const schoolHooks = vi.hoisted(() => ({
   useSchoolDetail:
     vi.fn<(generationId: string, schoolId: string) => SchoolDetailResult>(),
   create: vi.fn<(input: SchoolInput) => Promise<void>>(),
-  update: vi.fn<(schoolId: string, input: SchoolInput) => Promise<void>>(),
-  remove: vi.fn<(schoolId: string) => Promise<void>>(),
+  update:
+    vi.fn<
+      (
+        schoolId: string,
+        input: SchoolInput,
+        revision: string | null,
+      ) => Promise<void>
+    >(),
+  remove: vi.fn<(schoolId: string, revision: string | null) => Promise<void>>(),
+  reload: vi.fn<(schoolId: string) => Promise<void>>(),
 }))
 
 vi.mock("../-api/useSchools", () => ({
@@ -81,6 +89,7 @@ vi.mock("../-api/useSchools", () => ({
     create: schoolHooks.create,
     update: schoolHooks.update,
     remove: schoolHooks.remove,
+    reload: schoolHooks.reload,
   }),
 }))
 
@@ -99,6 +108,7 @@ const SAMPLE_DETAIL: SchoolDetail = {
   youtubeUrl: "",
   kakaoUrl: "",
   memo: "11기 참여 학교",
+  revision: "rev-1",
 }
 
 const SAMPLE_LIST: SchoolSummary[] = [
@@ -365,6 +375,7 @@ describe("학교 상세 화면", () => {
           shortName: "숙대",
           logoFile: null,
         }),
+        "rev-1",
       ),
     )
     expect(await toastMessage(SCHOOL_UPDATED_MESSAGE)).toBeVisible()
@@ -379,7 +390,9 @@ describe("학교 상세 화면", () => {
     fireEvent.click(await screen.findByRole("button", { name: "학교 삭제" }))
     fireEvent.click(await screen.findByRole("button", { name: "삭제하기" }))
 
-    await waitFor(() => expect(schoolHooks.remove).toHaveBeenCalledWith("101"))
+    await waitFor(() =>
+      expect(schoolHooks.remove).toHaveBeenCalledWith("101", "rev-1"),
+    )
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(SCHOOLS_PATH),
     )

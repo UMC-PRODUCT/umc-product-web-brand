@@ -5,6 +5,7 @@ import { type SchoolDetail } from "@/api/school.types"
 import {
   EMPTY_SCHOOL_FORM,
   getChangedSchoolFormFields,
+  getOverlappingSchoolFormFields,
   isSchoolFormDirty,
   mergeSchoolFormValues,
   SCHOOL_ERROR,
@@ -125,6 +126,7 @@ describe("toSchoolFormValues", () => {
   it("상세 응답에서 schoolId, 지부, 인원수 등 입력 외 필드를 제외한다", () => {
     const { logoFile: _logoFile, ...fields } = VALID
     const detail: SchoolDetail = {
+      revision: "rev-1",
       schoolId: "school-1",
       chapterId: "chapter-1",
       chapterName: "Leo",
@@ -237,5 +239,40 @@ describe("getChangedSchoolFormFields", () => {
     const merged = mergeSchoolFormValues(before, VALID, before)
 
     expect(getChangedSchoolFormFields(before, merged)).toEqual(["logoUrl"])
+  })
+})
+
+describe("getOverlappingSchoolFormFields", () => {
+  it("고친 칸 중 서버 값도 다르게 바뀐 칸만 돌려준다", () => {
+    const latest = { ...VALID, memo: "서버 메모", shortName: "서버 약칭" }
+    const current = {
+      ...VALID,
+      memo: "내 메모",
+      instagramUrl: "https://instagram.com/mine",
+    }
+
+    expect(getOverlappingSchoolFormFields(VALID, latest, current)).toEqual([
+      "memo",
+    ])
+  })
+
+  it("같은 값으로 고쳤으면 겹친 것으로 보지 않는다", () => {
+    const latest = { ...VALID, memo: "같은 메모" }
+
+    expect(getOverlappingSchoolFormFields(VALID, latest, latest)).toEqual([])
+  })
+
+  it("로고는 서명 쿼리만 바뀌면 겹친 것으로 보지 않고 파일이 바뀌면 겹친 것으로 본다", () => {
+    const base = { ...VALID, logoUrl: "https://s3.example.com/a.png?sig=1" }
+    const picked = {
+      ...base,
+      logoUrl: "blob:picked",
+      logoFile: new File(["png"], "logo.png", { type: "image/png" }),
+    }
+    const receive = (logoUrl: string) =>
+      getOverlappingSchoolFormFields(base, { ...base, logoUrl }, picked)
+
+    expect(receive("https://s3.example.com/a.png?sig=2")).toEqual([])
+    expect(receive("https://s3.example.com/b.png?sig=2")).toEqual(["logoUrl"])
   })
 })

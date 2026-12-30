@@ -6,6 +6,7 @@ import { Button, useToast } from "@umc-product/react"
 import {
   SchoolDeleteConflictError,
   SchoolNotFoundError,
+  SchoolRevisionConflictError,
 } from "@/api/school.api"
 import { type SchoolInput } from "@/api/school.types"
 import { useAdminBreadcrumbs } from "@/components/recruiting/adminBreadcrumbs"
@@ -18,6 +19,7 @@ import { schoolKeys } from "../-api/schools.queries"
 import { useSchoolActions, useSchoolDetail } from "../-api/useSchools"
 import {
   SCHOOL_DELETE_ASSIGNED_MESSAGE,
+  SCHOOL_DELETE_CONFLICT_MESSAGE,
   SCHOOL_DELETE_FAILED_MESSAGE,
   SCHOOL_DELETED_MESSAGE,
   SCHOOL_TOAST_WIDTH,
@@ -36,6 +38,9 @@ function getDeleteErrorMessage(
   error: unknown,
   chapterId: string | null,
 ): string {
+  if (error instanceof SchoolRevisionConflictError) {
+    return SCHOOL_DELETE_CONFLICT_MESSAGE
+  }
   if (error instanceof SchoolDeleteConflictError) {
     if (chapterId !== null) return SCHOOL_DELETE_ASSIGNED_MESSAGE
     return error.message || SCHOOL_DELETE_FAILED_MESSAGE
@@ -53,7 +58,7 @@ function SchoolDetailPage() {
   const { data, isPending, error } = useSchoolDetail(generationId, schoolId)
   // 일시적인 재조회 실패는 캐시한 상세로 폼을 유지한다. 학교가 지워져 찾을 수 없으면 캐시가 있어도 안내로 바꾼다
   const isNotFound = error instanceof SchoolNotFoundError
-  const { update, remove } = useSchoolActions(generationId)
+  const { update, remove, reload } = useSchoolActions(generationId)
 
   const canEdit = data?.canEdit ?? false
   // 학교 삭제는 학교 관리 화면 전체를 편집할 수 있는 권한에만 둔다. 본인 학교만 고칠 수 있으면 삭제 버튼이 없다 (Figma 소속 학교 상세)
@@ -77,7 +82,15 @@ function SchoolDetailPage() {
     })
 
   const updateSchool = async (input: SchoolInput) => {
-    await update(schoolId, input)
+    try {
+      await update(schoolId, input, data?.revision ?? null)
+    } catch (updateError) {
+      // 최신 상세를 받아야 폼이 고치지 않은 칸을 바꾸고 새 편집 버전으로 다시 저장할 수 있다
+      if (updateError instanceof SchoolRevisionConflictError) {
+        await reload(schoolId)
+      }
+      throw updateError
+    }
     await refreshSchools()
     // Figma 학교 정보 수정 완료 토스트: 목록 위에 Type=Primary, 채운 체크 아이콘
     toast.show({
@@ -90,10 +103,19 @@ function SchoolDetailPage() {
 
   const removeSchool = async () => {
     try {
-      await remove(schoolId)
+      await remove(schoolId, data?.revision ?? null)
     } catch (deleteError) {
+      let shownError: unknown = deleteError
+      if (deleteError instanceof SchoolRevisionConflictError) {
+        // 바뀐 내용을 보고 다시 판단하도록 최신 상세만 받고, 자동으로 다시 삭제하지 않는다
+        try {
+          await reload(schoolId)
+        } catch (reloadError) {
+          shownError = reloadError
+        }
+      }
       toast.show({
-        message: getDeleteErrorMessage(deleteError, data?.chapterId ?? null),
+        message: getDeleteErrorMessage(shownError, data?.chapterId ?? null),
         color: "error",
         icon: <WarningIcon weight="fill" />,
         width: SCHOOL_TOAST_WIDTH,
@@ -170,6 +192,7 @@ function SchoolDetailPage() {
           onConfirm={() => void goToList()}
           onDelete={canDelete ? removeSchool : undefined}
           onSubmit={updateSchool}
+          revision={data.revision}
         />
       )}
     </div>

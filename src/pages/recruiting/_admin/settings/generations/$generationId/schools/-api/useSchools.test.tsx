@@ -113,8 +113,8 @@ describe("useSchoolActions", () => {
       wrapper: wrapper(),
     })
     await result.current.create(input)
-    await result.current.update("301", input)
-    await result.current.remove("301")
+    await result.current.update("301", input, "rev-1")
+    await result.current.remove("301", "rev-1")
 
     expect(schoolApi.create).toHaveBeenCalledWith(GENERATION_ID, null, input)
     expect(schoolApi.update).toHaveBeenCalledWith(
@@ -122,7 +122,13 @@ describe("useSchoolActions", () => {
       null,
       "301",
       input,
+      "rev-1",
     )
-    expect(schoolApi.remove).toHaveBeenCalledWith(GENERATION_ID, null, "301")
+    expect(schoolApi.remove).toHaveBeenCalledWith(
+      GENERATION_ID,
+      null,
+      "301",
+      "rev-1",
+    )
   })
 })

@@ -21,13 +21,17 @@ import {
   useState,
 } from "react"
 
-import { SchoolDuplicateError } from "@/api/school.api"
+import {
+  SchoolDuplicateError,
+  SchoolRevisionConflictError,
+} from "@/api/school.api"
 import { type SchoolInput } from "@/api/school.types"
 import { BoxInput } from "@/components/recruiting/BoxInput"
 import { cn } from "@/utils/cn"
 
 import {
   getChangedSchoolFormFields,
+  getOverlappingSchoolFormFields,
   isSchoolFormDirty,
   mergeSchoolFormValues,
   SCHOOL_ERROR,
@@ -53,16 +57,43 @@ export const SCHOOL_DELETE_FAILED_MESSAGE =
 export const SCHOOL_DUPLICATE_MESSAGE = "이미 등록된 학교예요."
 export const SCHOOL_SAVE_FAILED_MESSAGE =
   "학교 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+// 조회한 뒤 학교 정보가 바뀌어 서버가 거절했을 때(409 ORGANIZATION-0112). 시안에 없는 문구라 디자이너 확인 필요
+export const SCHOOL_UPDATE_CONFLICT_MESSAGE =
+  "학교 정보가 변경됐어요. 최신 정보를 확인한 뒤 다시 저장해 주세요."
+export const SCHOOL_DELETE_CONFLICT_MESSAGE =
+  "학교 정보가 변경됐어요. 최신 정보를 확인한 뒤 다시 삭제해 주세요."
+
+const SCHOOL_FIELD_LABEL: Record<SchoolFormField, string> = {
+  schoolName: "공식 이름",
+  shortName: "약칭",
+  logoUrl: "학교 대표 로고",
+  logoFile: "학교 대표 로고",
+  instagramUrl: "Instagram",
+  youtubeUrl: "Youtube",
+  kakaoUrl: "Kakao",
+  memo: "메모 사항",
+}
+
+// 고치고 있던 칸이 다른 곳에서도 바뀌었을 때. 입력은 남아 있어 저장하면 상대의 수정을 덮어쓴다
+export function getSchoolOverlapMessage(
+  fields: readonly SchoolFormField[],
+): string {
+  const labels = fields.map((field) => SCHOOL_FIELD_LABEL[field]).join(", ")
+  return `다른 곳에서 변경된 항목이 있어요(${labels}). 저장하면 지금 입력한 내용으로 바뀌어요.`
+}
 // Figma Toast Bottom은 폭 400 고정이다. 디자인 시스템 토스트는 기본이 글자 폭이라 따로 넘긴다
 export const SCHOOL_TOAST_WIDTH = 400
 
 interface SchoolInfoFormProps {
   mode: "create" | "edit"
   initialValues: SchoolFormValues
+  // initialValues와 함께 조회한 편집 버전. 충돌 뒤 최신 값이 폼에 들어왔는지 판단한다
+  revision?: string | null
   // false면 다른 학교 상세(Figma 2032:257628) 읽기 전용 상태. 이름·링크는 텍스트, 로고는 이미지, 메모는 비활성 TextArea로 보여 준다
   canEdit: boolean
   // 수정 화면에서 중앙 운영진 등 삭제 권한이 있을 때만 학교 삭제 버튼을 보여 준다
   canDelete?: boolean
+  // 편집 버전 충돌이면 최신 상세를 다시 받은 뒤 SchoolRevisionConflictError를 던진다
   onSubmit: (input: SchoolInput) => Promise<void>
   onDelete?: () => Promise<void>
   // 읽기 전용 상세 하단의 확인 버튼을 눌렀을 때 실행한다
@@ -73,6 +104,7 @@ interface SchoolInfoFormProps {
 export function SchoolInfoForm({
   mode,
   initialValues,
+  revision = null,
   canEdit,
   canDelete = false,
   onSubmit,
@@ -106,6 +138,12 @@ export function SchoolInfoForm({
   const [errors, setErrors] = useState<SchoolFormErrors>({})
   const [dialog, setDialog] = useState<"reset" | "delete" | null>(null)
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
+  // 고친 칸 중 다시 받은 서버 값도 바뀐 칸. 아래 effect가 토스트로 알리고 비운다
+  const [overlappingFields, setOverlappingFields] = useState<SchoolFormField[]>(
+    [],
+  )
+  // 저장이 충돌로 거절된 편집 버전. 최신 값이 폼에 들어오면 토스트로 알리고 비운다
+  const [rejectedRevision, setRejectedRevision] = useState<string | null>(null)
 
   // 캐시로 폼을 먼저 연 뒤 재조회로 최신 값이 오면 고치지 않은 칸만 바꾼다.
   // 그대로 두면 손대지 않은 칸(예: 다른 운영진이 고친 메모)이 옛 값으로 저장 요청에 실린다.
@@ -113,8 +151,14 @@ export function SchoolInfoForm({
   if (isSchoolFormDirty(baseValues, initialValues)) {
     const merged = mergeSchoolFormValues(baseValues, initialValues, values)
     const changedFields = getChangedSchoolFormFields(values, merged)
+    const overlapping = getOverlappingSchoolFormFields(
+      baseValues,
+      initialValues,
+      values,
+    )
     setBaseValues(initialValues)
     setValues(merged)
+    if (overlapping.length > 0) setOverlappingFields(overlapping)
     if (changedFields.some((field) => errors[field])) {
       setErrors((current) => {
         const next = { ...current }
@@ -123,6 +167,29 @@ export function SchoolInfoForm({
       })
     }
   }
+
+  // 충돌 안내는 저장이 끝나고 최신 값이 폼에 합쳐진 뒤에 한 번만 띄운다.
+  // 먼저 띄우면 겹친 칸을 아직 몰라 일반 안내와 겹친 칸 안내가 잇따라 뜬다
+  useEffect(() => {
+    if (pending !== null) return
+    const isNothingToNotify =
+      rejectedRevision === null
+        ? overlappingFields.length === 0
+        : rejectedRevision === revision
+    if (isNothingToNotify) return
+
+    toast.show({
+      message:
+        overlappingFields.length > 0
+          ? getSchoolOverlapMessage(overlappingFields)
+          : SCHOOL_UPDATE_CONFLICT_MESSAGE,
+      color: "error",
+      icon: <WarningIcon weight="fill" />,
+      width: SCHOOL_TOAST_WIDTH,
+    })
+    setOverlappingFields([])
+    setRejectedRevision(null)
+  }, [pending, rejectedRevision, revision, overlappingFields, toast])
 
   const revokeCreatedObjectUrl = () => {
     if (createdObjectUrlRef.current) {
@@ -218,7 +285,13 @@ export function SchoolInfoForm({
     setPending("save")
     try {
       await onSubmit(toSchoolInput(values))
+      // 저장한 값이 재조회로 돌아온 것이라 알리지 않는다
+      setOverlappingFields([])
     } catch (error) {
+      if (error instanceof SchoolRevisionConflictError) {
+        setRejectedRevision(revision)
+        return
+      }
       // Figma Toast Bottom Type=Error(1665:261936): 중복 학교는 채운 CheckCircleIcon, 그 밖의 실패는 WarningIcon
       const isDuplicate = error instanceof SchoolDuplicateError
       toast.show({
