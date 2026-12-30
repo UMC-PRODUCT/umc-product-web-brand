@@ -24,7 +24,9 @@ import {
   type SchoolLinkV2,
   type SchoolLogoUploadV2Response,
   type SchoolSummary,
+  type SchoolUpdateResult,
   type UpdateSchoolV2Request,
+  type UpdateSchoolV2Response,
 } from "./school.types"
 
 export class SchoolNotFoundError extends Error {}
@@ -32,15 +34,20 @@ export class SchoolNotFoundError extends Error {}
 export class SchoolDuplicateError extends Error {}
 // 지부에 배정됐거나 모집 시즌이 연결된 학교라 기수 참여를 해제할 수 없다. message는 서버 문장
 export class SchoolDeleteConflictError extends Error {}
+// 조회한 뒤에 학교 정보가 바뀌어 수정·삭제가 거절됐다. 다시 조회해야 한다
+export class SchoolRevisionConflictError extends Error {}
 
 // 서버 오류 코드 (OrganizationErrorCode)
 const SCHOOL_NOT_FOUND_CODE = "ORGANIZATION-0018"
 const SCHOOL_PARTICIPATION_CONFLICT_CODE = "ORGANIZATION-0102"
+const SCHOOL_REVISION_CONFLICT_CODE = "ORGANIZATION-0112"
 
 const SCHOOL_NOT_FOUND_MESSAGE = "학교를 찾을 수 없어요."
 const SCHOOL_DUPLICATE_MESSAGE = "이미 등록된 학교예요."
 const SCHOOL_DELETE_CONFLICT_MESSAGE = "지부에 배정된 학교는 삭제할 수 없어요."
 const SCHOOL_LOGO_REQUIRED_MESSAGE = "학교 로고를 올려 주세요."
+const SCHOOL_REVISION_CONFLICT_MESSAGE =
+  "학교 정보가 변경됐어요. 다시 조회한 뒤 저장해주세요."
 
 // 서버 목록 size 최대값. 화면이 검색·정렬·페이지를 직접 하므로 모든 페이지를 받는다
 const LIST_PAGE_SIZE = 100
@@ -71,16 +78,27 @@ function roleParams(challengerRoleId: string | null) {
     : { params: roleQuery(challengerRoleId) }
 }
 
-function toSchoolSummary(response: RecruitingSchoolV2Response): SchoolSummary {
+// 목록·상세·수정 응답에 모두 있는 값
+function toSchoolBase(response: UpdateSchoolV2Response) {
   return {
     schoolId: String(response.schoolId),
     schoolName: response.schoolName,
     chapterId: response.chapterId === null ? null : String(response.chapterId),
     chapterName: response.chapterName,
-    memberCount: Number(response.memberCount) || 0,
     logoUrl: response.logoImageUrl || null,
+  }
+}
+
+// 수정 응답에 없는 값
+function toSchoolMembership(response: RecruitingSchoolV2Response) {
+  return {
+    memberCount: Number(response.memberCount) || 0,
     canEdit: response.canEdit,
   }
+}
+
+function toSchoolSummary(response: RecruitingSchoolV2Response): SchoolSummary {
+  return { ...toSchoolBase(response), ...toSchoolMembership(response) }
 }
 
 function findLinkUrl(
@@ -90,15 +108,30 @@ function findLinkUrl(
   return links?.find((link) => link.type === type)?.url ?? ""
 }
 
-function toSchoolDetail(response: RecruitingSchoolV2Response): SchoolDetail {
+function toSchoolUpdateResult(
+  response: UpdateSchoolV2Response,
+): SchoolUpdateResult {
   return {
-    ...toSchoolSummary(response),
+    ...toSchoolBase(response),
     shortName: response.shortName ?? "",
     instagramUrl: findLinkUrl(response.links, "INSTAGRAM"),
     youtubeUrl: findLinkUrl(response.links, "YOUTUBE"),
     kakaoUrl: findLinkUrl(response.links, "KAKAO"),
     memo: response.remark ?? "",
+    revision: response.revision || null,
   }
+}
+
+function toSchoolDetail(response: RecruitingSchoolV2Response): SchoolDetail {
+  return {
+    ...toSchoolUpdateResult(response),
+    ...toSchoolMembership(response),
+  }
+}
+
+// revision이 없으면 키째 뺀다. 서버는 빈 문자열을 거절한다
+function revisionField(revision: string | null) {
+  return revision ? { revision } : {}
 }
 
 // 빈 링크는 서버가 거절(NotBlank)하므로 배열에서 뺀다. 수정에서 빈 배열은 링크를 모두 지운다
@@ -125,6 +158,7 @@ function toRegisterRequest(
 function toUpdateRequest(
   input: SchoolInput,
   logoFileId: string | null,
+  revision: string | null,
 ): UpdateSchoolV2Request {
   return {
     schoolName: input.schoolName.trim(),
@@ -134,6 +168,7 @@ function toUpdateRequest(
     ...(logoFileId === null ? {} : { logoFileId }),
     removeLogo: logoFileId === null && input.logoUrl === null,
     links: toSchoolLinks(input),
+    ...revisionField(revision),
   }
 }
 
@@ -148,6 +183,8 @@ function toSchoolError(error: unknown): unknown {
     return new SchoolNotFoundError(error.message)
   if (error.failure === "duplicate")
     return new SchoolDuplicateError(error.message)
+  if (error.failure === "revisionConflict")
+    return new SchoolRevisionConflictError(error.message)
   return new SchoolDeleteConflictError(error.message)
 }
 
@@ -284,8 +321,10 @@ export const schoolApi = {
     challengerRoleId: string | null,
     schoolId: string,
     input: SchoolInput,
-  ): Promise<void> => {
-    if (isMock()) return runMock(() => updateMockSchool(schoolId, input))
+    revision: string | null,
+  ): Promise<SchoolUpdateResult> => {
+    if (isMock())
+      return runMock(() => updateMockSchool(schoolId, input, revision))
     const logoFileId =
       input.logoFile === null
         ? null
@@ -296,12 +335,18 @@ export const schoolApi = {
             schoolId,
           )
     try {
-      await api.patch(
+      const { data } = await api.patch<ApiResponse<UpdateSchoolV2Response>>(
         ENDPOINTS.school.update(gisuId, schoolId),
-        toUpdateRequest(input, logoFileId),
+        toUpdateRequest(input, logoFileId, revision),
         roleParams(challengerRoleId),
       )
+      return toSchoolUpdateResult(data.result)
     } catch (error) {
+      if (getServerErrorCode(error) === SCHOOL_REVISION_CONFLICT_CODE) {
+        throw new SchoolRevisionConflictError(
+          getServerErrorMessage(error) ?? SCHOOL_REVISION_CONFLICT_MESSAGE,
+        )
+      }
       if (getServerErrorCode(error) === SCHOOL_NOT_FOUND_CODE) {
         throw new SchoolNotFoundError(
           getServerErrorMessage(error) ?? SCHOOL_NOT_FOUND_MESSAGE,
@@ -316,14 +361,25 @@ export const schoolApi = {
     gisuId: string,
     challengerRoleId: string | null,
     schoolId: string,
+    revision: string | null,
   ): Promise<void> => {
-    if (isMock()) return runMock(() => removeMockSchool(schoolId))
+    if (isMock()) return runMock(() => removeMockSchool(schoolId, revision))
+    const params = {
+      ...roleQuery(challengerRoleId),
+      ...revisionField(revision),
+    }
     try {
       await api.delete(
         ENDPOINTS.school.remove(gisuId, schoolId),
-        roleParams(challengerRoleId),
+        Object.keys(params).length === 0 ? {} : { params },
       )
     } catch (error) {
+      // 0112도 409라 아래의 상태 코드 검사보다 먼저 본다
+      if (getServerErrorCode(error) === SCHOOL_REVISION_CONFLICT_CODE) {
+        throw new SchoolRevisionConflictError(
+          getServerErrorMessage(error) ?? SCHOOL_REVISION_CONFLICT_MESSAGE,
+        )
+      }
       if (isServerError(error, SCHOOL_PARTICIPATION_CONFLICT_CODE, 409)) {
         throw new SchoolDeleteConflictError(
           getServerErrorMessage(error) ?? SCHOOL_DELETE_CONFLICT_MESSAGE,

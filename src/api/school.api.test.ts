@@ -5,11 +5,13 @@ import {
   SchoolDeleteConflictError,
   SchoolDuplicateError,
   SchoolNotFoundError,
+  SchoolRevisionConflictError,
   schoolApi,
 } from "./school.api"
 import {
   type RecruitingSchoolV2Response,
   type SchoolInput,
+  type UpdateSchoolV2Response,
 } from "./school.types"
 
 vi.mock("./client", () => ({
@@ -46,6 +48,13 @@ const schoolResponse = (
   canEdit: true,
   ...overrides,
 })
+
+const updateResponse = (
+  overrides: Partial<UpdateSchoolV2Response> = {},
+): UpdateSchoolV2Response => {
+  const { memberCount: _, canEdit: __, ...response } = schoolResponse()
+  return { ...response, ...overrides }
+}
 
 const logoFile = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" })
 
@@ -203,6 +212,21 @@ describe("schoolApi (서버 요청)", () => {
     })
   })
 
+  it("상세는 revision을 담고 응답에 없으면 null로 둔다", async () => {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        data: { result: schoolResponse({ revision: "rev-1" }) },
+      })
+      .mockResolvedValueOnce({ data: { result: schoolResponse() } })
+
+    expect(await schoolApi.detail(GISU_ID, ROLE_ID, "301")).toMatchObject({
+      revision: "rev-1",
+    })
+    expect(await schoolApi.detail(GISU_ID, ROLE_ID, "301")).toMatchObject({
+      revision: null,
+    })
+  })
+
   it("상세 404(ORGANIZATION-0018)는 SchoolNotFoundError로 바꾼다", async () => {
     vi.mocked(api.get).mockRejectedValue(
       serverError(404, "ORGANIZATION-0018", "학교를 찾을 수 없어요."),
@@ -309,7 +333,9 @@ describe("schoolApi (서버 요청)", () => {
   })
 
   it("로고를 바꾸지 않은 수정은 업로드 없이 logoFileId를 빼고 빈 링크는 빈 배열로 보낸다", async () => {
-    vi.mocked(api.patch).mockResolvedValue({ data: { result: {} } })
+    vi.mocked(api.patch).mockResolvedValue({
+      data: { result: updateResponse() },
+    })
 
     await schoolApi.update(
       GISU_ID,
@@ -322,6 +348,7 @@ describe("schoolApi (서버 요청)", () => {
         shortName: "",
         memo: "",
       }),
+      null,
     )
 
     expect(api.post).not.toHaveBeenCalled()
@@ -342,9 +369,11 @@ describe("schoolApi (서버 요청)", () => {
   it("로고를 바꾼 수정은 준비·완료 요청에 같은 schoolId를 붙이고 새 logoFileId를 보낸다", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { result: uploadInfo } })
     vi.mocked(api.put).mockResolvedValue({ data: { result: {} } })
-    vi.mocked(api.patch).mockResolvedValue({ data: { result: {} } })
+    vi.mocked(api.patch).mockResolvedValue({
+      data: { result: updateResponse() },
+    })
 
-    await schoolApi.update(GISU_ID, null, "301", schoolInput())
+    await schoolApi.update(GISU_ID, null, "301", schoolInput(), null)
 
     expect(api.post).toHaveBeenCalledWith(
       "/recruiting/admin/gisus/11/school-logo-uploads",
@@ -363,10 +392,107 @@ describe("schoolApi (서버 요청)", () => {
     )
   })
 
+  it("수정은 본문에 revision을 싣고 응답의 새 revision을 돌려준다", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: { result: updateResponse({ revision: "rev-2" }) },
+    })
+
+    const updated = await schoolApi.update(
+      GISU_ID,
+      ROLE_ID,
+      "301",
+      schoolInput({ logoFile: null }),
+      "rev-1",
+    )
+
+    expect(api.patch).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus/11/schools/301",
+      expect.objectContaining({ revision: "rev-1" }),
+      { params: { challengerRoleId: ROLE_ID } },
+    )
+    expect(updated).toEqual({
+      schoolId: "301",
+      schoolName: "가천대학교",
+      chapterId: "3",
+      chapterName: "캥거루",
+      logoUrl: "https://cdn.example.com/logo.png",
+      shortName: "가천대",
+      instagramUrl: "https://instagram.com/umc",
+      youtubeUrl: "",
+      kakaoUrl: "https://open.kakao.com/o/umc",
+      memo: "11기 신규 참여",
+      revision: "rev-2",
+    })
+  })
+
+  it("revision이 null이면 수정 본문과 삭제 쿼리에 revision 키가 없다", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: { result: updateResponse() },
+    })
+    vi.mocked(api.delete).mockResolvedValue({ status: 204 })
+
+    await schoolApi.update(
+      GISU_ID,
+      null,
+      "301",
+      schoolInput({ logoFile: null }),
+      null,
+    )
+    await schoolApi.remove(GISU_ID, null, "301", null)
+
+    expect(vi.mocked(api.patch).mock.calls[0]?.[1]).not.toHaveProperty(
+      "revision",
+    )
+    expect(api.delete).toHaveBeenCalledWith(
+      "/recruiting/admin/gisus/11/schools/301",
+      {},
+    )
+  })
+
+  it("삭제는 revision을 쿼리에 싣고 직책이 없으면 revision만 보낸다", async () => {
+    vi.mocked(api.delete).mockResolvedValue({ status: 204 })
+
+    await schoolApi.remove(GISU_ID, ROLE_ID, "301", "rev-1")
+    await schoolApi.remove(GISU_ID, null, "301", "rev-1")
+
+    expect(api.delete).toHaveBeenNthCalledWith(
+      1,
+      "/recruiting/admin/gisus/11/schools/301",
+      { params: { challengerRoleId: ROLE_ID, revision: "rev-1" } },
+    )
+    expect(api.delete).toHaveBeenNthCalledWith(
+      2,
+      "/recruiting/admin/gisus/11/schools/301",
+      { params: { revision: "rev-1" } },
+    )
+  })
+
+  it("수정·삭제의 409(ORGANIZATION-0112)는 서버 문장을 담은 SchoolRevisionConflictError로 바꾼다", async () => {
+    const error = serverError(409, "ORGANIZATION-0112", "서버 문장")
+    vi.mocked(api.patch).mockRejectedValue(error)
+    vi.mocked(api.delete).mockRejectedValue(error)
+
+    const results = [
+      schoolApi.update(
+        GISU_ID,
+        ROLE_ID,
+        "301",
+        schoolInput({ logoFile: null }),
+        "rev-1",
+      ),
+      schoolApi.remove(GISU_ID, ROLE_ID, "301", "rev-1"),
+    ]
+
+    for (const result of results) {
+      await expect(result).rejects.toThrow(SchoolRevisionConflictError)
+      await expect(result).rejects.toThrow("서버 문장")
+    }
+  })
+
   it("삭제는 직책 쿼리와 함께 DELETE를 보낸다", async () => {
     vi.mocked(api.delete).mockResolvedValue({ status: 204 })
 
-    await schoolApi.remove(GISU_ID, ROLE_ID, "301")
+    await schoolApi.remove(GISU_ID, ROLE_ID, "301", null)
 
     expect(api.delete).toHaveBeenCalledWith(
       "/recruiting/admin/gisus/11/schools/301",
@@ -383,7 +509,7 @@ describe("schoolApi (서버 요청)", () => {
       ),
     )
 
-    const result = schoolApi.remove(GISU_ID, ROLE_ID, "301")
+    const result = schoolApi.remove(GISU_ID, ROLE_ID, "301", "rev-1")
     await expect(result).rejects.toThrow(SchoolDeleteConflictError)
     await expect(result).rejects.toThrow(
       "연결된 모집 시즌이 있어 학교의 기수 참여를 해제할 수 없어요.",
@@ -451,6 +577,7 @@ describe("schoolApi (VITE_API_MOCK)", () => {
       null,
       "101",
       schoolInput({ schoolName: "숙명여자대학교", memo: "메모 갱신" }),
+      null,
     )
 
     expect(await mockSchoolApi.detail(GISU_ID, null, "101")).toMatchObject({
@@ -471,6 +598,7 @@ describe("schoolApi (VITE_API_MOCK)", () => {
         null,
         "101",
         schoolInput({ schoolName: "  중앙대학교  ", memo: "바뀌면 안 됨" }),
+        null,
       ),
     ).rejects.toThrow(mockApi.SchoolDuplicateError)
 
@@ -489,6 +617,7 @@ describe("schoolApi (VITE_API_MOCK)", () => {
       null,
       "101",
       schoolInput({ schoolName: " 숙명여자대학교 ", memo: "메모 갱신" }),
+      null,
     )
 
     expect(await mockSchoolApi.detail(GISU_ID, null, "101")).toMatchObject({
@@ -500,9 +629,9 @@ describe("schoolApi (VITE_API_MOCK)", () => {
   it("지부에 배정된 학교는 SchoolDeleteConflictError로, 미배정 학교는 삭제한다", async () => {
     const { schoolApi: mockSchoolApi } = mockApi
 
-    await expect(mockSchoolApi.remove(GISU_ID, null, "101")).rejects.toThrow(
-      mockApi.SchoolDeleteConflictError,
-    )
+    await expect(
+      mockSchoolApi.remove(GISU_ID, null, "101", null),
+    ).rejects.toThrow(mockApi.SchoolDeleteConflictError)
 
     await mockSchoolApi.create(
       GISU_ID,
@@ -512,10 +641,67 @@ describe("schoolApi (VITE_API_MOCK)", () => {
     const created = (await mockSchoolApi.list(GISU_ID, null)).find(
       (school) => school.schoolName === "고려대학교",
     )
-    await mockSchoolApi.remove(GISU_ID, null, created?.schoolId ?? "")
+    await mockSchoolApi.remove(GISU_ID, null, created?.schoolId ?? "", null)
     await expect(
       mockSchoolApi.detail(GISU_ID, null, created?.schoolId ?? ""),
     ).rejects.toThrow(mockApi.SchoolNotFoundError)
+  })
+
+  it("수정하면 revision이 바뀌고, 옛 revision의 수정은 거절하며 값이 그대로다", async () => {
+    const { schoolApi: mockSchoolApi } = mockApi
+    const before = await mockSchoolApi.detail(GISU_ID, null, "101")
+    const input = schoolInput({ schoolName: "숙명여자대학교" })
+
+    const updated = await mockSchoolApi.update(
+      GISU_ID,
+      null,
+      "101",
+      input,
+      before.revision,
+    )
+    const after = await mockSchoolApi.detail(GISU_ID, null, "101")
+    expect(updated.revision).not.toBe(before.revision)
+    expect(after.revision).toBe(updated.revision)
+
+    await expect(
+      mockSchoolApi.update(
+        GISU_ID,
+        null,
+        "101",
+        { ...input, memo: "바뀌면 안 됨" },
+        before.revision,
+      ),
+    ).rejects.toThrow(mockApi.SchoolRevisionConflictError)
+    expect(await mockSchoolApi.detail(GISU_ID, null, "101")).toEqual(after)
+  })
+
+  it("옛 revision의 삭제는 거절해 남겨 두고, 지부에 배정된 학교는 revision보다 배정 충돌이 먼저다", async () => {
+    const { schoolApi: mockSchoolApi } = mockApi
+
+    await expect(
+      mockSchoolApi.remove(GISU_ID, null, "101", "old"),
+    ).rejects.toThrow(mockApi.SchoolDeleteConflictError)
+
+    await mockSchoolApi.create(
+      GISU_ID,
+      null,
+      schoolInput({ schoolName: "고려대학교" }),
+    )
+    const created = (await mockSchoolApi.list(GISU_ID, null)).find(
+      (school) => school.schoolName === "고려대학교",
+    )
+    const schoolId = created?.schoolId ?? ""
+    const before = await mockSchoolApi.detail(GISU_ID, null, schoolId)
+
+    await expect(
+      mockSchoolApi.remove(GISU_ID, null, schoolId, "old"),
+    ).rejects.toThrow(mockApi.SchoolRevisionConflictError)
+    expect(await mockSchoolApi.detail(GISU_ID, null, schoolId)).toEqual(before)
+
+    await mockSchoolApi.remove(GISU_ID, null, schoolId, before.revision)
+    await expect(mockSchoolApi.detail(GISU_ID, null, schoolId)).rejects.toThrow(
+      mockApi.SchoolNotFoundError,
+    )
   })
 
   describe("로고 객체 URL", () => {
@@ -604,6 +790,7 @@ describe("schoolApi (VITE_API_MOCK)", () => {
           logoFile: null,
           logoUrl: "blob:mock/1",
         }),
+        null,
       )
       expect(createObjectURL).toHaveBeenCalledTimes(1)
       expect(revokeObjectURL).not.toHaveBeenCalled()
@@ -614,6 +801,7 @@ describe("schoolApi (VITE_API_MOCK)", () => {
         null,
         schoolId,
         schoolInput({ schoolName: "고려대학교" }),
+        null,
       )
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock/1")
       expect((await findByName("고려대학교"))?.logoUrl).toBe("blob:mock/2")
@@ -627,7 +815,12 @@ describe("schoolApi (VITE_API_MOCK)", () => {
       )
       const created = await findByName("고려대학교")
 
-      await mockApi.schoolApi.remove(GISU_ID, null, created?.schoolId ?? "")
+      await mockApi.schoolApi.remove(
+        GISU_ID,
+        null,
+        created?.schoolId ?? "",
+        null,
+      )
 
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock/1")
     })

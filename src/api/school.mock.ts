@@ -3,6 +3,7 @@ import {
   type SchoolDetail,
   type SchoolInput,
   type SchoolSummary,
+  type SchoolUpdateResult,
 } from "./school.types"
 
 // VITE_API_MOCK=true일 때 쓰는 기수별 학교 목록 mock 데이터 (5개 지부, 38개 학교).
@@ -333,15 +334,31 @@ export const MOCK_SCHOOLS: readonly SchoolDetail[] = MOCK_SCHOOL_SUMMARIES.map(
     youtubeUrl: "",
     kakaoUrl: "",
     memo: "",
+    revision: null,
   }),
 )
 
+// 서버의 UUID 대신 겹치지 않는 순번을 편집 버전으로 쓴다
+let revisionCount = 0
+
+function nextMockRevision(): string {
+  revisionCount += 1
+  return `mock-revision-${revisionCount}`
+}
+
 // 등록·수정·삭제가 목록에 바로 보이도록 모듈 안에 들고 있는다. 새로고침하면 처음 값으로 돌아간다
-let mockSchools: SchoolDetail[] = MOCK_SCHOOLS.map((school) => ({ ...school }))
+let mockSchools: SchoolDetail[] = MOCK_SCHOOLS.map((school) => ({
+  ...school,
+  revision: nextMockRevision(),
+}))
 let createdCount = 0
 
-// 서버 오류 코드(ORGANIZATION-0018, 0102)를 mock에서 흉내 낼 때 쓰는 결과. school.api.ts가 오류 클래스로 바꾼다
-export type MockSchoolFailure = "notFound" | "duplicate" | "deleteConflict"
+// 서버 오류 코드(ORGANIZATION-0018, 0102, 0112)를 mock에서 흉내 낼 때 쓰는 결과. school.api.ts가 오류 클래스로 바꾼다
+export type MockSchoolFailure =
+  | "notFound"
+  | "duplicate"
+  | "deleteConflict"
+  | "revisionConflict"
 
 export class MockSchoolError extends Error {
   constructor(
@@ -432,6 +449,19 @@ function assertUniqueSchoolName(name: string, exceptSchoolId?: string): void {
   }
 }
 
+// 서버처럼 revision을 보낸 요청만 검사한다
+function assertCurrentRevision(
+  school: SchoolDetail,
+  revision: string | null,
+): void {
+  if (revision !== null && revision !== school.revision) {
+    throw new MockSchoolError(
+      "revisionConflict",
+      "학교 정보가 변경됐어요. 다시 조회한 뒤 저장해주세요.",
+    )
+  }
+}
+
 export function createMockSchool(input: SchoolInput): void {
   assertUniqueSchoolName(input.schoolName)
   // 거절할 등록에는 로고 URL을 만들지 않도록 이름을 먼저 검사한다
@@ -447,32 +477,47 @@ export function createMockSchool(input: SchoolInput): void {
       chapterName: null,
       memberCount: 0,
       canEdit: true,
+      revision: nextMockRevision(),
     },
   ]
 }
 
-export function updateMockSchool(schoolId: string, input: SchoolInput): void {
+export function updateMockSchool(
+  schoolId: string,
+  input: SchoolInput,
+  revision: string | null,
+): SchoolUpdateResult {
   const existing = getMockSchool(schoolId)
-  // 거절할 수정에는 로고 URL을 만들지 않도록 이름을 먼저 검사한다
+  // 거절할 수정에는 로고 URL을 만들지 않도록 revision과 이름을 먼저 검사한다
+  assertCurrentRevision(existing, revision)
   assertUniqueSchoolName(input.schoolName, schoolId)
   const fields = toMockFields(input)
   if (fields.logoUrl !== existing.logoUrl) releaseMockLogoUrl(existing.logoUrl)
+  const result: SchoolUpdateResult = {
+    ...fields,
+    schoolId,
+    chapterId: existing.chapterId,
+    chapterName: existing.chapterName,
+    revision: nextMockRevision(),
+  }
   mockSchools = mockSchools.map((school) =>
     school.schoolId === schoolId
       ? {
-          ...fields,
-          schoolId,
-          chapterId: existing.chapterId,
-          chapterName: existing.chapterName,
+          ...result,
           memberCount: existing.memberCount,
           canEdit: existing.canEdit,
         }
       : school,
   )
+  return result
 }
 
-// 서버는 지부에 배정된 학교의 기수 참여를 해제하지 않는다 (ORGANIZATION-0102)
-export function removeMockSchool(schoolId: string): void {
+// 서버는 지부에 배정된 학교의 기수 참여를 해제하지 않는다 (ORGANIZATION-0102).
+// 서버 순서대로 지부 배정을 revision보다 먼저 검사한다
+export function removeMockSchool(
+  schoolId: string,
+  revision: string | null,
+): void {
   const existing = getMockSchool(schoolId)
   if (existing.chapterId !== null) {
     throw new MockSchoolError(
@@ -480,6 +525,7 @@ export function removeMockSchool(schoolId: string): void {
       "이미 등록됐거나 배정된 학교의 기수 참여를 변경할 수 없어요.",
     )
   }
+  assertCurrentRevision(existing, revision)
   releaseMockLogoUrl(existing.logoUrl)
   mockSchools = mockSchools.filter((school) => school.schoolId !== schoolId)
 }

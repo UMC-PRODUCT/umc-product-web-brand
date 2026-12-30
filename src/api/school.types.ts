@@ -37,7 +37,12 @@ export interface SchoolDetail extends SchoolSummary {
   youtubeUrl: string
   kakaoUrl: string
   memo: string
+  // 동시 수정을 막는 편집 버전. 서버가 주지 않으면 null이고, 그때는 수정·삭제에 싣지 않는다
+  revision: string | null
 }
+
+// 수정 응답에는 인원과 수정 권한이 없다
+export type SchoolUpdateResult = Omit<SchoolDetail, "memberCount" | "canEdit">
 
 // ---- 서버 v2 학교 API (RecruitingSchoolV2Controller) ----
 // 서버가 숫자를 모두 문자열로 직렬화한다(JacksonConfig WRITE_NUMBERS_AS_STRINGS). ID·memberCount·페이지 값이 문자열로 온다
@@ -65,7 +70,15 @@ export interface RecruitingSchoolV2Response {
   updatedAt: string | null
   memberCount: string
   canEdit: boolean
+  // 운영 서버는 아직 주지 않는다
+  revision?: string
 }
+
+// 수정 응답. 상세 응답에서 memberCount와 canEdit이 빠진다
+export type UpdateSchoolV2Response = Omit<
+  RecruitingSchoolV2Response,
+  "memberCount" | "canEdit"
+>
 
 // 목록 응답 (SchoolPageResponse). page는 0부터이고 페이지 값도 문자열로 온다
 export interface RecruitingSchoolPageV2Response {
@@ -94,6 +107,8 @@ export interface UpdateSchoolV2Request {
   logoFileId?: string
   removeLogo: boolean
   links: SchoolLinkV2[]
+  // 조회 때 받은 값. 생략하면 서버가 검사하지 않고, 빈 문자열은 400이다
+  revision?: string
 }
 
 // 로고 업로드 준비 요청 (PrepareSchoolLogoV2Request)
