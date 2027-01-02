@@ -1,6 +1,6 @@
 import { cn } from "@/utils/cn"
 
-import { HeadcountValue } from "./HeadcountValue"
+import { HeadcountValue, QuotaRatioValue } from "./HeadcountValue"
 import {
   type PartApplicantCount,
   type QuotaCellKey,
@@ -8,7 +8,11 @@ import {
   type SchoolQuotaRow,
 } from "./headcountTypes"
 import { QuotaCell } from "./QuotaCell"
-import { summarizeQuota, sumSchoolQuota } from "./quotaCalculation"
+import {
+  summarizeQuota,
+  sumSchoolApplicants,
+  sumSchoolQuota,
+} from "./quotaCalculation"
 
 const ROW_HEADER_WIDTH_PX = 170
 const PART_MIN_WIDTH_PX = 170
@@ -21,7 +25,7 @@ export const NO_APPLICANTS_MESSAGE = "현재 TO를 정할 지원자가 없어요
 const STICKY_ROW_HEADER = "sticky left-0 z-10"
 const SUMMARY_NUMBER = "text-heading-4-semibold text-teal-600"
 const SUMMARY_UNIT = "text-title-3-medium text-teal-grey-400"
-const REMAINDER_TEXT = "text-yellow-500"
+const REJECTED_TEXT = "text-yellow-500"
 
 interface QuotaTableProps {
   chapterName: string
@@ -29,7 +33,6 @@ interface QuotaTableProps {
   parts: readonly PartApplicantCount[]
   rows: readonly SchoolQuotaRow[]
   isRowEditable?: (schoolId: string) => boolean
-  isCellInvalid?: (cell: QuotaCellKey) => boolean
   onQuotaChange?: (cell: QuotaCellKey, quota: number) => void
 }
 
@@ -39,14 +42,13 @@ export function QuotaTable({
   parts,
   rows,
   isRowEditable = () => false,
-  isCellInvalid = () => false,
   onQuotaChange,
 }: QuotaTableProps) {
   const hasNoApplicants = parts.every(
     ({ applicantCount }) => applicantCount === 0,
   )
   const isEmpty = rows.length === 0 || hasNoApplicants
-  const { remainder, chapterTotal } = summarizeQuota(parts, rows)
+  const { rejected, passQuota } = summarizeQuota(parts, rows)
   const minWidth =
     ROW_HEADER_WIDTH_PX +
     parts.length * PART_MIN_WIDTH_PX +
@@ -106,15 +108,14 @@ export function QuotaTable({
               {rows.map((row) => (
                 <SchoolRow
                   editable={isRowEditable(row.schoolId)}
-                  isCellInvalid={isCellInvalid}
                   key={row.schoolId}
                   onQuotaChange={onQuotaChange}
                   parts={parts}
                   row={row}
                 />
               ))}
-              <RemainderRow parts={parts} remainder={remainder} />
-              <ChapterTotalRow chapterTotal={chapterTotal} parts={parts} />
+              <RejectedRow parts={parts} rejected={rejected} />
+              <PassQuotaRow parts={parts} passQuota={passQuota} />
             </>
           )}
         </tbody>
@@ -176,17 +177,10 @@ interface SchoolRowProps {
   row: SchoolQuotaRow
   parts: readonly PartApplicantCount[]
   editable: boolean
-  isCellInvalid: (cell: QuotaCellKey) => boolean
   onQuotaChange?: (cell: QuotaCellKey, quota: number) => void
 }
 
-function SchoolRow({
-  row,
-  parts,
-  editable,
-  isCellInvalid,
-  onQuotaChange,
-}: SchoolRowProps) {
+function SchoolRow({ row, parts, editable, onQuotaChange }: SchoolRowProps) {
   return (
     <tr className="h-14">
       <th
@@ -198,12 +192,12 @@ function SchoolRow({
       >
         {row.schoolName}
       </th>
-      {row.hasApplicants ? (
+      {row.isAssignable ? (
         parts.map((part) => {
           const cell = { schoolId: row.schoolId, partId: part.partId }
           return (
             <QuotaCell
-              invalid={isCellInvalid(cell)}
+              applicantCount={row.applicantCountByPart?.[part.partId] ?? null}
               key={part.partId}
               label={`${row.schoolName} ${part.label} 모집 인원`}
               onQuotaChange={
@@ -228,9 +222,10 @@ function SchoolRow({
           <span className="text-caption-2-medium text-teal-grey-400">
             {row.schoolName}
           </span>
-          <HeadcountValue
-            count={sumSchoolQuota(row, parts)}
+          <QuotaRatioValue
+            applicantCount={sumSchoolApplicants(row, parts)}
             numberClassName="text-heading-4-semibold text-teal-500"
+            quota={sumSchoolQuota(row, parts)}
             unitClassName={SUMMARY_UNIT}
           />
         </span>
@@ -239,67 +234,52 @@ function SchoolRow({
   )
 }
 
-interface RemainderRowProps {
+interface RejectedRowProps {
   parts: readonly PartApplicantCount[]
-  remainder: QuotaSummary
+  rejected: QuotaSummary
 }
 
-function RemainderRow({ parts, remainder }: RemainderRowProps) {
+function RejectedRow({ parts, rejected }: RejectedRowProps) {
   return (
     <tr className="h-11">
       <th
         className={cn(
           STICKY_ROW_HEADER,
           "bg-yellow-50 text-heading-4-semibold",
-          REMAINDER_TEXT,
+          REJECTED_TEXT,
         )}
         scope="row"
       >
-        잔여
+        불합격
       </th>
-      {parts.map((part) => {
-        const count = remainder.quotaByPart[part.partId] ?? 0
-        return (
-          <td className="bg-teal-grey-50" key={part.partId}>
-            {count === 0 ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="text-teal-grey-700 text-title-3-medium"
-                >
-                  -
-                </span>
-                <span className="sr-only">0명</span>
-              </>
-            ) : (
-              <HeadcountValue
-                className="gap-px"
-                count={count}
-                numberClassName={cn("text-heading-4-semibold", REMAINDER_TEXT)}
-                unitClassName={cn("text-title-3-medium", REMAINDER_TEXT)}
-              />
-            )}
-          </td>
-        )
-      })}
+      {parts.map((part) => (
+        <td className="bg-teal-grey-50" key={part.partId}>
+          <HeadcountValue
+            className="gap-px"
+            count={rejected.quotaByPart[part.partId] ?? 0}
+            numberClassName={cn("text-heading-4-semibold", REJECTED_TEXT)}
+            unitClassName={cn("text-title-3-medium", REJECTED_TEXT)}
+          />
+        </td>
+      ))}
       <td className="bg-yellow-50">
         <HeadcountValue
-          count={remainder.total}
-          numberClassName={cn("text-title-3-medium", REMAINDER_TEXT)}
+          count={rejected.total}
+          numberClassName={cn("text-title-3-medium", REJECTED_TEXT)}
           prefix="총"
-          unitClassName={cn("text-title-3-medium", REMAINDER_TEXT)}
+          unitClassName={cn("text-title-3-medium", REJECTED_TEXT)}
         />
       </td>
     </tr>
   )
 }
 
-interface ChapterTotalRowProps {
+interface PassQuotaRowProps {
   parts: readonly PartApplicantCount[]
-  chapterTotal: QuotaSummary
+  passQuota: QuotaSummary
 }
 
-function ChapterTotalRow({ parts, chapterTotal }: ChapterTotalRowProps) {
+function PassQuotaRow({ parts, passQuota }: PassQuotaRowProps) {
   return (
     <tr className="h-14">
       <th
@@ -309,12 +289,12 @@ function ChapterTotalRow({ parts, chapterTotal }: ChapterTotalRowProps) {
         )}
         scope="row"
       >
-        지부 전체
+        지부 합격 TO
       </th>
       {parts.map((part) => (
         <td className="bg-teal-75" key={part.partId}>
           <HeadcountValue
-            count={chapterTotal.quotaByPart[part.partId] ?? 0}
+            count={passQuota.quotaByPart[part.partId] ?? 0}
             numberClassName={SUMMARY_NUMBER}
             unitClassName={SUMMARY_UNIT}
           />
@@ -322,7 +302,7 @@ function ChapterTotalRow({ parts, chapterTotal }: ChapterTotalRowProps) {
       ))}
       <td className="bg-[color-mix(in_srgb,var(--color-teal-200)_40%,var(--color-teal-75))]">
         <HeadcountValue
-          count={chapterTotal.total}
+          count={passQuota.total}
           numberClassName={SUMMARY_NUMBER}
           prefix="총"
           unitClassName={SUMMARY_UNIT}
