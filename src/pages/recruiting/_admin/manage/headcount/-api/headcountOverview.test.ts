@@ -91,13 +91,79 @@ describe("toHeadcountOverview", () => {
     ).toEqual([9, 30, 100, 1000])
   })
 
-  it("학교 TO를 파트별 숫자로 바꾸고 모든 학교를 지원자가 있는 행으로 둔다", () => {
+  it("학교별 지원자 수가 없으면 학교 TO만 숫자로 바꾸고 TO를 정할 수 있는 행으로 둔다", () => {
     expect(overview.chapters[0]?.rows[0]).toEqual({
       schoolId: "30",
       schoolName: "30대",
-      hasApplicants: true,
+      isAssignable: true,
       quotaByPart: { plan: 3, design: 2, webPe: 10, mobilePe: 1000 },
+      applicantCountByPart: null,
     })
+  })
+
+  it("학교별 지원자 수가 오면 파트별 숫자로 바꾸고 지원자와 TO가 모두 0이면 TO를 정할 수 없는 행으로 둔다", () => {
+    const withApplicants = toHeadcountOverview({
+      ...RESPONSE,
+      chapters: [
+        {
+          ...OTTER,
+          schools: [
+            {
+              ...savedSchool("30", null),
+              applicantCount: {
+                plan: "4",
+                design: "0",
+                webPe: "12",
+                mobilePe: "1",
+              },
+            },
+            {
+              ...UNSET_SCHOOL,
+              applicantCount: {
+                plan: "0",
+                design: "0",
+                webPe: "0",
+                mobilePe: "0",
+              },
+            },
+          ],
+        },
+      ],
+    })
+    const [school, emptySchool] = withApplicants.chapters[0]?.rows ?? []
+
+    expect(school?.applicantCountByPart).toEqual({
+      plan: 4,
+      design: 0,
+      webPe: 12,
+      mobilePe: 1,
+    })
+    expect(school?.isAssignable).toBe(true)
+    expect(emptySchool?.isAssignable).toBe(false)
+  })
+
+  it("지원자가 모두 0이어도 저장된 TO가 있으면 TO를 정할 수 있는 행으로 둔다", () => {
+    const { chapters } = toHeadcountOverview({
+      ...RESPONSE,
+      chapters: [
+        {
+          ...OTTER,
+          schools: [
+            {
+              ...savedSchool("30", null),
+              applicantCount: {
+                plan: "0",
+                design: "0",
+                webPe: "0",
+                mobilePe: "0",
+              },
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(chapters[0]?.rows[0]?.isAssignable).toBe(true)
   })
 
   it("저장한 학교가 하나라도 있으면 임의 배정 중, 없으면 TO 설정 전이다", () => {

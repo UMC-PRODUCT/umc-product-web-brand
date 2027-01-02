@@ -2,7 +2,7 @@
 
 - 독자: 백엔드 팀, 리크루팅 프론트엔드 담당자
 - 소유자: 리크루팅 프론트엔드(모집 관리 화면 담당)
-- 기준일: 2026-12-20
+- 기준일: 2026-12-24
 
 화면은 Figma 시안대로 먼저 만들고, 아직 없는 API는 응답 모양을 가정한 mock으로 연결합니다. 이 문서는 그 가정을 백엔드 팀에 요청할 수 있게 화면별로 모읍니다. 화면 PR을 올릴 때마다 함께 고칩니다.
 
@@ -43,6 +43,7 @@
 | 10 | 모집 문항 설정 | 학교 모집 공고 만들기(기본 정보) | 요청 전 |
 | 11 | 모집 문항 설정 | 학교 모집 공고의 지원서 양식 저장 | 요청 전 |
 | 12 | 모집 문항 설정 | 학교 모집 공고 본문 저장과 게시 | 요청 전 |
+| 13 | 모집 인원 계산 | 학교별 파트 지원자 수 | 요청 전 |
 
 ## 모집 목록 보기
 
@@ -225,3 +226,18 @@
 - 학교가 중앙 기본 문항을 고치거나 지울 수 있는지, 선택 섹션만 켜고 끌 수 있는지
 - 중앙 화면은 단계마다 저장하는지, 마지막 저장 한 번으로 끝나는지
 - 중앙 기본 정보의 기본 모집 일정을 요청 7, 8의 템플릿에 함께 담는지, 학교 공고가 그 일정을 기본값으로 받는지
+
+## 모집 인원 계산
+
+- 화면 주소: `/recruiting/manage/headcount`
+- Figma: [모집 인원 계산 TO 미설정](https://www.figma.com/design/0PBd2dCJ8XW6Y6NXpd80Hd?node-id=1748-316591)
+- 연결한 API: `GET`, `PATCH /api/v2/recruiting/admin/gisus/{gisuId}/quotas`, `POST .../quota-previews`
+- 코드 위치: `src/api/quota.types.ts`, `src/api/quota.mock.ts`, `src/pages/recruiting/_admin/manage/headcount/-api/headcountOverview.ts`
+
+### 13. 학교별 파트 지원자 수
+
+- 근거: "[BRAND] 1차 대면회의"에서 학교 칸을 `TO/지원자 수`로 바꾸기로 했고, 시안의 학교 칸과 학교 합계 칸이 `0/0명`입니다. 시안 주석은 "학교 TO / 지원자 수"입니다
+- 지금 `GET .../quotas` 응답은 지원자 수를 전체(`totalApplicantCount`)와 지부(`chapterApplicantCount`) 단위로만 줍니다. 학교 항목에는 TO만 있어서 화면은 지원자 수 자리에 `-`를 보여 줍니다
+- 제안: `chapters[].schools[]`마다 `applicantCount`(`plan`, `design`, `webPe`, `mobilePe`, 지부 지원자 수와 같은 모양)를 담아 주기를 요청합니다. 학교별 값을 더하면 `chapterApplicantCount`와 같아야 합니다
+- 화면은 이 필드가 오면 바로 씁니다. mock은 지부 지원자 수를 학교 수로 나눠 채웁니다
+- 불합격 행은 파트별 지원자 수에서 지부 합격 TO를 뺀 값이고, TO가 지원자 수보다 크면 음수로 보입니다. 지금 저장 API는 TO가 지원자 수를 넘어도 거절하지 않아 화면도 막지 않습니다

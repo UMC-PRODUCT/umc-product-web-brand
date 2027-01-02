@@ -7,17 +7,12 @@ import {
 } from "./headcountTypes"
 
 export interface ChapterQuotaSummary {
-  chapterTotal: QuotaSummary
-  remainder: QuotaSummary
-}
-
-export interface QuotaLimit {
-  partLabel: string
-  assignable: number
+  passQuota: QuotaSummary
+  rejected: QuotaSummary
 }
 
 function quotaOf(row: SchoolQuotaRow, partId: string) {
-  return row.hasApplicants ? (row.quotaByPart[partId] ?? 0) : 0
+  return row.quotaByPart[partId] ?? 0
 }
 
 function sumPartQuota(rows: readonly SchoolQuotaRow[], partId: string) {
@@ -31,10 +26,6 @@ function toSummary(countByPart: readonly [string, number][]): QuotaSummary {
   }
 }
 
-function findPart(chapter: ChapterQuota, partId: string) {
-  return chapter.parts.find((part) => part.partId === partId)
-}
-
 export function sumSchoolQuota(
   row: SchoolQuotaRow,
   parts: readonly PartApplicantCount[],
@@ -42,58 +33,36 @@ export function sumSchoolQuota(
   return parts.reduce((sum, { partId }) => sum + quotaOf(row, partId), 0)
 }
 
+export function sumSchoolApplicants(
+  row: SchoolQuotaRow,
+  parts: readonly PartApplicantCount[],
+): number | null {
+  const { applicantCountByPart } = row
+  if (applicantCountByPart === null) return null
+  return parts.reduce(
+    (sum, { partId }) => sum + (applicantCountByPart[partId] ?? 0),
+    0,
+  )
+}
+
 export function summarizeQuota(
   parts: readonly PartApplicantCount[],
   rows: readonly SchoolQuotaRow[],
 ): ChapterQuotaSummary {
-  const assignedByPart = parts.map(({ partId }): [string, number] => [
+  const passQuotaByPart = parts.map(({ partId }): [string, number] => [
     partId,
     sumPartQuota(rows, partId),
   ])
-  const remainderByPart = parts.map(
+  const rejectedByPart = parts.map(
     ({ partId, applicantCount }): [string, number] => [
       partId,
-      Math.max(0, applicantCount - sumPartQuota(rows, partId)),
+      applicantCount - sumPartQuota(rows, partId),
     ],
   )
   return {
-    chapterTotal: toSummary(assignedByPart),
-    remainder: toSummary(remainderByPart),
+    passQuota: toSummary(passQuotaByPart),
+    rejected: toSummary(rejectedByPart),
   }
-}
-
-export function getAssignableQuota(chapter: ChapterQuota, cell: QuotaCellKey) {
-  const applicantCount = findPart(chapter, cell.partId)?.applicantCount ?? 0
-  const otherSchools = chapter.rows.filter(
-    ({ schoolId }) => schoolId !== cell.schoolId,
-  )
-  return Math.max(0, applicantCount - sumPartQuota(otherSchools, cell.partId))
-}
-
-export function isPartOverAssigned(chapter: ChapterQuota, partId: string) {
-  const applicantCount = findPart(chapter, partId)?.applicantCount ?? 0
-  return sumPartQuota(chapter.rows, partId) > applicantCount
-}
-
-export function hasOverAssignedPart(chapter: ChapterQuota) {
-  return chapter.parts.some(({ partId }) => isPartOverAssigned(chapter, partId))
-}
-
-export function getNewlyExceededLimit(
-  chapter: ChapterQuota,
-  cell: QuotaCellKey,
-  nextQuota: number,
-): QuotaLimit | null {
-  const part = findPart(chapter, cell.partId)
-  const row = chapter.rows.find(({ schoolId }) => schoolId === cell.schoolId)
-  if (!part || !row) return null
-
-  const assignable = getAssignableQuota(chapter, cell)
-  const wasWithinLimit = quotaOf(row, cell.partId) <= assignable
-  const exceedsNow = nextQuota > assignable
-  return wasWithinLimit && exceedsNow
-    ? { partLabel: part.label, assignable }
-    : null
 }
 
 export function withCellQuota(

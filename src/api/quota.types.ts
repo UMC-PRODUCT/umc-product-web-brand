@@ -13,6 +13,7 @@ export interface SchoolQuotaResponse extends TrackCounts {
   totalCount: string
   isSet: boolean
   lastModifiedAt: string | null
+  applicantCount?: TrackCounts
 }
 
 export interface ChapterQuotaResponse {
